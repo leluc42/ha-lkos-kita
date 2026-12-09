@@ -2,6 +2,21 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.8.2] - 2026-12-09
+### Changed
+- **Integrations-Icon ersetzt**: statt des App-Icons (Chat-Blase aus der APK)
+  wird jetzt das offizielle Logo des Landkreis Osnabrück verwendet
+  (`brand/icon.png`/`icon@2x.png` = Ring-Symbol, `brand/logo.png`/`logo@2x.png`
+  = Ring + Schriftzug "Landkreis Osnabrück"). Quelle: SVG von
+  https://www.landkreis-osnabrueck.de/ (öffentliche Website, Logo
+  `logo-lkos-2025.svg`), lokal zu PNG konvertiert. Begründung: der
+  Landkreis ist Träger/Auftraggeber der Kitas und für Nutzer die
+  naheliegendere visuelle Zuordnung als das Branding des
+  App-Herstellers Assemble/Nemborn.
+- Hinweis: Dies ist eine inoffizielle Integration; die Verwendung des
+  Landkreis-Logos impliziert keine offizielle Unterstützung oder
+  Billigung durch den Landkreis Osnabrück.
+
 ## [0.8.1] - 2026-12-09
 ### Added
 - **`messages`-Attribut für `sensor.*_tagesmitteilungen` (`daily_messages`)**:
