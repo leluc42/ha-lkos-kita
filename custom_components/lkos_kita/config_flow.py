@@ -39,6 +39,7 @@ from .api import (
 from .const import (
     CONF_INSTANCE_GUID,
     CONF_PASSWORD,
+    CONF_SESSION_TOKEN,
     CONF_USERNAME,
     DOMAIN,
     ERR_CANNOT_CONNECT,
@@ -179,5 +180,6 @@ class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_USERNAME: self._username,
                 CONF_PASSWORD: self._password,
                 CONF_INSTANCE_GUID: self._client.instance_guid,
+                CONF_SESSION_TOKEN: self._client.session_token,
             },
         )

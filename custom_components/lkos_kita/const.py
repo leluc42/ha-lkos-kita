@@ -31,6 +31,7 @@ DEFAULT_LANGUAGE = "de"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
 CONF_INSTANCE_GUID = "instance_guid"
+CONF_SESSION_TOKEN = "session_token"
 
 # --- Options ---
 DEFAULT_UPDATE_INTERVAL = timedelta(minutes=30)

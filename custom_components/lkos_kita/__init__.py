@@ -7,7 +7,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import LkosKitaApiClient
-from .const import CONF_INSTANCE_GUID, CONF_PASSWORD, CONF_USERNAME, PLATFORMS
+from .const import (
+    CONF_INSTANCE_GUID,
+    CONF_PASSWORD,
+    CONF_SESSION_TOKEN,
+    CONF_USERNAME,
+    PLATFORMS,
+)
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,6 +27,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
         entry.data[CONF_USERNAME],
         entry.data[CONF_PASSWORD],
         instance_guid=entry.data.get(CONF_INSTANCE_GUID, ""),
+        session_token=entry.data.get(CONF_SESSION_TOKEN),
     )
 
     coordinator = LkosKitaCoordinator(hass, entry, client)

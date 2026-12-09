@@ -1,13 +1,123 @@
-"""Load api.py and const.py as standalone modules, bypassing the
-custom_components.lkos_kita package __init__ (which imports Home Assistant
-core modules that are not installed in this lightweight test environment).
+"""Load custom_components.lkos_kita modules for testing with minimal HA mocks.
 """
 import importlib.util
 import sys
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPONENT_DIR = ROOT / "custom_components" / "lkos_kita"
+
+# --- Define lightweight Home Assistant mocks before importing component files ---
+
+ha_pkg = types.ModuleType("homeassistant")
+sys.modules.setdefault("homeassistant", ha_pkg)
+
+ha_exceptions = types.ModuleType("homeassistant.exceptions")
+
+
+class ConfigEntryAuthFailed(Exception):
+    pass
+
+
+ha_exceptions.ConfigEntryAuthFailed = ConfigEntryAuthFailed
+sys.modules["homeassistant.exceptions"] = ha_exceptions
+
+ha_config_entries = types.ModuleType("homeassistant.config_entries")
+
+
+class ConfigFlowResult(dict):
+    pass
+
+
+class ConfigFlow:
+    def __init_subclass__(cls, domain=None, **kwargs):
+        cls.domain = domain
+
+    async def async_set_unique_id(self, unique_id):
+        self.unique_id = unique_id
+
+    def _abort_if_unique_id_configured(self):
+        pass
+
+    def async_show_form(self, step_id, data_schema, errors=None):
+        return ConfigFlowResult({"type": "form", "step_id": step_id, "errors": errors or {}})
+
+    def async_create_entry(self, title, data):
+        return ConfigFlowResult({"type": "create_entry", "title": title, "data": data})
+
+
+class ConfigEntry:
+    def __init__(self, data, entry_id="test_entry"):
+        self.data = data
+        self.entry_id = entry_id
+        self.runtime_data = None
+
+
+ha_config_entries.ConfigFlow = ConfigFlow
+ha_config_entries.ConfigFlowResult = ConfigFlowResult
+ha_config_entries.ConfigEntry = ConfigEntry
+sys.modules["homeassistant.config_entries"] = ha_config_entries
+
+from typing import Any, Generic, TypeVar
+
+ha_update_coordinator = types.ModuleType("homeassistant.helpers.update_coordinator")
+
+T = TypeVar("T")
+
+
+class UpdateFailed(Exception):
+    pass
+
+
+class DataUpdateCoordinator(Generic[T]):
+    def __init__(self, hass, logger, name, config_entry, update_interval):
+        self.hass = hass
+        self.logger = logger
+        self.name = name
+        self.config_entry = config_entry
+        self.update_interval = update_interval
+        self.data: T | None = None
+
+    async def async_config_entry_first_refresh(self):
+        if hasattr(self, "_async_setup"):
+            await self._async_setup()
+        self.data = await self._async_update_data()
+        return self.data
+
+
+ha_update_coordinator.UpdateFailed = UpdateFailed
+ha_update_coordinator.DataUpdateCoordinator = DataUpdateCoordinator
+sys.modules["homeassistant.helpers.update_coordinator"] = ha_update_coordinator
+
+ha_core = types.ModuleType("homeassistant.core")
+
+
+class FakeConfigEntriesManager:
+    def async_update_entry(self, entry, data):
+        entry.data = data
+
+    async def async_forward_entry_setups(self, entry, platforms):
+        pass
+
+
+class HomeAssistant:
+    def __init__(self):
+        self.config_entries = FakeConfigEntriesManager()
+
+
+ha_core.HomeAssistant = HomeAssistant
+sys.modules["homeassistant.core"] = ha_core
+
+ha_aiohttp = types.ModuleType("homeassistant.helpers.aiohttp_client")
+
+
+def async_get_clientsession(hass):
+    return getattr(hass, "client_session", None)
+
+
+ha_aiohttp.async_get_clientsession = async_get_clientsession
+sys.modules["homeassistant.helpers.aiohttp_client"] = ha_aiohttp
 
 
 def _load(name: str, filename: str):
@@ -18,12 +128,9 @@ def _load(name: str, filename: str):
     return module
 
 
-_const = _load("lkos_kita_const", "const.py")
+_const = _load("custom_components.lkos_kita.const", "const.py")
+sys.modules["custom_components.lkos_kita.const"] = _const
 sys.modules["lkos_kita_const"] = _const
-# api.py does `from .const import ...` (relative import) - make that resolve
-# by registering it under the exact dotted path api.py expects when loaded
-# as part of a package, using a minimal fake package.
-import types  # noqa: E402
 
 pkg = types.ModuleType("custom_components")
 pkg.__path__ = [str(ROOT / "custom_components")]
@@ -33,6 +140,7 @@ sub_pkg = types.ModuleType("custom_components.lkos_kita")
 sub_pkg.__path__ = [str(COMPONENT_DIR)]
 sys.modules["custom_components.lkos_kita"] = sub_pkg
 
-sys.modules["custom_components.lkos_kita.const"] = _const
-
 _api = _load("custom_components.lkos_kita.api", "api.py")
+_coordinator = _load("custom_components.lkos_kita.coordinator", "coordinator.py")
+_config_flow = _load("custom_components.lkos_kita.config_flow", "config_flow.py")
+_init = _load("custom_components.lkos_kita.__init__", "__init__.py")
