@@ -498,3 +498,155 @@ async def test_get_attendance_weeks_uses_child_and_institution_id():
             )
             data = await client.get_attendance_weeks(99, 55)
             assert data["Days"][0]["actions"] == ["CheckIn@08:00"]
+
+
+# ---------------------------------------------------------------------
+# flatten_calendar_items() - root-cause fix for the Day-wrapper bug.
+#
+# Live-confirmed: GET /calendar/calendaritems/{start}/{end} returns a
+# list of per-day wrapper dicts ({"Day": ..., "CalendarItems": [...],
+# "DayIcon": ...}), NOT a flat item list. find_calendar_item_id(),
+# extract_journal_events() and calendar.py's async_get_events() all used
+# to iterate the wrapper list directly, so item.get("ItemType") was
+# always None. See tests/fixtures/real_calendar_sample_2026-12-09.json
+# for a real, live-captured response used below.
+# ---------------------------------------------------------------------
+
+import json as _json
+from pathlib import Path as _Path
+
+from custom_components.lkos_kita.api import flatten_calendar_items
+
+_FIXTURE_DIR = _Path(__file__).resolve().parent / "fixtures"
+
+
+def _load_fixture(name: str):
+    with open(_FIXTURE_DIR / name, encoding="utf-8") as fh:
+        return _json.load(fh)
+
+
+def test_flatten_calendar_items_day_wrapper_shape():
+    raw = [
+        {
+            "Day": "2026-12-09T00:00:00",
+            "CalendarItems": [
+                {"Id": "a", "ItemType": "Diary"},
+                {"Id": "b", "ItemType": "HealthStatus"},
+            ],
+            "DayIcon": "x",
+        },
+        {
+            "Day": "2026-12-10T00:00:00",
+            "CalendarItems": [{"Id": "c", "ItemType": "Activity"}],
+            "DayIcon": "y",
+        },
+    ]
+    flat = flatten_calendar_items(raw)
+    assert [item["Id"] for item in flat] == ["a", "b", "c"]
+
+
+def test_flatten_calendar_items_wrapper_with_missing_or_non_list_items():
+    # A day with no usable CalendarItems must contribute nothing, not raise.
+    raw = [
+        {"Day": "2026-12-09T00:00:00", "CalendarItems": [{"Id": "a", "ItemType": "Diary"}]},
+        {"Day": "2026-12-10T00:00:00", "CalendarItems": None},
+        {"Day": "2026-12-11T00:00:00"},
+        "not-a-dict",
+    ]
+    flat = flatten_calendar_items(raw)
+    assert [item["Id"] for item in flat] == ["a"]
+
+
+def test_flatten_calendar_items_flat_list_passthrough():
+    """Backward compatibility: a genuinely flat list (no wrapper) must
+    pass through unchanged - existing tests built before this fix (and
+    any future API variant that drops the Day-wrapper) must keep working.
+    """
+    raw = [
+        {"Id": "a", "ItemType": "Activity"},
+        {"Id": "b", "ItemType": "MealPlan"},
+    ]
+    assert flatten_calendar_items(raw) == raw
+
+
+def test_flatten_calendar_items_non_list_returns_empty():
+    assert flatten_calendar_items(None) == []
+    assert flatten_calendar_items({"not": "a list"}) == []
+    assert flatten_calendar_items("garbage") == []
+    assert flatten_calendar_items([]) == []
+
+
+def test_find_calendar_item_id_handles_real_day_wrapper_fixture():
+    """Regression test: with the raw Day-wrapper response, the Diary
+    item's real Id (1043899) must be found - this previously returned
+    None unconditionally because of the wrapper bug."""
+    raw = _load_fixture("real_calendar_sample_2026-12-09.json")
+    assert LkosKitaApiClient.find_calendar_item_id(raw, "Diary") == 1043899
+    assert LkosKitaApiClient.find_calendar_item_id(raw, "CheckinStatus") == 1657993
+    assert LkosKitaApiClient.find_calendar_item_id(raw, "MealPlan") is None
+
+
+def test_extract_journal_events_handles_real_day_wrapper_fixture():
+    """Regression test: the live fixture for 2026-12-09 carries 4
+    HealthStatus entries (2x MealTime, 2x DiaperChange) nested inside a
+    single Day wrapper. Before the fix this always returned []."""
+    raw = _load_fixture("real_calendar_sample_2026-12-09.json")
+    events = LkosKitaApiClient.extract_journal_events(raw)
+    assert len(events) == 4
+    assert {e["id"] for e in events} == {
+        "ecb0477a-a7f3-f111-9cdf-845503db6343",
+        "897d40a2-adf3-f111-9cdf-845503db6343",
+        "847f2834-b9f3-f111-9cdf-845503db6343",
+        "fdf68111-c0f3-f111-9cdf-845503db6343",
+    }
+    status_types = sorted(e["status_type"] for e in events)
+    assert status_types == ["DiaperChange", "DiaperChange", "MealTime", "MealTime"]
+
+
+def test_find_calendar_item_id_handles_institution_holiday_in_day_wrapper():
+    """Additional case from live-observed real fields: InstitutionHoliday
+    ('Winterferien', 23./24.12.) with AdditionalInformation."""
+    raw = [
+        {
+            "Day": "2026-12-23T00:00:00",
+            "CalendarItems": [
+                {
+                    "Id": 9001,
+                    "ItemType": "InstitutionHoliday",
+                    "AdditionalInformation": "Winterferien",
+                    "StartDate": "2026-12-23T00:00:00",
+                    "EndDate": "2026-12-24T23:59:59",
+                }
+            ],
+        }
+    ]
+    assert LkosKitaApiClient.find_calendar_item_id(raw, "InstitutionHoliday") == 9001
+
+
+def test_extract_journal_events_ignores_absence_and_holiday_in_day_wrapper():
+    """Absence (DayOff, 14.12.) and InstitutionHoliday are NOT journal
+    item types (SleepRegistration/HealthStatus only) - must stay excluded
+    even after the wrapper fix, while a real HealthStatus in the same
+    wrapped day is still found."""
+    raw = [
+        {
+            "Day": "2026-12-14T00:00:00",
+            "CalendarItems": [
+                {
+                    "Id": 9002,
+                    "ItemType": "Absence",
+                    "AbsenceType": "DayOff",
+                    "AbsenceTypeId": 3,
+                    "StartDate": "2026-12-14T00:00:00",
+                },
+                {
+                    "Id": 9003,
+                    "ItemType": "HealthStatus",
+                    "StatusType": "MealTime",
+                    "StartDate": "2026-12-14T09:00:00",
+                },
+            ],
+        }
+    ]
+    events = LkosKitaApiClient.extract_journal_events(raw)
+    assert {e["id"] for e in events} == {9003}

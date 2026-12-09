@@ -442,10 +442,16 @@ class LkosKitaApiClient:
 
         ``item_type`` is the raw ``ItemType`` enum name from the decompiled
         ``CalendarItemType`` enum (e.g. ``"MealPlan"``, ``"Diary"``).
+
+        ``calendar_items`` is whatever ``get_calendar_items()`` returned -
+        the live, day-wrapped shape (see ``flatten_calendar_items``) or
+        (for backward compatibility / tests) an already-flat item list.
+        It is flattened here first so individual ``ItemType``s can actually
+        be matched instead of comparing against a Day-wrapper dict that
+        never has that key.
         """
-        if not isinstance(calendar_items, list):
-            return None
-        for item in calendar_items:
+        items = flatten_calendar_items(calendar_items)
+        for item in items:
             if not isinstance(item, dict):
                 continue
             raw_type = item.get("ItemType") or item.get("itemType")
@@ -485,6 +491,14 @@ class LkosKitaApiClient:
         callers must fetch it once via ``get_calendar_items()`` and reuse
         it for mealplan/diary AND this.
 
+        ``calendar_items`` is whatever ``get_calendar_items()`` returned -
+        the live, day-wrapped shape (see ``flatten_calendar_items``) or
+        (for backward compatibility / tests) an already-flat item list.
+        It is flattened here first, otherwise every item would be a
+        Day-wrapper dict (keys ``Day``/``CalendarItems``/...) with no
+        ``ItemType`` at all, and this would always return an empty list
+        even when real SleepRegistration/HealthStatus entries exist.
+
         ``child_id``, if given, restricts results to items belonging to
         that child. ``HealthStatusCalendarItem`` carries an explicit
         ``ChildId`` field; ``SleepRegistrationCalendarItem`` has none in
@@ -495,10 +509,9 @@ class LkosKitaApiClient:
         silently hide a real event just because of a missing/unexpected
         association field).
         """
-        if not isinstance(calendar_items, list):
-            return []
+        items = flatten_calendar_items(calendar_items)
         events: list[dict[str, Any]] = []
-        for item in calendar_items:
+        for item in items:
             if not isinstance(item, dict):
                 continue
             raw_type = item.get("ItemType") or item.get("itemType")
@@ -767,6 +780,54 @@ def _extract_session_token(data: Any) -> str | None:
     if isinstance(data, dict):
         return data.get("SessionToken") or data.get("sessionToken")
     return None
+
+
+def flatten_calendar_items(raw: Any) -> list[dict[str, Any]]:
+    """Flatten a ``/calendar/calendaritems/{start}/{end}`` response.
+
+    ROOT CAUSE FIX (0.9.0): live traffic confirmed the endpoint does NOT
+    return a flat list of calendar items. It returns a list of per-day
+    "Day wrapper" dicts, each shaped like::
+
+        {"Day": "2026-12-09T00:00:00", "CalendarItems": [ {...}, ... ],
+         "DayIcon": ..., ...}
+
+    with the actual items nested under ``CalendarItems``. Every consumer
+    (``find_calendar_item_id``, ``extract_journal_events``,
+    ``calendar.LkosKitaCalendar.async_get_events``) used to iterate the
+    wrapper list directly, as if each wrapper WAS an item - so
+    ``item.get("ItemType")`` was always ``None`` (wrappers only have
+    ``Day``/``CalendarItems``/``DayIcon``/... keys), and mealplan_today/
+    diary_today stayed "unknown", the Tagesjournal stayed empty, and the
+    calendar entity never showed a real appointment, regardless of
+    whether matching data existed server-side.
+
+    This flattens defensively with autodetection, so callers (and
+    existing tests built against a flat list, pre-dating this fix) do not
+    need to change their input shape:
+
+    - If at least one top-level element is a dict carrying a
+      ``CalendarItems`` key, every element is treated as a day-wrapper:
+      all of their ``CalendarItems`` lists are concatenated, in order,
+      across however many days were returned. A wrapper missing a usable
+      ``CalendarItems`` list simply contributes nothing (never raises).
+    - Otherwise (no element has that key - covers both a genuinely flat
+      list and any future API shape change back to one), ``raw`` is
+      assumed to already be a flat item list and is returned unchanged.
+    - Non-list input (``None``, a dict, a string, ...) returns ``[]``.
+    """
+    if not isinstance(raw, list):
+        return []
+    if any(isinstance(entry, dict) and "CalendarItems" in entry for entry in raw):
+        flat: list[dict[str, Any]] = []
+        for day in raw:
+            if not isinstance(day, dict):
+                continue
+            day_items = day.get("CalendarItems")
+            if isinstance(day_items, list):
+                flat.extend(day_items)
+        return flat
+    return raw
 
 
 def _journal_item_matches_child(item: dict[str, Any], child_id: int) -> bool:

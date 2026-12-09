@@ -9,13 +9,17 @@ lists containing MealPlan/Diary/unknown types that must be filtered out,
 an empty range, and malformed/partial items - all expected to degrade
 gracefully instead of raising.
 """
+import json
 import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 calendar_mod = sys.modules["custom_components.lkos_kita.calendar"]
 coordinator_mod = sys.modules["custom_components.lkos_kita.coordinator"]
+
+_FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
 class FakeClient:
@@ -261,6 +265,61 @@ class TestLkosKitaCalendarAsyncGetEvents:
             coordinator.hass, datetime(2026, 12, 1), datetime(2026, 12, 2)
         )
         assert events == []
+
+    @pytest.mark.asyncio
+    async def test_real_day_wrapper_fixture_yields_zero_events_for_that_day(self):
+        """Regression test for the Day-wrapper bug: the live fixture for
+        2026-12-09 has 6 CalendarItems, none of them an EVENT_ITEM_TYPES
+        member (Diary/CheckinStatus/HealthStatus only) - so 0 events is
+        the CORRECT result for this specific day. The bug produced the
+        same "0 events" result but for the wrong reason (ItemType was
+        always None because of the unresolved wrapper, not because no
+        item matched); this test only proves the day-wrapper is now
+        actually being unwrapped and iterated (see the next test for a
+        day that DOES contain a real appointment)."""
+        with open(_FIXTURE_DIR / "real_calendar_sample_2026-12-09.json", encoding="utf-8") as fh:
+            raw = json.load(fh)
+        coordinator = make_coordinator(items=raw)
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        events = await entity.async_get_events(
+            coordinator.hass, datetime(2026, 12, 9), datetime(2026, 12, 10)
+        )
+        assert events == []
+
+    @pytest.mark.asyncio
+    async def test_day_wrapper_with_institution_holiday_produces_real_event(self):
+        """InstitutionHoliday ('Winterferien', 23./24.12.) IS an
+        EVENT_ITEM_TYPES member - once the Day-wrapper is unwrapped it
+        must surface as a real CalendarEvent, which it never did before
+        this fix (ItemType was always missing on the wrapper dict)."""
+        raw = [
+            {
+                "Day": "2026-12-23T00:00:00",
+                "CalendarItems": [
+                    {
+                        "Id": 9001,
+                        "ItemType": "InstitutionHoliday",
+                        "AdditionalInformation": "Winterferien",
+                        "StartDate": "2026-12-23T00:00:00",
+                        "EndDate": "2026-12-24T23:59:59",
+                    }
+                ],
+                "DayIcon": "holiday",
+            },
+            {
+                "Day": "2026-12-24T00:00:00",
+                "CalendarItems": [],
+                "DayIcon": "holiday",
+            },
+        ]
+        coordinator = make_coordinator(items=raw)
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        events = await entity.async_get_events(
+            coordinator.hass, datetime(2026, 12, 20), datetime(2026, 12, 26)
+        )
+        assert len(events) == 1
+        assert events[0].summary == "Kita geschlossen"
+        assert events[0].description == "Winterferien"
 
     @pytest.mark.asyncio
     async def test_event_property_defaults_to_none_before_update(self):

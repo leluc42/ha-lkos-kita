@@ -2,6 +2,51 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.0] - 2026-12-09
+### Fixed
+- **KRITISCHER ROOT-CAUSE-BUG: Day-Wrapper der Kalender-API wurde nie
+  aufgelöst.** Live-Daten haben bestätigt, dass `GET
+  /calendar/calendaritems/{start}/{end}` KEINE flache Liste von
+  CalendarItems liefert, sondern eine Liste von Tag-Wrappern
+  (`[{"Day": "...", "CalendarItems": [ {...einzelne Items...} ],
+  "DayIcon": ...}, {naechster Tag}, ...]`). Drei Stellen haben
+  fälschlich direkt über diese Wrapper-Liste iteriert, als wären es
+  schon einzelne Items: `api.py`
+  `LkosKitaApiClient.find_calendar_item_id()`,
+  `LkosKitaApiClient.extract_journal_events()` und `calendar.py`
+  `LkosKitaCalendar.async_get_events()`. Jeder Wrapper hat nur die Keys
+  `Day`/`CalendarItems`/`DayIcon`/..., kein `ItemType` - daher lieferte
+  `item.get("ItemType")` IMMER `None`, unabhängig davon, ob echte,
+  passende Daten existierten.
+- **Konkrete Auswirkung (alle Betroffenen, jetzt behoben)**:
+  `sensor.*_essensplan`/`sensor.*_tagesbericht` (`mealplan_today`/
+  `diary_today`) waren IMMER `unknown`; das Tagesjournal-Sensor-Attribut
+  (`SleepRegistration`/`HealthStatus`-Events) war IMMER eine leere
+  Liste; die Kalender-Entität `calendar.lkos_kita_*` hatte NIE echte
+  Termine (`Activity`/`Invitation`/`Playdate`/`ParentDialog`/
+  `InstitutionHoliday`) angezeigt, obwohl auf dem Account echte Diary-,
+  HealthStatus-, InstitutionHoliday- und Absence-Einträge existieren
+  (live verifiziert).
+- **Fix**: neue gemeinsame Hilfsfunktion `api.flatten_calendar_items()`
+  löst die Day-Wrapper-Struktur in eine flache Item-Liste auf (alle
+  `CalendarItems` über alle zurückgegebenen Tage hinweg konkateniert).
+  Autodetektion: trägt mindestens ein Element im Top-Level einen
+  `CalendarItems`-Key, wird die Liste als Wrapper-Modus behandelt;
+  andernfalls wird die Eingabe unverändert als bereits-flache Liste
+  zurückgegeben (Abwärtskompatibilität zu bestehenden Tests/einer
+  künftigen flachen API-Variante bleibt erhalten). `api.py`s
+  `find_calendar_item_id()`/`extract_journal_events()` und `calendar.py`s
+  `async_get_events()` wenden diese Funktion jetzt zuerst an, bevor sie
+  über die Items iterieren.
+- **Regressionsschutz**: eine echte, live mitgeschnittene Beispielantwort
+  (`tests/fixtures/real_calendar_sample_2026-12-09.json`, Tag
+  2026-12-09, 6 CalendarItems: `Diary` "Morgenkreis", `CheckinStatus`,
+  4x `HealthStatus` MealTime/DiaperChange) wird jetzt in allen drei
+  Konsumenten als Testfixture verwendet, plus synthetische Fälle für
+  `InstitutionHoliday` (`AdditionalInformation`, z.B. "Winterferien"
+  23./24.12.) und `Absence` (`AbsenceType`/`AbsenceTypeId`, z.B.
+  "DayOff" 14.12.) mit echten Feldnamen.
+
 ## [0.8.2] - 2026-12-09
 ### Changed
 - **Integrations-Icon ersetzt**: statt des App-Icons (Chat-Blase aus der APK)

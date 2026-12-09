@@ -52,6 +52,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .api import flatten_calendar_items
 from .const import CONF_USERNAME, DOMAIN
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
@@ -298,16 +299,24 @@ class LkosKitaCalendar(CalendarEntity):
         separate API method was needed for this). For an additional
         (non-legacy) child, results are best-effort filtered by
         Recipients - see _event_matches_child().
+
+        The raw response is a list of per-day "Day wrapper" dicts (each
+        with its own items nested under ``CalendarItems``), NOT a flat
+        item list - see ``api.flatten_calendar_items`` for the root-cause
+        bug this fixes (without it, every wrapper dict was treated as if
+        it WERE an item, so ``ItemType`` was always missing and this
+        entity never produced a single real event).
         """
         start_str = start_date.date().isoformat()
         end_str = end_date.date().isoformat()
         raw_items = await self.coordinator.async_fetch_calendar_range(start_str, end_str)
         if not isinstance(raw_items, list):
             return []
+        flat_items = flatten_calendar_items(raw_items)
 
         child_name = self._child.get("name") if self._child else None
         events: list[CalendarEvent] = []
-        for item in raw_items:
+        for item in flat_items:
             if isinstance(item, dict) and not _event_matches_child(item, child_name):
                 continue
             event = item_to_calendar_event(item)

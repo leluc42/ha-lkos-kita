@@ -1,0 +1,137 @@
+[
+  {
+    "Day": "2026-12-09T00:00:00",
+    "CalendarItems": [
+      {
+        "Title": "Morgenkreis 🐄",
+        "StartDate": "2026-12-09T00:00:01",
+        "EndDate": null,
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "Id": 1043899,
+        "ItemType": "Diary",
+        "ItemSubType": "Other"
+      },
+      {
+        "Status": "CheckedOut",
+        "BusName": "",
+        "StartDate": "2026-12-09T08:09:52",
+        "EndDate": "2026-12-09T14:18:18",
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "Id": 1657993,
+        "ItemType": "CheckinStatus",
+        "ItemSubType": "Other"
+      },
+      {
+        "Id": "ecb0477a-a7f3-f111-9cdf-845503db6343",
+        "ChildId": 982956,
+        "StatusType": "MealTime",
+        "TimeOfStatus": "09:06:44",
+        "ValidForDate": "2026-12-09T09:06:44",
+        "Quality": "Good",
+        "Comment": "",
+        "TypeSpecificInformation": "Breakfast",
+        "StartDate": "2026-12-09T09:06:44",
+        "EndDate": null,
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "ItemType": "HealthStatus",
+        "ItemSubType": "Other"
+      },
+      {
+        "Id": "897d40a2-adf3-f111-9cdf-845503db6343",
+        "ChildId": 982956,
+        "StatusType": "DiaperChange",
+        "TimeOfStatus": "09:50:57",
+        "ValidForDate": "2026-12-09T09:50:57",
+        "Quality": "Good",
+        "Comment": "",
+        "TypeSpecificInformation": "Stool",
+        "StartDate": "2026-12-09T09:50:57",
+        "EndDate": null,
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "ItemType": "HealthStatus",
+        "ItemSubType": "Other"
+      },
+      {
+        "Id": "847f2834-b9f3-f111-9cdf-845503db6343",
+        "ChildId": 982956,
+        "StatusType": "MealTime",
+        "TimeOfStatus": "11:13:23",
+        "ValidForDate": "2026-12-09T11:13:23",
+        "Quality": "Good",
+        "Comment": "",
+        "TypeSpecificInformation": "Lunch",
+        "StartDate": "2026-12-09T11:13:23",
+        "EndDate": null,
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "ItemType": "HealthStatus",
+        "ItemSubType": "Other"
+      },
+      {
+        "Id": "fdf68111-c0f3-f111-9cdf-845503db6343",
+        "ChildId": 982956,
+        "StatusType": "DiaperChange",
+        "TimeOfStatus": "12:02:45",
+        "ValidForDate": "2026-12-09T12:02:45",
+        "Quality": "Good",
+        "Comment": "",
+        "TypeSpecificInformation": "Stool",
+        "StartDate": "2026-12-09T12:02:45",
+        "EndDate": null,
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "ItemType": "HealthStatus",
+        "ItemSubType": "Other"
+      }
+    ],
+    "DayIcon": null,
+    "DayIconColor": null,
+    "DayDarkTextColor": false
+  }
+]
