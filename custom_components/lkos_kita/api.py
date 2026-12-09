@@ -50,6 +50,10 @@ _LOGGER = logging.getLogger(__name__)
 class LkosKitaApiError(Exception):
     """Generic API error."""
 
+    def __init__(self, message: Any, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
 
 class LkosKitaAuthError(LkosKitaApiError):
     """Raised for invalid username/password."""
@@ -69,7 +73,17 @@ class LkosKitaOtpRequiredError(LkosKitaApiError):
 
 
 class LkosKitaInvalidOtpError(LkosKitaApiError):
-    """Raised when the submitted OneTimeCode was rejected."""
+    """Raised when the submitted OneTimeCode was specifically rejected.
+
+    IMPORTANT (see submit_otp()): this must only be raised for the HTTP
+    status codes the decompiled app itself treats as an OTP-specific error
+    (401/403/406/410 in AuthActivity.challengeAnswerObserver$lambda$3 - see
+    docs/recon/lkos-kita-instance-trust-analysis.md). Any other status
+    (e.g. a stray 409, a 5xx, a network error) must NOT be relabelled as
+    "code invalid/expired" - the real app falls back to a generic error in
+    that case, and so must this client, otherwise the UI lies to the user
+    about why the request failed.
+    """
 
 
 class LkosKitaApiClient:
@@ -146,14 +160,19 @@ class LkosKitaApiClient:
                         data = text
 
                 if resp.status == 409:
-                    raise LkosKitaInstanceNotTrustedError(data)
+                    raise LkosKitaInstanceNotTrustedError(data, status_code=409)
                 if resp.status == 251:
-                    # Custom status code observed for wrong credentials.
-                    raise LkosKitaAuthError(data)
-                if resp.status in (401, 403):
-                    raise LkosKitaAuthError(data)
+                    # Custom status code observed for wrong credentials on
+                    # /auth/logon. NOT used by /auth/challenge's
+                    # error-handling switch in the decompiled app - do not
+                    # assume this status carries OTP-specific meaning.
+                    raise LkosKitaAuthError(data, status_code=251)
+                if resp.status in (401, 403, 406, 410):
+                    raise LkosKitaAuthError(data, status_code=resp.status)
                 if resp.status >= 400:
-                    raise LkosKitaApiError(f"HTTP {resp.status}: {data}")
+                    raise LkosKitaApiError(
+                        f"HTTP {resp.status}: {data}", status_code=resp.status
+                    )
                 return data
         except aiohttp.ClientError as err:
             raise LkosKitaApiError(f"Network error calling {path}: {err}") from err
@@ -200,7 +219,19 @@ class LkosKitaApiClient:
         """Step 3: PUT /auth/challenge with the user-entered OTP code.
 
         Returns the SessionToken on success.
+
+        Only HTTP 401/403/406/410 are treated as "the code itself was
+        wrong/expired" - this mirrors AuthActivity.challengeAnswerObserver
+        in the decompiled app exactly (401=wrong credentials, 403=sms code
+        incorrect, 406=no phone number on file, 410=sms code expired; any
+        other status falls through to a GENERIC error there, not "invalid
+        code"). The previous implementation caught *any* LkosKitaApiError
+        here - including LkosKitaInstanceNotTrustedError (409) - and
+        relabelled it as LkosKitaInvalidOtpError, which told users their
+        freshly received, correct code was "invalid or expired" even when
+        the real failure was unrelated (e.g. a 409/5xx/network error).
         """
+        code = one_time_code.strip()
         try:
             data = await self._request(
                 "PUT",
@@ -208,11 +239,18 @@ class LkosKitaApiClient:
                 json={
                     "Username": self._username,
                     "Password": self._password,
-                    "OneTimeCode": one_time_code,
+                    "OneTimeCode": code,
                 },
             )
-        except LkosKitaApiError as err:
-            raise LkosKitaInvalidOtpError(str(err)) from err
+        except LkosKitaAuthError as err:
+            # 251 is the generic "wrong form input" status also used by
+            # /auth/logon for bad credentials; treat it as OTP-invalid here
+            # too since the challenge body has no other user-supplied field
+            # that could trigger it. 401/403/406/410 are the statuses the
+            # decompiled AuthActivity itself maps to OTP-specific messages.
+            if err.status_code in (251, 401, 403, 406, 410):
+                raise LkosKitaInvalidOtpError(str(err), status_code=err.status_code) from err
+            raise
 
         token = _extract_session_token(data)
         if not token:

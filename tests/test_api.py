@@ -17,6 +17,7 @@ from aioresponses import aioresponses
 
 from custom_components.lkos_kita.api import (
     LkosKitaApiClient,
+    LkosKitaApiError,
     LkosKitaAuthError,
     LkosKitaInstanceNotTrustedError,
     LkosKitaInvalidOtpError,
@@ -121,6 +122,46 @@ async def test_submit_otp_invalid_code():
             )
             with pytest.raises(LkosKitaInvalidOtpError):
                 await client.submit_otp("000000")
+
+
+@pytest.mark.asyncio
+async def test_submit_otp_instance_not_trusted_is_not_reported_as_invalid_code():
+    """Regression test: a 409 during /auth/challenge must NOT be relabelled.
+
+    Bug: the old submit_otp() caught *any* LkosKitaApiError - including
+    LkosKitaInstanceNotTrustedError, a subclass - and always re-raised it as
+    LkosKitaInvalidOtpError, so the HA config flow told the user their
+    freshly received, correct OTP code was "invalid or expired" even when
+    the real server failure had nothing to do with the code itself. The
+    decompiled AuthActivity.challengeAnswerObserver only maps HTTP
+    401/403/406/410 to an OTP-specific message; everything else (including
+    409) falls through to a generic error there.
+    """
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass")
+        with aioresponses() as m:
+            m.put(
+                f"{BASE_URL}/auth/challenge",
+                status=409,
+                payload={"Message": "Instance is not trusted."},
+            )
+            with pytest.raises(LkosKitaInstanceNotTrustedError):
+                await client.submit_otp("123456")
+
+
+@pytest.mark.asyncio
+async def test_submit_otp_server_error_is_not_reported_as_invalid_code():
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass")
+        with aioresponses() as m:
+            m.put(
+                f"{BASE_URL}/auth/challenge",
+                status=500,
+                payload={"Message": "General error"},
+            )
+            with pytest.raises(LkosKitaApiError) as excinfo:
+                await client.submit_otp("123456")
+            assert not isinstance(excinfo.value, LkosKitaInvalidOtpError)
 
 
 @pytest.mark.asyncio

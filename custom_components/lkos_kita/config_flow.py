@@ -137,6 +137,12 @@ class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
             except LkosKitaInvalidOtpError:
                 errors["base"] = ERR_INVALID_OTP
             except LkosKitaApiError:
+                # NOTE: this also catches LkosKitaInstanceNotTrustedError
+                # (409) and any other non-OTP-specific failure. Deliberately
+                # NOT mapped to ERR_INVALID_OTP - see api.py submit_otp()
+                # docstring: only a genuine 401/403/406/410/251 from the
+                # server means "the code was wrong", everything else is a
+                # different problem and must not be reported as such.
                 _LOGGER.exception("Error finishing instance registration")
                 errors["base"] = ERR_UNKNOWN
             else:
