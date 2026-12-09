@@ -82,17 +82,52 @@ offen:
    Account überhaupt eine Telefonnummer hinterlegt hat. Der Config-Flow
    versucht zuerst SMS und fällt bei einem Fehler automatisch auf E-Mail
    zurück - falls das in der Praxis nicht passt, bitte als Issue melden.
-3. **Response-Shapes** von `/calendar/details/{date}/mealplan`,
-   `.../diary`, `/users/{id}/dailymessages`, `/mailsunread` sind aus
+3. **Response-Shapes** von `/calendar/details/{itemId}/mealplan`,
+   `.../diary`, `/users/{childId}/dailymessages`, `/mailsunread` sind aus
    Modellklassen-Feldnamen rekonstruiert, nicht aus echten JSON-Antworten.
    `sensor.py::_summarize()` ist deshalb bewusst sehr defensiv (mehrere
    mögliche Feldnamen, nie ein Crash bei unbekannter Struktur) - nach dem
    ersten echten Abruf lohnt es sich, die Sensor-Attribute (`raw`) zu prüfen
    und ggf. gezieltere Felder zu mappen.
+   **Korrigiert in 0.2.1:** Ein Live-Testlauf zeigte 404 auf
+   `/calendar/details/{date}/mealplan`/`.../diary` mit einem rohen
+   `yyyy-MM-dd`-Datum. Erneute APK-Analyse ergab: `CalendarDetailsFragment`
+   übergibt dort `this.bci.Id` - die **`Id` eines Kalender-Items** aus
+   `/calendar/calendaritems/{start}/{end}` (`BaseCalendarItem.Id`, ein
+   String, KEIN Datum). `api.py`/`coordinator.py` holen jetzt zuerst die
+   Kalender-Items für heute und suchen darin den Eintrag mit
+   `ItemType == "MealPlan"`/`"Diary"`, bevor der Detail-Call erfolgt. Fehlt
+   ein solcher Eintrag (kein Essensplan/Tagesbericht an dem Tag), bleibt der
+   Sensor einfach leer statt einen Fehler zu werfen - **aber auch das ist
+   noch nicht live gegen eine echte `/calendar/calendaritems`-Antwort
+   verifiziert** (siehe "Noch offen" unten).
+   Ebenfalls per APK-Recon gefunden: `DailyMessageFragment.fetchData()`
+   ruft `getDailyMessages` mit der **Kind-Id** (`Child.id` aus
+   `/users/me` → `Children[]`) auf, nicht mit der eigenen Parent-User-Id.
+   Ein Live-Test mit der User-Id lieferte **403**; der Coordinator holt die
+   Kind-Id jetzt aus `/users/me` und nutzt sie für diesen Call.
 4. **Token-TTL / Refresh**: es gibt keinen dokumentierten Refresh-Endpoint.
    Bei Session-Ablauf meldet die Integration `ConfigEntryAuthFailed`, wodurch
    HA zur Reauth auffordert (erneuter Username/Passwort-Login, ggf. erneut
    mit 2FA, falls die Instanz serverseitig invalidiert wurde).
+5. **Korrigiert in 0.2.1:** Ein 403 auf einem einzelnen Endpunkt (live
+   beobachtet bei `/users/{id}/dailymessages`, unmittelbar nach einem
+   frischen, erfolgreichen Re-Login mit funktionierendem `/users/me`) wurde
+   vorher pauschal wie ein 401 als `LkosKitaAuthError` behandelt und riss
+   dadurch die **gesamte** Integration mit `ConfigEntryAuthFailed` ab, obwohl
+   die Session gültig war. `api.py` unterscheidet jetzt 401/406/410/251
+   (`LkosKitaAuthError`, löst Re-Login/Reauth aus) von einem generischen 403
+   außerhalb des OTP-Flows (neue `LkosKitaForbiddenError`, Subklasse von
+   `LkosKitaApiError`) - letzteres wird vom Coordinator wie die 404-Fälle
+   bei mealplan/diary als "Non-fatal endpoint error" geloggt, die übrigen
+   Sensoren laufen weiter. Die OTP-spezifische Bedeutung von 403 auf
+   `/auth/challenge` ("SMS-Code falsch") bleibt unverändert erhalten.
+6. **Noch offen / nächste Schritte:** Ein echter Login-Testlauf sollte
+   bestätigen, dass `/calendar/calendaritems/{start}/{end}` tatsächlich
+   Items mit `ItemType: "MealPlan"`/`"Diary"` liefert (Feldnamen-Casing,
+   ob `Id` wirklich als `item_id` in `/calendar/details/{id}/...`
+   funktioniert) und dass `/users/{childId}/dailymessages` mit der
+   tatsächlichen Kind-Id kein 403 mehr liefert.
 
 ## Entwicklung / Tests
 

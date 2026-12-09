@@ -19,6 +19,7 @@ from custom_components.lkos_kita.api import (
     LkosKitaApiClient,
     LkosKitaApiError,
     LkosKitaAuthError,
+    LkosKitaForbiddenError,
     LkosKitaInstanceNotTrustedError,
     LkosKitaInvalidOtpError,
 )
@@ -208,3 +209,95 @@ async def test_headers_include_assemble_metadata_and_no_leaking_password():
         metadata = json.loads(headers["Assemble-Metadata"])
         assert metadata["token"] == "tok"
         assert "pass" not in json.dumps(headers)
+
+
+@pytest.mark.asyncio
+async def test_401_raises_auth_error():
+    """A real 401 must still trigger the auth-error/reauth path."""
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass", session_token="tok")
+        with aioresponses() as m:
+            m.get(f"{BASE_URL}/users/me", status=401, payload={"Message": "Unauthorized"})
+            with pytest.raises(LkosKitaAuthError):
+                await client.get_me()
+
+
+@pytest.mark.asyncio
+async def test_403_on_data_endpoint_raises_forbidden_not_auth_error():
+    """A 403 on a single data endpoint (e.g. dailymessages) must NOT be an
+    auth error - it is a distinct, non-fatal endpoint-permission error.
+    This is the regression test for the bug that made the whole integration
+    abort with ConfigEntryAuthFailed on a live, valid session.
+    """
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass", session_token="tok")
+        with aioresponses() as m:
+            m.get(f"{BASE_URL}/users/982957/dailymessages", status=403, body="")
+            with pytest.raises(LkosKitaForbiddenError) as excinfo:
+                await client.get_daily_messages(982957)
+            assert not isinstance(excinfo.value, LkosKitaAuthError)
+
+
+@pytest.mark.asyncio
+async def test_403_during_otp_challenge_is_still_reported_as_invalid_code():
+    """403 keeps its OTP-specific meaning ("SMS code incorrect") on
+    /auth/challenge, even though it is no longer a global LkosKitaAuthError.
+    """
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass")
+        with aioresponses() as m:
+            m.put(
+                f"{BASE_URL}/auth/challenge",
+                status=403,
+                payload={"Description": {"TranslationKey": "challenge_invalid_code"}},
+            )
+            with pytest.raises(LkosKitaInvalidOtpError):
+                await client.submit_otp("000000")
+
+
+def test_extract_child_ids_from_users_me_shape():
+    me_data = {
+        "Id": 982957,
+        "Children": [
+            {"Id": 982956, "Name": "Test Kind"},
+        ],
+    }
+    assert LkosKitaApiClient.extract_child_ids(me_data) == [982956]
+
+
+def test_extract_child_ids_handles_missing_or_empty():
+    assert LkosKitaApiClient.extract_child_ids({"Id": 1}) == []
+    assert LkosKitaApiClient.extract_child_ids(None) == []
+
+
+def test_find_calendar_item_id_matches_item_type():
+    calendar_items = [
+        {"Id": "abc-123", "ItemType": "Activity"},
+        {"Id": "def-456", "ItemType": "MealPlan"},
+        {"Id": "ghi-789", "ItemType": "Diary"},
+    ]
+    assert LkosKitaApiClient.find_calendar_item_id(calendar_items, "MealPlan") == "def-456"
+    assert LkosKitaApiClient.find_calendar_item_id(calendar_items, "Diary") == "ghi-789"
+
+
+def test_find_calendar_item_id_returns_none_when_absent():
+    assert LkosKitaApiClient.find_calendar_item_id([], "MealPlan") is None
+    assert LkosKitaApiClient.find_calendar_item_id(None, "MealPlan") is None
+    calendar_items = [{"Id": "abc-123", "ItemType": "Activity"}]
+    assert LkosKitaApiClient.find_calendar_item_id(calendar_items, "MealPlan") is None
+
+
+@pytest.mark.asyncio
+async def test_get_mealplan_uses_item_id_path():
+    """Regression test for the 404 bug: must call /calendar/details/{item_id}
+    (a calendar-item Id, e.g. a GUID), not a raw date string."""
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass", session_token="tok")
+        with aioresponses() as m:
+            m.get(
+                f"{BASE_URL}/calendar/details/def-456/mealplan",
+                status=200,
+                payload={"Text": "Nudeln"},
+            )
+            data = await client.get_mealplan("def-456")
+            assert data == {"Text": "Nudeln"}

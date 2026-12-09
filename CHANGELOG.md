@@ -2,6 +2,25 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.1] - 2026-12-09
+### Fixed
+- Ein 403 auf `/users/{id}/dailymessages` (live beobachtet mit einer frischen, gültigen Session,
+  `/users/me` lieferte unmittelbar davor/danach 200) wurde pauschal wie ein 401 als
+  `LkosKitaAuthError` behandelt und riss dadurch die gesamte Integration mit
+  `ConfigEntryAuthFailed` ab. `api.py` unterscheidet jetzt 401/406/410/251 (`LkosKitaAuthError`,
+  löst Re-Login/Reauth aus) von einem generischen 403 außerhalb des OTP-Flows (neue
+  `LkosKitaForbiddenError`, Subklasse von `LkosKitaApiError`, nicht-fatal für den Coordinator).
+  Die OTP-spezifische Bedeutung von 403 auf `/auth/challenge` ("SMS-Code falsch") bleibt erhalten.
+- `/calendar/details/{date}/mealplan` und `.../diary` lieferten live 404 mit einem rohen
+  `yyyy-MM-dd`-Datum. Erneute APK-Analyse (`CalendarDetailsFragment`/`VolleyFeedHandles`) ergab:
+  der Pfad braucht die **`Id` eines Kalender-Items** aus
+  `/calendar/calendaritems/{start}/{end}` (`BaseCalendarItem.Id`), nicht das Datum selbst.
+  `coordinator.py` holt jetzt zuerst die Kalender-Items für heute und sucht darin den Eintrag mit
+  `ItemType == "MealPlan"`/`"Diary"`.
+- `getDailyMessages` wird laut `DailyMessageFragment` im dekompilierten Code mit der **Kind-Id**
+  aufgerufen (`Child.id` aus `/users/me` → `Children[]`), nicht mit der eigenen Parent-User-Id.
+  `coordinator.py` löst die Kind-Id jetzt beim Setup auf und nutzt sie für diesen Call.
+
 ## [0.2.0] - 2026-12-09
 ### Fixed
 - SessionToken wurde nach erfolgreichem Login nicht im ConfigEntry gespeichert und somit nicht an den

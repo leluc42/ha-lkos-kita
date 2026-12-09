@@ -33,6 +33,11 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.client = client
         self._user_id: int | None = None
+        # First child id, used for /users/{child_id}/dailymessages (see
+        # api.py get_daily_messages() docstring: this endpoint takes a CHILD
+        # id, not the parent's own user id - calling it with the user id was
+        # observed live to return 403).
+        self._child_id: int | None = None
 
     def _update_entry_token(self, token: str) -> None:
         if self.config_entry and self.config_entry.data.get(CONF_SESSION_TOKEN) != token:
@@ -41,8 +46,55 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 data={**self.config_entry.data, CONF_SESSION_TOKEN: token},
             )
 
+    async def _ensure_child_id(self) -> None:
+        """Resolve the first child id from /users/me, if not known yet."""
+        if self._child_id is not None:
+            return
+        try:
+            me_data = await self.client.get_me()
+        except LkosKitaApiError as err:
+            _LOGGER.debug("Could not resolve child id from /users/me: %s", err)
+            return
+        child_ids = self.client.extract_child_ids(me_data)
+        if child_ids:
+            self._child_id = child_ids[0]
+        else:
+            _LOGGER.debug("No children found in /users/me response")
+
+    async def _fetch_mealplan_and_diary(self, today: str) -> tuple[Any, Any]:
+        """Resolve today's mealplan/diary calendar-item ids, then fetch them.
+
+        GET /calendar/details/{id}/mealplan|diary takes a calendar-item Id
+        from /calendar/calendaritems/{start}/{end} (BaseCalendarItem.Id),
+        NOT a plain date string - see api.py get_mealplan()/get_diary()
+        docstrings. A day without a matching item (no mealplan/diary entry
+        published yet) is normal and yields None, not an error.
+        """
+        calendar_items = await self._safe_call(self.client.get_calendar_items, today, today)
+        mealplan_item_id = self.client.find_calendar_item_id(calendar_items, "MealPlan")
+        diary_item_id = self.client.find_calendar_item_id(calendar_items, "Diary")
+
+        mealplan = (
+            await self._safe_call(self.client.get_mealplan, mealplan_item_id)
+            if mealplan_item_id
+            else None
+        )
+        diary = (
+            await self._safe_call(self.client.get_diary, diary_item_id)
+            if diary_item_id
+            else None
+        )
+        return mealplan, diary
+
+    async def _fetch_daily_messages(self) -> Any:
+        """GET /users/{child_id}/dailymessages, using the resolved child id."""
+        if self._child_id is None:
+            _LOGGER.debug("Skipping dailymessages: no child id resolved from /users/me")
+            return None
+        return await self._safe_call(self.client.get_daily_messages, self._child_id)
+
     async def _async_setup(self) -> None:
-        """One-time setup: make sure we have a valid session + user id."""
+        """One-time setup: make sure we have a valid session + user/child id."""
         if not self.client.session_token:
             try:
                 token = await self.client.try_logon()
@@ -53,6 +105,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise UpdateFailed(f"Could not log in: {err}") from err
         if self._user_id is None:
             self._user_id = await self.client.fetch_user_id()
+        await self._ensure_child_id()
 
     async def _async_update_data(self) -> dict[str, Any]:
         today = date.today().isoformat()
@@ -63,24 +116,26 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if self._user_id is None:
                 self._user_id = await self.client.fetch_user_id()
+            await self._ensure_child_id()
 
-            mealplan = await self._safe_call(self.client.get_mealplan, today)
-            diary = await self._safe_call(self.client.get_diary, today)
-            daily_messages = await self._safe_call(
-                self.client.get_daily_messages, self._user_id
-            )
+            mealplan, diary = await self._fetch_mealplan_and_diary(today)
+            daily_messages = await self._fetch_daily_messages()
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
         except LkosKitaAuthError as err:
+            # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
+            # generic 403 on a single endpoint (e.g. dailymessages, see
+            # api.py LkosKitaForbiddenError) is handled as a non-fatal
+            # endpoint error by _safe_call above instead and never reaches
+            # this except block, so it can no longer abort the whole
+            # integration the way it used to.
             _LOGGER.debug("Auth error during update (%s), trying re-logon", err)
             try:
                 token = await self.client.try_logon()
                 self._update_entry_token(token)
                 self._user_id = await self.client.fetch_user_id()
-                mealplan = await self._safe_call(self.client.get_mealplan, today)
-                diary = await self._safe_call(self.client.get_diary, today)
-                daily_messages = await self._safe_call(
-                    self.client.get_daily_messages, self._user_id
-                )
+                await self._ensure_child_id()
+                mealplan, diary = await self._fetch_mealplan_and_diary(today)
+                daily_messages = await self._fetch_daily_messages()
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err
@@ -99,7 +154,14 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @staticmethod
     async def _safe_call(func, *args):
-        """Call an endpoint but don't let one failing endpoint kill all sensors."""
+        """Call an endpoint but don't let one failing endpoint kill all sensors.
+
+        Any LkosKitaApiError that is NOT a real LkosKitaAuthError is
+        treated as non-fatal here - this includes the 404s on mealplan/diary
+        for days without an entry AND a generic 403 (LkosKitaForbiddenError,
+        a LkosKitaApiError subclass, e.g. on dailymessages): both are
+        endpoint-specific, not session-level, failures.
+        """
         try:
             return await func(*args)
         except LkosKitaAuthError:

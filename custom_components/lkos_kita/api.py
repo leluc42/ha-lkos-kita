@@ -83,7 +83,37 @@ class LkosKitaApiError(Exception):
 
 
 class LkosKitaAuthError(LkosKitaApiError):
-    """Raised for invalid username/password."""
+    """Raised for invalid username/password, or an expired/invalid session.
+
+    This is the error that makes the coordinator retry the login (and, if
+    that also fails, ask HA to re-authenticate via ConfigEntryAuthFailed).
+    It must NOT be raised for a generic 403 on an individual data endpoint
+    (e.g. /users/{id}/dailymessages) - see LkosKitaForbiddenError.
+    """
+
+
+class LkosKitaForbiddenError(LkosKitaApiError):
+    """Raised for a generic HTTP 403 outside of the OTP-challenge flow.
+
+    Observed live on GET /users/{id}/dailymessages with an otherwise-valid,
+    freshly re-logged-in session (confirmed: /users/me succeeded with status
+    200 in the same session right before/after). A 403 there means
+    "this account/id combination is not permitted for this endpoint"
+    (e.g. a dailymessages call with the parent's own user id instead of a
+    child id - see get_daily_messages()), NOT "your session expired". It is
+    a plain LkosKitaApiError subclass (not LkosKitaAuthError), so the
+    coordinator's existing non-fatal endpoint-error handling (_safe_call)
+    treats it exactly like the 404s on mealplan/diary: logged and skipped,
+    other sensors keep working, and it does NOT trigger a re-logon/
+    ConfigEntryAuthFailed loop.
+
+    NOTE: /auth/challenge (OTP submission) ALSO uses plain 403 for a
+    completely different, endpoint-specific meaning ("SMS code incorrect",
+    per the decompiled AuthActivity). submit_otp() below explicitly catches
+    both this and LkosKitaAuthError so that OTP-invalid handling keeps
+    working unchanged; this split only changes behaviour for all OTHER
+    endpoints, where 403 was previously (incorrectly) fatal.
+    """
 
 
 class LkosKitaInstanceNotTrustedError(LkosKitaApiError):
@@ -207,8 +237,15 @@ class LkosKitaApiClient:
                     # error-handling switch in the decompiled app - do not
                     # assume this status carries OTP-specific meaning.
                     raise LkosKitaAuthError(data, status_code=251)
-                if resp.status in (401, 403, 406, 410):
+                if resp.status in (401, 406, 410):
                     raise LkosKitaAuthError(data, status_code=resp.status)
+                if resp.status == 403:
+                    # See LkosKitaForbiddenError docstring: a generic 403 is
+                    # an endpoint-permission error, not a session problem.
+                    # submit_otp() re-interprets this specifically for the
+                    # OTP-challenge endpoint where 403 has a different,
+                    # documented meaning ("SMS code incorrect").
+                    raise LkosKitaForbiddenError(data, status_code=403)
                 if resp.status >= 400:
                     raise LkosKitaApiError(
                         f"HTTP {resp.status}: {_redact(data)}", status_code=resp.status
@@ -294,12 +331,16 @@ class LkosKitaApiClient:
                     "OneTimeCode": code,
                 },
             )
-        except LkosKitaAuthError as err:
+        except (LkosKitaAuthError, LkosKitaForbiddenError) as err:
             # 251 is the generic "wrong form input" status also used by
             # /auth/logon for bad credentials; treat it as OTP-invalid here
             # too since the challenge body has no other user-supplied field
             # that could trigger it. 401/403/406/410 are the statuses the
-            # decompiled AuthActivity itself maps to OTP-specific messages.
+            # decompiled AuthActivity itself maps to OTP-specific messages
+            # (403 here specifically means "SMS code incorrect" - a
+            # different meaning than the generic-endpoint-forbidden 403
+            # handled by LkosKitaForbiddenError elsewhere, see its
+            # docstring).
             if err.status_code in (251, 401, 403, 406, 410):
                 _LOGGER.debug(
                     "submit_otp: status=%s -> treated as OTP-invalid/expired",
@@ -371,21 +412,96 @@ class LkosKitaApiClient:
     async def get_me(self) -> dict[str, Any]:
         return await self._request("GET", "/users/me")
 
+    @staticmethod
+    def extract_child_ids(me_data: Any) -> list[int]:
+        """Extract child ids from a /users/me response.
+
+        Per the decompiled ``Profile`` model, children are under the
+        ``"Children"`` key (list of objects with an int ``"Id"``). Defensive
+        about casing since this is reverse-engineered, not documented.
+        """
+        if not isinstance(me_data, dict):
+            return []
+        children = (
+            me_data.get("Children")
+            or me_data.get("children")
+            or me_data.get("ChildList")
+            or []
+        )
+        ids: list[int] = []
+        for child in children:
+            if isinstance(child, dict):
+                child_id = child.get("Id") or child.get("id")
+                if child_id is not None:
+                    ids.append(int(child_id))
+        return ids
+
+    @staticmethod
+    def find_calendar_item_id(calendar_items: Any, item_type: str) -> str | None:
+        """Find the Id of the first calendar item matching item_type.
+
+        ``item_type`` is the raw ``ItemType`` enum name from the decompiled
+        ``CalendarItemType`` enum (e.g. ``"MealPlan"``, ``"Diary"``).
+        """
+        if not isinstance(calendar_items, list):
+            return None
+        for item in calendar_items:
+            if not isinstance(item, dict):
+                continue
+            raw_type = item.get("ItemType") or item.get("itemType")
+            if raw_type == item_type:
+                return item.get("Id") or item.get("id")
+        return None
+
     async def get_calendar_items(self, start_date: str, end_date: str) -> Any:
-        """GET /calendar/calendaritems/{start}/{end}."""
+        """GET /calendar/calendaritems/{start}/{end}.
+
+        Returns a list of calendar-item dicts, each with (per decompiled
+        ``BaseCalendarItem``/``CalendarItemType``) at least ``Id`` (a string -
+        this is NOT a date, it is the item's own identifier), ``ItemType``
+        (e.g. ``"MealPlan"``, ``"Diary"``, ``"DailyMessage"``, ...),
+        ``StartDate``/``EndDate``.
+        """
         return await self._request("GET", f"/calendar/calendaritems/{start_date}/{end_date}")
 
-    async def get_mealplan(self, date: str) -> Any:
-        """GET /calendar/details/{date}/mealplan."""
-        return await self._request("GET", f"/calendar/details/{date}/mealplan")
+    async def get_mealplan(self, item_id: str) -> Any:
+        """GET /calendar/details/{item_id}/mealplan.
 
-    async def get_diary(self, date: str) -> Any:
-        """GET /calendar/details/{date}/diary."""
-        return await self._request("GET", f"/calendar/details/{date}/diary")
+        IMPORTANT (found via renewed APK recon after live 404s with a plain
+        date string): the decompiled call site
+        (``CalendarDetailsFragment.getMealPlanItem`` ->
+        ``VolleyFeedHandles.getMealPlan(this.bci.Id, ...)``) passes the
+        *calendar item's own ``Id``* (a string, from a
+        ``/calendar/calendaritems/{start}/{end}`` entry whose ``ItemType`` is
+        ``"MealPlan"``), not a plain ``yyyy-MM-dd`` date string. Calling this
+        with a raw date (as earlier versions of this integration did) returns
+        404, because no such item exists. See ``coordinator.py`` for the
+        lookup that resolves today's item id first.
+        """
+        return await self._request("GET", f"/calendar/details/{item_id}/mealplan")
 
-    async def get_daily_messages(self, user_id: int) -> Any:
-        """GET /users/{id}/dailymessages."""
-        return await self._request("GET", f"/users/{user_id}/dailymessages")
+    async def get_diary(self, item_id: str) -> Any:
+        """GET /calendar/details/{item_id}/diary.
+
+        Same caveat as ``get_mealplan``: ``item_id`` must be the ``Id`` of a
+        calendar item whose ``ItemType`` is ``"Diary"``, not a raw date.
+        """
+        return await self._request("GET", f"/calendar/details/{item_id}/diary")
+
+    async def get_daily_messages(self, child_id: int) -> Any:
+        """GET /users/{child_id}/dailymessages.
+
+        IMPORTANT (found via renewed APK recon after a live 403 with the
+        parent's own user id): the decompiled call site
+        (``DailyMessageFragment.fetchData`` ->
+        ``volleyFeedHandles.getDailyMessages(it.next().id, this)``) iterates
+        ``Profile.getInstance().getAllChildrenWithAccess(...)`` and passes
+        each **child's** ``Id`` (``Child.id``, an int) - not the logged-in
+        parent's own user id from ``/users/me``. The live 403 observed with
+        the parent's user id is consistent with this. Callers must pass a
+        child id (see ``coordinator.py``).
+        """
+        return await self._request("GET", f"/users/{child_id}/dailymessages")
 
     async def get_attendance_weeks(self, child_id: int, institution_id: int) -> Any:
         """GET /users/{childId}/schedule/attendanceWeeks/{institutionId}."""

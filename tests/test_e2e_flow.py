@@ -18,6 +18,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
+# /users/me payload shared across these e2e tests: includes a child (Id 99)
+# so the coordinator resolves a child id for /users/{childId}/dailymessages
+# instead of (incorrectly) using the parent's own user id (42) - see
+# coordinator.py::_ensure_child_id / api.py::get_daily_messages.
+ME_PAYLOAD = {"id": 42, "Children": [{"Id": 99, "Name": "Testkind"}]}
+
+# /calendar/calendaritems/{start}/{end} payload: the mealplan/diary detail
+# calls now use these item ids, not the raw date - see
+# coordinator.py::_fetch_mealplan_and_diary / api.py::get_mealplan/get_diary.
+CALENDAR_ITEMS_PAYLOAD = [
+    {"Id": "mealplan-item-1", "ItemType": "MealPlan"},
+    {"Id": "diary-item-1", "ItemType": "Diary"},
+]
+
 
 @pytest.mark.asyncio
 async def test_full_flow_config_to_coordinator_refresh():
@@ -52,27 +66,36 @@ async def test_full_flow_config_to_coordinator_refresh():
             m.get(
                 "https://apilkos.nemborn.com/users/me",
                 status=200,
-                payload={"id": 42},
+                payload=ME_PAYLOAD,
             )
             m.post(
                 "https://apilkos.nemborn.com/users/42/apps/approvals",
                 status=200,
                 payload={},
             )
-            # Phase 3: async_setup_entry -> users/me (from _async_setup)
-            m.get(
-                "https://apilkos.nemborn.com/users/me",
-                status=200,
-                payload={"id": 42},
-            )
-            # Phase 4 & 5: First and second refresh - use simple payloads
-            # We don't care about exact values, just that calls succeed without auth error
+            # Phase 3: async_setup_entry -> users/me (from _async_setup, once
+            # for fetch_user_id and once for _ensure_child_id)
+            for _ in range(2):
+                m.get(
+                    "https://apilkos.nemborn.com/users/me",
+                    status=200,
+                    payload=ME_PAYLOAD,
+                )
+            # Phase 4 & 5: First and second refresh - use simple payloads.
+            # We don't care about exact values, just that calls succeed
+            # without auth error.
+            for _ in range(2):
+                m.get(
+                    "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
+                    status=200,
+                    payload=CALENDAR_ITEMS_PAYLOAD,
+                )
             for payload in [
                 {"meal": "pasta"},  # first refresh
                 {"meal": "pizza"},  # second refresh
             ]:
                 m.get(
-                    "https://apilkos.nemborn.com/calendar/details/2026-12-09/mealplan",
+                    "https://apilkos.nemborn.com/calendar/details/mealplan-item-1/mealplan",
                     status=200,
                     payload=payload,
                 )
@@ -81,16 +104,18 @@ async def test_full_flow_config_to_coordinator_refresh():
                 {"entry": "another day"},
             ]:
                 m.get(
-                    "https://apilkos.nemborn.com/calendar/details/2026-12-09/diary",
+                    "https://apilkos.nemborn.com/calendar/details/diary-item-1/diary",
                     status=200,
                     payload=payload,
                 )
+            # Dailymessages is called with the CHILD id (99), not the
+            # parent's own user id (42) - see ME_PAYLOAD / coordinator.py.
             for payload in [
                 [{"msg": "hello"}],
                 [{"msg": "bye"}],
             ]:
                 m.get(
-                    "https://apilkos.nemborn.com/users/42/dailymessages",
+                    "https://apilkos.nemborn.com/users/99/dailymessages",
                     status=200,
                     payload=payload,
                 )
@@ -135,9 +160,11 @@ async def test_full_flow_config_to_coordinator_refresh():
             # First refresh - should succeed without ConfigEntryAuthFailed
             data1 = await coordinator.async_config_entry_first_refresh()
             assert data1 is not None
-            assert "mealplan" in data1
-            assert "diary" in data1
-            assert "daily_messages" in data1
+            assert data1["mealplan"] in ({"meal": "pasta"}, {"meal": "pizza"})
+            assert data1["diary"] in ({"entry": "fun day"}, {"entry": "another day"})
+            assert data1["daily_messages"] == [{"msg": "hello"}] or data1[
+                "daily_messages"
+            ] == [{"msg": "bye"}]
             assert "unread_mail" in data1
             assert "fetched_date" in data1
             assert coordinator.data == data1
@@ -167,18 +194,19 @@ async def test_coordinator_refresh_reauth_on_expired_session():
         entry.hass = hass
 
         with aioresponses() as m:
-            # Setup: users/me for _async_setup
-            m.get(
-                "https://apilkos.nemborn.com/users/me",
-                status=200,
-                payload={"id": 42},
-            )
+            # Setup: users/me for _async_setup (fetch_user_id + child id)
+            for _ in range(2):
+                m.get(
+                    "https://apilkos.nemborn.com/users/me",
+                    status=200,
+                    payload=ME_PAYLOAD,
+                )
             await async_setup_entry(hass, entry)
             coordinator: LkosKitaCoordinator = entry.runtime_data
 
-            # First call to get_mealplan -> 401 (session expired)
+            # First call (get_calendar_items) -> 401 (session expired)
             m.get(
-                "https://apilkos.nemborn.com/calendar/details/2026-12-09/mealplan",
+                "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
                 status=401,
                 payload={"error": "unauthorized"},
             )
@@ -188,24 +216,31 @@ async def test_coordinator_refresh_reauth_on_expired_session():
                 status=200,
                 payload={"SessionToken": "new-refreshed-token"},
             )
-            # Retry batch after re-auth (includes users/me for fetch_user_id)
+            # Retry batch after re-auth (includes users/me for fetch_user_id
+            # and _ensure_child_id - child id is already known so only one
+            # extra /users/me call for fetch_user_id is needed)
             m.get(
                 "https://apilkos.nemborn.com/users/me",
                 status=200,
-                payload={"id": 42},
+                payload=ME_PAYLOAD,
             )
             m.get(
-                "https://apilkos.nemborn.com/calendar/details/2026-12-09/mealplan",
+                "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
+                status=200,
+                payload=CALENDAR_ITEMS_PAYLOAD,
+            )
+            m.get(
+                "https://apilkos.nemborn.com/calendar/details/mealplan-item-1/mealplan",
                 status=200,
                 payload={"meal": "refreshed"},
             )
             m.get(
-                "https://apilkos.nemborn.com/calendar/details/2026-12-09/diary",
+                "https://apilkos.nemborn.com/calendar/details/diary-item-1/diary",
                 status=200,
                 payload={"entry": "refreshed"},
             )
             m.get(
-                "https://apilkos.nemborn.com/users/42/dailymessages",
+                "https://apilkos.nemborn.com/users/99/dailymessages",
                 status=200,
                 payload=[{"msg": "refreshed"}],
             )
@@ -244,26 +279,27 @@ async def test_coordinator_refresh_reauth_fails_raises_configentryauthfailed():
         entry.hass = hass
 
         with aioresponses() as m:
-            # Setup: users/me for _async_setup
-            m.get(
-                "https://apilkos.nemborn.com/users/me",
-                status=200,
-                payload={"id": 42},
-            )
+            # Setup: users/me for _async_setup (fetch_user_id + child id)
+            for _ in range(2):
+                m.get(
+                    "https://apilkos.nemborn.com/users/me",
+                    status=200,
+                    payload=ME_PAYLOAD,
+                )
             await async_setup_entry(hass, entry)
             coordinator: LkosKitaCoordinator = entry.runtime_data
 
-            # First batch: 401
+            # First batch: 401 on the first real data call (get_calendar_items)
             m.get(
-                "https://apilkos.nemborn.com/calendar/details/2026-12-09/mealplan",
+                "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
                 status=401,
                 payload={"error": "unauthorized"},
             )
             # Re-auth also fails (wrong password or instance un-trusted)
             m.post(
                 "https://apilkos.nemborn.com/auth/logon",
-                status=403,
-                payload={"error": "forbidden"},
+                status=401,
+                payload={"error": "unauthorized"},
             )
 
             with pytest.raises(ConfigEntryAuthFailed):
