@@ -2,6 +2,34 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.8.1] - 2026-12-09
+### Added
+- **`messages`-Attribut für `sensor.*_tagesmitteilungen` (`daily_messages`)**:
+  die einzelnen Tagesmitteilungen als Liste in `extra_state_attributes`,
+  nicht mehr nur die Anzahl als State. Feldnamen aus erneuter, gezielter
+  jadx-Dekompilierung von `dk.assemble.bnet.models.DailyMessage` bestätigt:
+  `GET /users/{childId}/dailymessages` liefert ein reines JSON-Array dieser
+  Objekte (`Date`, `Message`, `UserId`, `InstitutionId`) - `UserId` ist dabei
+  die User-ID des/der **Absenders/Absenderin**, keine Message-ID (das Model
+  selbst nutzt `UserId` fälschlich auch als `getId()`). Es gibt **kein**
+  gelesen/ungelesen-Feld auf diesem Model (bewusst geprüft, nicht übersehen -
+  `DailyMessageFragment` filtert nur auf leeren `Message`-Text + Datums-Cutoff).
+  Neue `sensor.py`-Funktionen `_extract_message_entry()`/`_extract_messages()`
+  normalisieren jeden Eintrag defensiv zu `{text, timestamp, sender, source,
+  read}` (nur tatsächlich vorhandene Keys; `read` nur falls eine zukünftige
+  API-Antwort doch ein entsprechendes Feld mitschickt) - analog zum
+  bestehenden `_extract_structured()`-Muster für `mealplan_today`/
+  `diary_today`. Nie ein Crash: unbekannte/fehlende Felder werden übersprungen,
+  eine leere/unerwartete Payload (kein Array, Array mit Nicht-Dict-Einträgen)
+  ergibt einfach eine leere `messages`-Liste. Der State (Anzahl) bleibt
+  unverändert `len(daily_messages)`. Dies wurde noch nicht gegen eine echte
+  Response mit tatsächlichen Nachrichten verifiziert (nur `state=11` live
+  beobachtet, der Listeninhalt selbst wurde noch nicht inspiziert) - bleibt
+  daher best-effort wie bei `mealplan`/`diary`. Neue Tests in
+  `tests/test_sensor.py` (`TestExtractMessageEntry`, `TestExtractMessages`,
+  `TestDailyMessagesSensorAttributes`): volle Nachrichtenliste, leere Liste,
+  teilweise/unbekannte Struktur, Nicht-Dict-Einträge.
+
 ## [0.8.0] - 2026-12-09
 ### Added
 - **Neuer Sensor `sensor.tagesjournal` ("Tagesjournal")** - ein eigenständiges,

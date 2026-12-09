@@ -267,6 +267,12 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
             # docstring. Falls back to {} on anything unexpected, the
             # state (native_value/_summarize) is unaffected either way.
             attrs.update(_extract_structured(raw))
+        if key == "daily_messages":
+            # Per-message structured list, best-effort - see
+            # _extract_messages() docstring. Always a list (possibly
+            # empty), never raises; the state (native_value, the count)
+            # is unaffected either way.
+            attrs["messages"] = _extract_messages(raw)
         if isinstance(raw, dict):
             attrs["raw"] = raw
         return attrs
@@ -508,3 +514,94 @@ def _extract_structured(payload: Any) -> dict[str, Any]:
     except Exception:  # pragma: no cover - defensive catch-all, never crash
         _LOGGER.debug("Could not extract structured fields from payload", exc_info=True)
         return {}
+
+
+# Field-name candidates for a single daily_messages entry, reconstructed
+# from the decompiled APK model class dk.assemble.bnet.models.DailyMessage
+# (docs/recon/lkos-kita-api-recon-decompiled.md, confirmed via jadx-
+# decompiled DailyMessage.java/DailyMessageFragment.java - the endpoint
+# returns a plain JSON array of these, GET /users/{childId}/dailymessages
+# -> DailyMessage[]): Date (java.util.Date, serializes as an ISO-ish
+# string), Message (String, the text), UserId (int - the SENDER's user
+# id; note getId() on the model returns UserId, not a message id),
+# InstitutionId (int). There is NO explicit read/unread field on this
+# model (checked deliberately - DailyMessageFragment filters only on an
+# empty Message and a date cutoff, never on a read flag), so
+# "read"/"gelesen" is only ever populated here if an unexpected/future
+# API response actually includes one of the candidate field names below;
+# normally it will simply be absent from each message dict. This has
+# never been verified against a live dailymessages response with actual
+# entries (state=11 observed live, but the list itself was not inspected
+# yet) - stays defensive like _extract_structured() above: never raises,
+# unknown/missing fields are just omitted.
+_MESSAGE_TEXT_FIELDS = ("Message", "Text", "Content", "message", "text", "content")
+_MESSAGE_DATE_FIELDS = ("Date", "Timestamp", "date", "timestamp")
+_MESSAGE_SENDER_FIELDS = ("UserId", "SenderId", "AuthorId", "userId", "senderId", "authorId")
+_MESSAGE_SOURCE_FIELDS = ("InstitutionId", "Source", "institutionId", "source")
+_MESSAGE_READ_FIELDS = ("IsRead", "Read", "isRead", "read", "Gelesen", "gelesen")
+
+
+def _extract_message_entry(entry: Any) -> dict[str, Any] | None:
+    """Normalize a single daily_messages list entry, defensively.
+
+    Returns None for anything that isn't a dict or that yields no usable
+    field at all (e.g. an empty dict), so callers can filter those out.
+    """
+    if not isinstance(entry, dict):
+        return None
+
+    result: dict[str, Any] = {}
+
+    text = _first_str(entry, _MESSAGE_TEXT_FIELDS)
+    if text:
+        result["text"] = text
+
+    timestamp = _first_str(entry, _MESSAGE_DATE_FIELDS)
+    if timestamp:
+        result["timestamp"] = timestamp
+
+    sender = _first_str(entry, _MESSAGE_SENDER_FIELDS)
+    if sender:
+        result["sender"] = sender
+
+    source = _first_str(entry, _MESSAGE_SOURCE_FIELDS)
+    if source:
+        result["source"] = source
+
+    # Checked explicitly (not via _first_str) because a boolean False is
+    # a meaningful "unread" value and must not be treated as falsy/absent.
+    for field in _MESSAGE_READ_FIELDS:
+        try:
+            if field in entry and entry[field] is not None:
+                result["read"] = bool(entry[field])
+                break
+        except TypeError:
+            break
+
+    return result or None
+
+
+def _extract_messages(raw: Any) -> list[dict[str, Any]]:
+    """Best-effort structured list of individual daily_messages entries.
+
+    The dailymessages endpoint returns a plain JSON array of DailyMessage
+    objects (see field-candidate comment above) - this normalizes each
+    entry to {text, timestamp, sender, source, read} (only the keys that
+    were actually found), skipping anything that isn't a dict or yields
+    no usable field. Never raises: an unexpected payload shape (not a
+    list, or a list of non-dicts) just yields an empty list, exactly like
+    an empty/absent message list - the sensor's state (the count from
+    native_value) is entirely unaffected either way.
+    """
+    if not isinstance(raw, list):
+        return []
+    messages: list[dict[str, Any]] = []
+    for entry in raw:
+        try:
+            normalized = _extract_message_entry(entry)
+        except Exception:  # pragma: no cover - defensive catch-all, never crash
+            _LOGGER.debug("Could not extract a daily_messages entry", exc_info=True)
+            normalized = None
+        if normalized:
+            messages.append(normalized)
+    return messages

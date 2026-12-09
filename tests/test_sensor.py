@@ -229,3 +229,127 @@ class TestDailyJournalSensor:
         assert self._make_sensor({}).extra_state_attributes == {"events": []}
         assert self._make_sensor({"journal": None}).extra_state_attributes == {"events": []}
         assert self._make_sensor(None).extra_state_attributes == {"events": []}
+
+
+class TestExtractMessageEntry:
+    """_extract_message_entry()/_extract_messages() - DailyMessage shape.
+
+    Field names reconstructed from the decompiled APK model class
+    dk.assemble.bnet.models.DailyMessage (Date, Message, UserId,
+    InstitutionId - no read/unread field exists on that model, confirmed
+    deliberately, see sensor.py comment) - these tests cover that exact
+    shape plus partial/unknown/garbage input, asserting the extraction
+    never raises and always degrades gracefully.
+    """
+
+    def test_full_dailymessage_shape(self):
+        entry = {
+            "Date": "2026-12-09T08:30:00",
+            "Message": "Bitte Wechselwäsche mitbringen.",
+            "UserId": 42,
+            "InstitutionId": 7,
+        }
+        assert sensor._extract_message_entry(entry) == {
+            "text": "Bitte Wechselwäsche mitbringen.",
+            "timestamp": "2026-12-09T08:30:00",
+            "sender": "42",
+            "source": "7",
+        }
+
+    def test_read_status_true_and_false_both_captured(self):
+        assert sensor._extract_message_entry({"Message": "a", "IsRead": True})["read"] is True
+        assert sensor._extract_message_entry({"Message": "a", "IsRead": False})["read"] is False
+
+    def test_lowercase_field_variants(self):
+        entry = {"text": "Hallo", "date": "2026-12-09", "senderId": "99"}
+        result = sensor._extract_message_entry(entry)
+        assert result == {"text": "Hallo", "timestamp": "2026-12-09", "sender": "99"}
+
+    def test_partial_shape_only_text(self):
+        assert sensor._extract_message_entry({"Message": "Nur Text"}) == {"text": "Nur Text"}
+
+    def test_empty_dict_yields_none(self):
+        assert sensor._extract_message_entry({}) is None
+
+    def test_non_dict_entry_yields_none(self):
+        assert sensor._extract_message_entry("unexpected-string") is None
+        assert sensor._extract_message_entry(None) is None
+        assert sensor._extract_message_entry(123) is None
+
+    def test_empty_message_text_is_omitted_not_crashed(self):
+        # Mirrors DailyMessageFragment.removeEmptyDailyMessages() filtering
+        # on Message == "" - here it just means no "text" key, not a crash.
+        result = sensor._extract_message_entry({"Message": "", "UserId": 1})
+        assert result == {"sender": "1"}
+
+
+class TestExtractMessages:
+    def test_full_message_list(self):
+        raw = [
+            {"Date": "2026-12-01", "Message": "Erste Mitteilung", "UserId": 1, "InstitutionId": 7},
+            {"Date": "2026-12-02", "Message": "Zweite Mitteilung", "UserId": 2, "InstitutionId": 7},
+        ]
+        result = sensor._extract_messages(raw)
+        assert result == [
+            {"text": "Erste Mitteilung", "timestamp": "2026-12-01", "sender": "1", "source": "7"},
+            {"text": "Zweite Mitteilung", "timestamp": "2026-12-02", "sender": "2", "source": "7"},
+        ]
+
+    def test_empty_list_yields_empty_list(self):
+        assert sensor._extract_messages([]) == []
+
+    def test_none_yields_empty_list(self):
+        assert sensor._extract_messages(None) == []
+
+    def test_non_list_payload_yields_empty_list(self):
+        assert sensor._extract_messages("unexpected-string") == []
+        assert sensor._extract_messages({"not": "a list"}) == []
+
+    def test_partial_and_unknown_entries_skipped_defensively(self):
+        raw = [
+            {"Message": "gueltig"},
+            {"SomeUnknownField": "value"},  # no usable field -> dropped
+            "not-a-dict",  # wrong type -> dropped
+            None,  # wrong type -> dropped
+            {"text": "lowercase variant"},
+        ]
+        result = sensor._extract_messages(raw)
+        assert result == [{"text": "gueltig"}, {"text": "lowercase variant"}]
+
+
+class TestDailyMessagesSensorAttributes:
+    """extra_state_attributes["messages"] for the 'Tagesmitteilungen' sensor."""
+
+    def _make_sensor(self, data):
+        description = sensor.SensorEntityDescription(key="daily_messages", name="Tagesmitteilungen")
+        coordinator = _FakeCoordinatorForJournal(data)
+        return sensor.LkosKitaSensor(coordinator, description, "user@example.com", "entryA")
+
+    def test_full_message_list_exposed(self):
+        raw = [{"Date": "2026-12-09", "Message": "Hallo", "UserId": 1, "InstitutionId": 7}]
+        s = self._make_sensor({"daily_messages": raw})
+        assert s.extra_state_attributes == {
+            "messages": [{"text": "Hallo", "timestamp": "2026-12-09", "sender": "1", "source": "7"}]
+        }
+        # State (count) stays the plain length, unaffected by attributes.
+        assert s.native_value == 1
+
+    def test_empty_list_yields_empty_messages_attribute(self):
+        s = self._make_sensor({"daily_messages": []})
+        assert s.extra_state_attributes == {"messages": []}
+        assert s.native_value == 0
+
+    def test_missing_or_malformed_never_crashes(self):
+        assert self._make_sensor({}).extra_state_attributes == {"messages": []}
+        assert self._make_sensor({"daily_messages": None}).extra_state_attributes == {"messages": []}
+        assert self._make_sensor({"daily_messages": "unexpected"}).extra_state_attributes == {
+            "messages": []
+        }
+        assert self._make_sensor(None).extra_state_attributes == {"messages": []}
+
+    def test_partial_unknown_entries_still_degrade_gracefully(self):
+        raw = [{"Message": "ok"}, {"garbage": True}, "not-a-dict"]
+        s = self._make_sensor({"daily_messages": raw})
+        assert s.extra_state_attributes == {"messages": [{"text": "ok"}]}
+        # native_value counts raw list entries, independent of extraction.
+        assert s.native_value == 3
