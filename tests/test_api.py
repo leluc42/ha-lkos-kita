@@ -287,6 +287,134 @@ def test_find_calendar_item_id_returns_none_when_absent():
     assert LkosKitaApiClient.find_calendar_item_id(calendar_items, "MealPlan") is None
 
 
+# ---------------------------------------------------------------------
+# extract_journal_events() - "Tagesjournal" (SleepRegistration/
+# HealthStatus calendar items, distinct from the diary_today sensor)
+# ---------------------------------------------------------------------
+
+
+def test_extract_journal_events_filters_to_journal_item_types_only():
+    calendar_items = [
+        {"Id": "a", "ItemType": "Diary"},
+        {"Id": "b", "ItemType": "MealPlan"},
+        {"Id": "c", "ItemType": "HealthStatus", "StatusType": "DiaperChange"},
+        {"Id": "d", "ItemType": "SleepRegistration", "SleepStatus": "Sleep"},
+        {"Id": "e", "ItemType": "Activity"},
+    ]
+    events = LkosKitaApiClient.extract_journal_events(calendar_items)
+    ids = {e["id"] for e in events}
+    assert ids == {"c", "d"}
+
+
+def test_extract_journal_events_health_status_fields():
+    calendar_items = [
+        {
+            "Id": "hs-1",
+            "ItemType": "HealthStatus",
+            "StartDate": "2026-12-09T10:15:00",
+            "EndDate": "2026-12-09T10:15:00",
+            "ChildId": 982956,
+            "StatusType": "DiaperChange",
+            "Quality": "Good",
+            "TypeSpecificInformation": "nass",
+            "Comment": "Alles gut",
+            "TimeOfStatus": "10:15:00",
+        }
+    ]
+    events = LkosKitaApiClient.extract_journal_events(calendar_items)
+    assert events == [
+        {
+            "item_type": "HealthStatus",
+            "id": "hs-1",
+            "start": "2026-12-09T10:15:00",
+            "end": "2026-12-09T10:15:00",
+            "status_type": "DiaperChange",
+            "quality": "Good",
+            "info": "nass",
+            "comment": "Alles gut",
+            "time": "10:15:00",
+        }
+    ]
+
+
+def test_extract_journal_events_sleep_registration_fields():
+    calendar_items = [
+        {
+            "Id": "sr-1",
+            "ItemType": "SleepRegistration",
+            "StartDate": "2026-12-09T13:00:00",
+            "SleepStatus": "Awake",
+            "UnknownWakeupTime": True,
+        }
+    ]
+    events = LkosKitaApiClient.extract_journal_events(calendar_items)
+    assert events == [
+        {
+            "item_type": "SleepRegistration",
+            "id": "sr-1",
+            "start": "2026-12-09T13:00:00",
+            "end": None,
+            "sleep_status": "Awake",
+            "unknown_wakeup_time": True,
+        }
+    ]
+
+
+def test_extract_journal_events_filters_by_child_id_via_childid_field():
+    calendar_items = [
+        {"Id": "a", "ItemType": "HealthStatus", "ChildId": 100},
+        {"Id": "b", "ItemType": "HealthStatus", "ChildId": 200},
+    ]
+    events = LkosKitaApiClient.extract_journal_events(calendar_items, child_id=100)
+    assert {e["id"] for e in events} == {"a"}
+
+
+def test_extract_journal_events_filters_by_child_id_via_recipients_fallback():
+    # SleepRegistration has no ChildId in the decompiled model - falls
+    # back to the Recipients list (same association as BaseCalendarItem).
+    calendar_items = [
+        {
+            "Id": "a",
+            "ItemType": "SleepRegistration",
+            "Recipients": [{"Id": 100, "Name": "Max"}],
+        },
+        {
+            "Id": "b",
+            "ItemType": "SleepRegistration",
+            "Recipients": [{"Id": 200, "Name": "Mia"}],
+        },
+    ]
+    events = LkosKitaApiClient.extract_journal_events(calendar_items, child_id=100)
+    assert {e["id"] for e in events} == {"a"}
+
+
+def test_extract_journal_events_no_association_signal_fails_open():
+    # Neither ChildId nor a usable Recipients list - must not be dropped.
+    calendar_items = [{"Id": "a", "ItemType": "HealthStatus"}]
+    events = LkosKitaApiClient.extract_journal_events(calendar_items, child_id=100)
+    assert {e["id"] for e in events} == {"a"}
+
+
+def test_extract_journal_events_never_raises_on_malformed_input():
+    assert LkosKitaApiClient.extract_journal_events(None) == []
+    assert LkosKitaApiClient.extract_journal_events([]) == []
+    assert LkosKitaApiClient.extract_journal_events("not-a-list") == []
+    assert LkosKitaApiClient.extract_journal_events([None, 123, "x", {"no": "itemtype"}]) == []
+    # Weird/garbage field types inside a recognized item must not raise.
+    weird = [
+        {
+            "Id": "x",
+            "ItemType": "HealthStatus",
+            "ChildId": "not-an-int",
+            "Recipients": "not-a-list",
+            "StatusType": 12345,
+        }
+    ]
+    events = LkosKitaApiClient.extract_journal_events(weird, child_id=1)
+    assert len(events) == 1
+    assert events[0]["status_type"] == "12345"
+
+
 @pytest.mark.asyncio
 async def test_get_mealplan_uses_item_id_path():
     """Regression test for the 404 bug: must call /calendar/details/{item_id}

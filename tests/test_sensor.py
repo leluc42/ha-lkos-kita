@@ -175,3 +175,57 @@ class TestSummarizeStillWorks:
 
     def test_summarize_list(self):
         assert sensor._summarize([1, 2]) == "2 Einträge"
+
+
+class _FakeCoordinatorForJournal:
+    """Minimal coordinator stand-in, just enough for LkosKitaSensor."""
+
+    def __init__(self, data):
+        self.data = data
+
+
+class TestDailyJournalSensor:
+    """native_value/extra_state_attributes for the new 'Tagesjournal' sensor.
+
+    Distinct from diary_today (free-text report): daily_journal exposes
+    the count + list of individual SleepRegistration/HealthStatus events
+    produced by api.py's extract_journal_events(), as plumbed by
+    coordinator.py into data["journal"] (legacy child) / data["children"]
+    [child_id]["journal"] (additional children).
+    """
+
+    def _make_sensor(self, data):
+        description = sensor.SensorEntityDescription(key="daily_journal", name="Tagesjournal")
+        coordinator = _FakeCoordinatorForJournal(data)
+        return sensor.LkosKitaSensor(coordinator, description, "user@example.com", "entryA")
+
+    def test_native_value_is_event_count(self):
+        events = [
+            {"item_type": "HealthStatus", "id": "a"},
+            {"item_type": "SleepRegistration", "id": "b"},
+        ]
+        s = self._make_sensor({"journal": events})
+        assert s.native_value == 2
+
+    def test_native_value_zero_when_empty_list(self):
+        s = self._make_sensor({"journal": []})
+        assert s.native_value == 0
+
+    def test_native_value_none_when_missing(self):
+        s = self._make_sensor({})
+        assert s.native_value is None
+
+    def test_native_value_none_when_not_a_list(self):
+        # Defensive: an unexpected shape must not raise or miscount.
+        s = self._make_sensor({"journal": "unexpected-string"})
+        assert s.native_value is None
+
+    def test_extra_state_attributes_exposes_events_list(self):
+        events = [{"item_type": "HealthStatus", "id": "a", "status_type": "DiaperChange"}]
+        s = self._make_sensor({"journal": events})
+        assert s.extra_state_attributes == {"events": events}
+
+    def test_extra_state_attributes_empty_when_missing_or_malformed(self):
+        assert self._make_sensor({}).extra_state_attributes == {"events": []}
+        assert self._make_sensor({"journal": None}).extra_state_attributes == {"events": []}
+        assert self._make_sensor(None).extra_state_attributes == {"events": []}

@@ -109,7 +109,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._child_id = children[0]["id"]
         self._institution_id = children[0]["institution_id"]
 
-    async def _fetch_mealplan_and_diary(self, today: str) -> tuple[Any, Any]:
+    async def _fetch_mealplan_and_diary(self, today: str) -> tuple[Any, Any, Any]:
         """Resolve today's mealplan/diary calendar-item ids, then fetch them.
 
         GET /calendar/details/{id}/mealplan|diary takes a calendar-item Id
@@ -122,6 +122,13 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         has no child-id parameter for it) - the same mealplan/diary is
         therefore shown on every child's sensors, identically. This is a
         known API limitation, not an oversight.
+
+        Also returns the raw ``calendar_items`` list (3rd tuple element)
+        so callers can reuse the SAME already-fetched response for the
+        "Tagesjournal" (SleepRegistration/HealthStatus items, see
+        api.py's ``extract_journal_events``) without a second network
+        call - unlike MealPlan/Diary, those item types need no separate
+        detail fetch, just filtering of this list.
         """
         calendar_items = await self._safe_call(self.client.get_calendar_items, today, today)
         mealplan_item_id = self.client.find_calendar_item_id(calendar_items, "MealPlan")
@@ -137,9 +144,11 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if diary_item_id
             else None
         )
-        return mealplan, diary
+        return mealplan, diary, calendar_items
 
-    async def _fetch_all_children_data(self, today: str) -> dict[str, dict]:
+    async def _fetch_all_children_data(
+        self, today: str, calendar_items: Any = None
+    ) -> dict[str, dict]:
         """Per-child data: live attendance state/detail + daily messages.
 
         Re-fetches /users/me once per update (for the live Child.State,
@@ -148,6 +157,14 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         institution id is known) its detailed attendance day. Returns a
         dict keyed by the child's id as a string (JSON-friendly, and what
         sensor.py/calendar.py look up with str(child["id"])).
+
+        ``calendar_items`` is the SAME list already fetched by
+        ``_fetch_mealplan_and_diary`` for today - reused here (no extra
+        network call) to build each child's "Tagesjournal"
+        (SleepRegistration/HealthStatus events, see api.py's
+        ``extract_journal_events``). ``None``/missing is tolerated (e.g.
+        if that fetch itself failed) and simply yields an empty journal
+        list for every child, never a crash.
 
         Never raises for a single child's endpoint failing - follows the
         same non-fatal _safe_call() pattern as everything else here, so
@@ -170,11 +187,13 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             attendance_detail = await self._fetch_attendance_detail(
                 child_id, child["institution_id"], today
             )
+            journal = self.client.extract_journal_events(calendar_items, child_id)
             result[str(child_id)] = {
                 "name": child["name"],
                 "daily_messages": daily_messages,
                 "attendance_state": attendance_state,
                 "attendance_detail": attendance_detail,
+                "journal": journal,
             }
         return result
 
@@ -222,9 +241,9 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._user_id = await self.client.fetch_user_id()
             await self._ensure_children()
 
-            mealplan, diary = await self._fetch_mealplan_and_diary(today)
+            mealplan, diary, calendar_items = await self._fetch_mealplan_and_diary(today)
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
-            children_data = await self._fetch_all_children_data(today)
+            children_data = await self._fetch_all_children_data(today, calendar_items)
         except LkosKitaAuthError as err:
             # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
             # generic 403 on a single endpoint (e.g. dailymessages, see
@@ -238,9 +257,9 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._update_entry_token(token)
                 self._user_id = await self.client.fetch_user_id()
                 await self._ensure_children()
-                mealplan, diary = await self._fetch_mealplan_and_diary(today)
+                mealplan, diary, calendar_items = await self._fetch_mealplan_and_diary(today)
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
-                children_data = await self._fetch_all_children_data(today)
+                children_data = await self._fetch_all_children_data(today, calendar_items)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err
             except LkosKitaApiError as api_err:
@@ -265,6 +284,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "unread_mail": unread_mail,
             "attendance_state": legacy_data.get("attendance_state"),
             "attendance_detail": legacy_data.get("attendance_detail"),
+            "journal": legacy_data.get("journal"),
             "fetched_date": today,
             "children": children_data,
         }

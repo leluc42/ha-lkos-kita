@@ -27,6 +27,12 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         icon="mdi:notebook-outline",
     ),
     SensorEntityDescription(
+        key="daily_journal",
+        name="Tagesjournal",
+        icon="mdi:clipboard-text-clock-outline",
+        native_unit_of_measurement="Ereignisse",
+    ),
+    SensorEntityDescription(
         key="daily_messages",
         name="Tagesmitteilungen",
         icon="mdi:message-text-outline",
@@ -211,6 +217,14 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
             return _summarize(data.get("mealplan"))
         if key == "diary_today":
             return _summarize(data.get("diary"))
+        if key == "daily_journal":
+            # Distinct from diary_today: individual activity-log events
+            # over the day (SleepRegistration/HealthStatus calendar
+            # items - Wickeln/Essen/Schlafen/Temperatur/Kommentar), NOT
+            # the free-text "Tagesbericht". See api.py
+            # extract_journal_events()/coordinator.py journal plumbing.
+            events = self._child_payload(data, "journal")
+            return len(events) if isinstance(events, list) else None
         if key == "daily_messages":
             messages = self._child_payload(data, "daily_messages")
             if isinstance(messages, list):
@@ -236,6 +250,9 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
             if isinstance(detail, dict):
                 return {"raw": detail}
             return {}
+        if key == "daily_journal":
+            events = self._child_payload(data, "journal")
+            return {"events": events} if isinstance(events, list) else {"events": []}
         if key in ("mealplan_today", "diary_today"):
             raw = data.get({"mealplan_today": "mealplan", "diary_today": "diary"}[key])
         elif key == "daily_messages":

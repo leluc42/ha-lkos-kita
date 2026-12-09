@@ -2,6 +2,39 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.8.0] - 2026-12-09
+### Added
+- **Neuer Sensor `sensor.tagesjournal` ("Tagesjournal")** - ein eigenständiges,
+  vom bereits vorhandenen `diary_today`/"Tagesbericht" (freitextliches
+  Diary) UNTERSCHIEDLICHES Feature: einzelne Aktivitäts-Log-Ereignisse über
+  den Tagesverlauf (Wickeln/Essen/Schlafen/Temperatur/Kommentar via
+  `CalendarItemType.HealthStatus`, sowie Schlaf/Wach-Zeiten via
+  `CalendarItemType.SleepRegistration`). Gefunden durch erneute
+  APK-Dekompilierung: beide ItemTypes waren bereits aus früherer Recon
+  bekannt, wurden aber bewusst ignoriert - jetzt bestätigt als eigenes
+  Feature, das NICHT mit "Diary" überlappt (siehe
+  `docs/recon/lkos-kita-tagesjournal-recon.md`).
+  Kein zusätzlicher Netzwerk-Call nötig: anders als MealPlan/Diary liefert
+  `/calendar/calendaritems/{start}/{end}` die vollen Felder für diese
+  beiden ItemTypes direkt inline mit (bestätigt durch den dekompilierten
+  `CalendarDetailsFragment`, der `HealthStatus`-Items ohne weiteren
+  Detail-Request direkt aus der Liste rendert) - es wird nur gefiltert,
+  kein `/details/{id}/...`-Aufruf ergänzt.
+  Neue `LkosKitaApiClient.extract_journal_events()` (api.py) filtert die
+  schon abgerufene Kalenderliste defensiv nach Child-Zugehörigkeit
+  (`ChildId`-Feld bei HealthStatus, `Recipients`-Fallback bei
+  SleepRegistration, "fail open" bei fehlendem Signal) und normalisiert
+  jedes Ereignis zu einem Dict mit `item_type`/`id`/`start`/`end` plus
+  typ-spezifischen Feldern (`status_type`/`quality`/`info`/`comment`/`time`
+  bzw. `sleep_status`/`unknown_wakeup_time`). `coordinator.py` reicht die
+  bereits für Mealplan/Diary abgerufene Kalenderliste weiter (keine
+  doppelte Netzwerkanfrage). Der neue Sensor zeigt die Ereignisanzahl als
+  State und die vollständige Liste als `events`-Attribut, pro Kind (legacy
+  + zusätzliche Kinder, analog zu `diary_today`). Neue Tests in
+  `tests/test_api.py` (Extraktion, Child-Filter, Fehlertoleranz) und
+  `tests/test_sensor.py` (`TestDailyJournalSensor`); Zähl-Assertions in
+  `tests/test_multichild.py` angepasst (ein zusätzlicher Sensor pro Kind).
+
 ## [0.7.0] - 2026-12-09
 ### Added
 - **`async_remove_config_entry_device` implementiert** (`__init__.py`):

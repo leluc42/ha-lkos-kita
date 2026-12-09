@@ -453,6 +453,62 @@ class LkosKitaApiClient:
                 return item.get("Id") or item.get("id")
         return None
 
+    # CalendarItemType values that make up the "Tagesjournal" (daily
+    # activity journal) - deliberately NOT "Diary" (that is the existing,
+    # separate "Tagesbericht" free-text sensor). Reconstructed from the
+    # decompiled ``dk.assemble.bnet.calendar.models.CalendarItemType`` enum.
+    _JOURNAL_ITEM_TYPES = ("SleepRegistration", "HealthStatus")
+
+    @staticmethod
+    def extract_journal_events(calendar_items: Any, child_id: int | None = None) -> list[dict[str, Any]]:
+        """Extract today's SleepRegistration/HealthStatus calendar items.
+
+        This is the "Tagesjournal": individual activity-log events spread
+        over the day (nap/awake times via ``SleepRegistration``, and
+        diaper changes/meal times/temperature/general comments via
+        ``HealthStatus`` - see decompiled
+        ``dk.assemble.bnet.feed.model.overview.HealthStatusType``: MealTime,
+        DiaperChange, NapTime, Temperature, GeneralComment). It is a
+        DIFFERENT feature from the already-implemented ``diary_today``
+        sensor (``CalendarItemType.Diary``, a single free-text daily
+        report) - both item types coexist independently in the same
+        ``/calendar/calendaritems/{start}/{end}`` response.
+
+        Unlike MealPlan/Diary, no separate ``/calendar/details/{id}/...``
+        call is needed: per the decompiled
+        ``SleepRegistrationCalendarItem``/``HealthStatusCalendarItem``
+        model classes, the full payload is already inline on the list
+        item, and ``CalendarDetailsFragment.setupHealthStatusView()``
+        renders directly from ``this.bci`` (the list item) with no
+        further network request for ``HealthStatus``. So this only
+        filters/normalizes the already-fetched calendar items list -
+        callers must fetch it once via ``get_calendar_items()`` and reuse
+        it for mealplan/diary AND this.
+
+        ``child_id``, if given, restricts results to items belonging to
+        that child. ``HealthStatusCalendarItem`` carries an explicit
+        ``ChildId`` field; ``SleepRegistrationCalendarItem`` has none in
+        the decompiled model, so association falls back to
+        ``BaseCalendarItem.Recipients`` (same mechanism as the decompiled
+        ``BaseCalendarItem.isRecipient()``). If an item has neither signal
+        at all, it is included rather than dropped (fail open - never
+        silently hide a real event just because of a missing/unexpected
+        association field).
+        """
+        if not isinstance(calendar_items, list):
+            return []
+        events: list[dict[str, Any]] = []
+        for item in calendar_items:
+            if not isinstance(item, dict):
+                continue
+            raw_type = item.get("ItemType") or item.get("itemType")
+            if raw_type not in LkosKitaApiClient._JOURNAL_ITEM_TYPES:
+                continue
+            if child_id is not None and not _journal_item_matches_child(item, child_id):
+                continue
+            events.append(_extract_journal_event(item, raw_type))
+        return events
+
     async def get_calendar_items(self, start_date: str, end_date: str) -> Any:
         """GET /calendar/calendaritems/{start}/{end}.
 
@@ -711,6 +767,95 @@ def _extract_session_token(data: Any) -> str | None:
     if isinstance(data, dict):
         return data.get("SessionToken") or data.get("sessionToken")
     return None
+
+
+def _journal_item_matches_child(item: dict[str, Any], child_id: int) -> bool:
+    """Best-effort check whether a journal calendar item belongs to child_id.
+
+    See ``LkosKitaApiClient.extract_journal_events`` docstring: tries the
+    explicit ``ChildId`` field first (``HealthStatusCalendarItem``), then
+    falls back to a ``Recipients`` list match (``BaseCalendarItem``,
+    mirroring the decompiled ``isRecipient()``). If neither signal is
+    present/usable, this returns True (fail open) rather than silently
+    dropping a real event.
+    """
+    child_field = item.get("ChildId")
+    if child_field is None:
+        child_field = item.get("childId")
+    if child_field is not None:
+        try:
+            return int(child_field) == child_id
+        except (TypeError, ValueError):
+            pass  # unexpected type - fall through to Recipients/fail-open
+
+    recipients = item.get("Recipients")
+    if recipients is None:
+        recipients = item.get("recipients")
+    if isinstance(recipients, list) and recipients:
+        for recipient in recipients:
+            if not isinstance(recipient, dict):
+                continue
+            recipient_id = recipient.get("Id")
+            if recipient_id is None:
+                recipient_id = recipient.get("id")
+            if recipient_id is None:
+                continue
+            try:
+                if int(recipient_id) == child_id:
+                    return True
+            except (TypeError, ValueError):
+                continue
+        return False  # had a usable Recipients list, none matched
+
+    return True  # no association signal at all - fail open
+
+
+def _extract_journal_event(item: dict[str, Any], raw_type: str) -> dict[str, Any]:
+    """Normalize one SleepRegistration/HealthStatus calendar item.
+
+    Defensive by design (reverse-engineered, unverified against a live
+    payload): every field lookup is optional and this never raises, even
+    if ``item`` has unexpected/missing fields - callers (coordinator.py/
+    sensor.py) must never crash because of a single malformed journal
+    entry. Field names follow the decompiled
+    ``SleepRegistrationCalendarItem``/``HealthStatusCalendarItem`` model
+    classes (docs/recon/lkos-kita-api-recon-decompiled.md).
+    """
+    event: dict[str, Any] = {
+        "item_type": raw_type,
+        "id": item.get("Id") or item.get("id"),
+        "start": item.get("StartDate") or item.get("startDate"),
+        "end": item.get("EndDate") or item.get("endDate"),
+    }
+    try:
+        if raw_type == "HealthStatus":
+            status_type = item.get("StatusType") or item.get("statusType")
+            if status_type:
+                event["status_type"] = str(status_type)
+            quality = item.get("Quality") or item.get("quality")
+            if quality:
+                event["quality"] = str(quality)
+            info = item.get("TypeSpecificInformation") or item.get("typeSpecificInformation")
+            if info:
+                event["info"] = str(info)
+            comment = item.get("Comment") or item.get("comment")
+            if comment:
+                event["comment"] = str(comment)
+            time_of_status = item.get("TimeOfStatus") or item.get("timeOfStatus")
+            if time_of_status:
+                event["time"] = str(time_of_status)
+        elif raw_type == "SleepRegistration":
+            sleep_status = item.get("SleepStatus") or item.get("sleepStatus")
+            if sleep_status:
+                event["sleep_status"] = str(sleep_status)
+            unknown_wakeup = item.get("UnknownWakeupTime")
+            if unknown_wakeup is None:
+                unknown_wakeup = item.get("unknownWakeupTime")
+            if unknown_wakeup is not None:
+                event["unknown_wakeup_time"] = bool(unknown_wakeup)
+    except Exception:  # pragma: no cover - defensive catch-all, never crash
+        pass
+    return event
 
 
 def _json_dumps(obj: dict[str, Any]) -> str:

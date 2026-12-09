@@ -244,6 +244,7 @@ class FakeApiClientForDailyMessages(FakeApiClient):
 
     extract_child_state = staticmethod(LkosKitaApiClient.extract_child_state)
     find_attendance_day = staticmethod(LkosKitaApiClient.find_attendance_day)
+    extract_journal_events = staticmethod(LkosKitaApiClient.extract_journal_events)
 
     async def get_daily_messages(self, child_id):
         self.daily_messages_calls.append(child_id)
@@ -334,6 +335,7 @@ class TestSensorSetupEntry:
         assert unique_ids == {
             "entryA_mealplan_today",
             "entryA_diary_today",
+            "entryA_daily_journal",
             "entryA_daily_messages",
             "entryA_unread_mail",
             "entryA_attendance_status",
@@ -380,14 +382,15 @@ class TestSensorSetupEntry:
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         per_child = [e for e in collected if isinstance(e, sensor_mod.LkosKitaSensor)]
-        # 5 legacy + 4 per-child (no unread_mail) = 9 (plus 3 aggregate
+        # 6 legacy + 5 per-child (no unread_mail) = 11 (plus 3 aggregate
         # entities, checked separately in TestAggregateSensors).
-        assert len(per_child) == 9
+        assert len(per_child) == 11
         legacy_ids = {e._attr_unique_id for e in per_child if e._child is None}
         child_ids = {e._attr_unique_id for e in per_child if e._child is not None}
         assert legacy_ids == {
             "entryA_mealplan_today",
             "entryA_diary_today",
+            "entryA_daily_journal",
             "entryA_daily_messages",
             "entryA_unread_mail",
             "entryA_attendance_status",
@@ -395,6 +398,7 @@ class TestSensorSetupEntry:
         assert child_ids == {
             "entryA_100_mealplan_today",
             "entryA_100_diary_today",
+            "entryA_100_daily_journal",
             "entryA_100_daily_messages",
             "entryA_100_attendance_status",
         }
@@ -432,7 +436,7 @@ class TestSensorSetupEntry:
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         per_child = [e for e in collected if isinstance(e, sensor_mod.LkosKitaSensor)]
-        assert len(per_child) == 5
+        assert len(per_child) == 6
         assert all(e._child is None for e in per_child)
 
     @pytest.mark.asyncio
