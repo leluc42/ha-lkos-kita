@@ -2,6 +2,12 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.2] - 2026-12-09
+### Fixed
+- `sensor.py` importierte `DeviceInfo` aus dem falschen Modul (`homeassistant.helpers.device_info`,
+  existiert in dieser HA-Version nicht). Korrekt ist `homeassistant.helpers.device_registry`. Ohne
+  diesen Fix scheiterte das Laden der Sensor-Plattform komplett (`ModuleNotFoundError`). (`7470c6f`)
+
 ## [0.2.1] - 2026-12-09
 ### Fixed
 - Ein 403 auf `/users/{id}/dailymessages` (live beobachtet mit einer frischen, gültigen Session,
