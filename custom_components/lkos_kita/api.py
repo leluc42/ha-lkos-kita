@@ -30,6 +30,7 @@ that the recon derived from the decompiled Java, see the project README.
 """
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -187,12 +188,7 @@ class LkosKitaApiClient:
                 timeout=aiohttp.ClientTimeout(total=30),
             ) as resp:
                 text = await resp.text()
-                data: Any = None
-                if text:
-                    try:
-                        data = await resp.json(content_type=None)
-                    except (aiohttp.ContentTypeError, ValueError):
-                        data = text
+                data: Any = _parse_json_body(text)
 
                 _LOGGER.debug(
                     "<- %s %s status=%s response_headers=%s body=%s",
@@ -400,6 +396,31 @@ class LkosKitaApiClient:
     async def get_unread_mail_count(self) -> Any:
         """GET /mailsunread."""
         return await self._request("GET", "/mailsunread")
+
+
+def _parse_json_body(text: str) -> Any:
+    """Parse a response body as JSON, tolerating a leading UTF-8 BOM.
+
+    Confirmed live: the backend sends `PUT /auth/challenge` (and presumably
+    every other JSON endpoint) with a UTF-8 BOM (U+FEFF) prepended to the
+    body, e.g. b'\\xef\\xbb\\xbf{"SessionToken": "..."}'. `aiohttp`'s own
+    `Response.json()` does not strip that character, so `json.loads()` on
+    the raw text fails and the previous code silently fell back to treating
+    the whole response as an opaque string - losing the SessionToken even
+    though the login had actually succeeded server-side. Stripping any
+    leading BOM before parsing fixes every endpoint that exhibits this,
+    without needing per-endpoint special-casing.
+
+    Returns the parsed JSON value, or the original (BOM-stripped) text if it
+    is empty or not valid JSON (e.g. an HTML error page).
+    """
+    if not text:
+        return None
+    stripped = text.lstrip("\ufeff")
+    try:
+        return json.loads(stripped)
+    except (ValueError, TypeError):
+        return stripped
 
 
 def _extract_session_token(data: Any) -> str | None:

@@ -111,6 +111,41 @@ async def test_submit_otp_success_then_register_and_approve():
 
 
 @pytest.mark.asyncio
+async def test_submit_otp_success_with_leading_bom():
+    """Regression test: live backend prefixes JSON bodies with a UTF-8 BOM.
+
+    Confirmed live: `PUT /auth/challenge` returns status=200 with a body
+    starting with U+FEFF (BOM) followed by `{"SessionToken": "..."}`. The
+    previous parsing logic (`resp.json()`) choked on the BOM, fell back to
+    treating the body as an opaque string, and raised
+    "No SessionToken in challenge response" even though the login had
+    actually succeeded - surfaced to the user as a misleading "code invalid
+    or expired" error. `_request`/`_parse_json_body` must strip the BOM and
+    extract the token correctly.
+    """
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass")
+        with aioresponses() as m:
+            m.put(
+                f"{BASE_URL}/auth/challenge",
+                status=200,
+                body="\ufeff" + json.dumps({"SessionToken": "bom-token-456"}),
+                content_type="application/json",
+            )
+            m.post(
+                f"{BASE_URL}/apps/instances",
+                status=200,
+                payload={"InstanceGuid": "guid-after-bom"},
+            )
+            m.get(f"{BASE_URL}/users/me", status=200, payload={"id": 7})
+            m.post(f"{BASE_URL}/users/7/apps/approvals", status=200, payload={})
+
+            token = await client.submit_otp("123456")
+            assert token == "bom-token-456"
+            assert client.session_token == "bom-token-456"
+
+
+@pytest.mark.asyncio
 async def test_submit_otp_invalid_code():
     async with aiohttp.ClientSession() as session:
         client = LkosKitaApiClient(session, "user", "pass")
