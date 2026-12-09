@@ -229,15 +229,18 @@ class LkosKitaCalendar(CalendarEntity):
         self._child = child
         if child is None:
             # Legacy child (or single-child setup) - unique_id/device
-            # unchanged from before multi-child support existed.
+            # unchanged from before multi-child support existed. The
+            # *display* name no longer includes the username (see
+            # CHANGELOG) - it falls back to the username only if the
+            # child's own name could not be resolved at all, so the
+            # device never shows a blank name.
             self._attr_unique_id = f"{entry_id}_calendar"
             device_identifier = entry_id
-            device_name = f"LKOS Kita ({username})"
+            device_name = username
         else:
             self._attr_unique_id = f"{entry_id}_{child['id']}_calendar"
             device_identifier = f"{entry_id}_{child['id']}"
-            child_label = child.get("name") or str(child["id"])
-            device_name = f"LKOS Kita ({username} - {child_label})"
+            device_name = child.get("name") or str(child["id"])
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device_identifier)},
             name=device_name,

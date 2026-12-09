@@ -2,6 +2,21 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.2] - 2026-12-09
+### Changed
+- **Device-Name zeigt nur noch den Kind-Namen, keinen Benutzernamen mehr.**
+  Bisher: `"LKOS Kita (leluc)"` (Legacy-Kind) bzw.
+  `"LKOS Kita (leluc - Moritz Winter)"` (Zusatz-Kind). Jetzt: einfach
+  `"Moritz Winter"` fürs Zusatz-Kind; das Legacy-Device zeigt den
+  Benutzernamen als Name (es gibt dafür keinen Kind-Namen - der Account
+  selbst identifiziert das Device), aber ohne das `"LKOS Kita (...)"`-
+  Wrapper. Betrifft nur den **Anzeigenamen** in `sensor.py`/`calendar.py`s
+  `DeviceInfo`-Konstruktion - `unique_id`/`entity_id`/Device-`identifiers`
+  bleiben unverändert, kein Breaking Change an bestehenden IDs/History.
+- 2 neue Unit-Tests (`tests/test_multichild.py`): Device-Name für das
+  Legacy-Device (= Username) und für ein Zusatz-Kind-Device (= Kind-Name,
+  kein Username/Wrapper mehr).
+
 ## [0.5.1] - 2026-12-09
 ### Fixed
 - **Archivierter-Kind-Filter griff nicht (Duplikat-Entities)**: `is_child_archived()`

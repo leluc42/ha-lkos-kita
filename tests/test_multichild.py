@@ -341,6 +341,19 @@ class TestSensorSetupEntry:
             assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
 
     @pytest.mark.asyncio
+    async def test_legacy_device_name_is_username_only(self):
+        """Regression (B): device name must be just the username (no
+        'LKOS Kita (...)' wrapper) for the legacy/no-extra-child device.
+        """
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max")])
+        entry = FakeEntry(username="parent@example.com")
+        entry.runtime_data = coordinator
+        collected = []
+        await sensor_mod.async_setup_entry(None, entry, collected.extend)
+        for e in collected:
+            assert e._attr_device_info["name"] == "parent@example.com"
+
+    @pytest.mark.asyncio
     async def test_two_active_children_adds_entities_without_unread_mail(self):
         coordinator = FakeCoordinatorForEntities([_child(99, "Max"), _child(100, "Mia")])
         entry = FakeEntry()
@@ -367,6 +380,22 @@ class TestSensorSetupEntry:
         for e in collected:
             if e._child is not None:
                 assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA_100")}
+
+    @pytest.mark.asyncio
+    async def test_additional_child_device_name_is_child_name_only(self):
+        """Regression (B): additional-child device name must be just the
+        child's own name, no username/LKOS-Kita wrapper.
+        """
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max"), _child(100, "Mia")])
+        entry = FakeEntry(username="parent@example.com")
+        entry.runtime_data = coordinator
+        collected = []
+        await sensor_mod.async_setup_entry(None, entry, collected.extend)
+        for e in collected:
+            if e._child is not None:
+                assert e._attr_device_info["name"] == "Mia"
+            else:
+                assert e._attr_device_info["name"] == "parent@example.com"
 
     @pytest.mark.asyncio
     async def test_one_active_one_archived_only_legacy_entities(self):
