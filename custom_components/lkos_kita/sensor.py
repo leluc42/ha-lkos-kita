@@ -105,8 +105,15 @@ async def async_setup_entry(
 
     entities: list[LkosKitaSensor | LkosKitaAggregateSensor] = []
     if children:
+        legacy_child_name = children[0].get("name")
         entities.extend(
-            LkosKitaSensor(coordinator, description, username, entry.entry_id)
+            LkosKitaSensor(
+                coordinator,
+                description,
+                username,
+                entry.entry_id,
+                legacy_child_name=legacy_child_name,
+            )
             for description in SENSOR_DESCRIPTIONS
         )
         for child in children[1:]:
@@ -135,6 +142,7 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         username: str,
         entry_id: str,
         child: dict[str, Any] | None = None,
+        legacy_child_name: str | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
@@ -142,13 +150,16 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         if child is None:
             # Legacy child (or single-child setup) - unique_id/device
             # unchanged from before multi-child support existed. The
-            # *display* name no longer includes the username (see
-            # CHANGELOG) - it falls back to the username only if the
-            # child's own name could not be resolved at all, so the
-            # device never shows a blank name.
+            # device name ALWAYS shows the child's own name when it is
+            # known (``legacy_child_name``, resolved by the caller from
+            # ``coordinator.children[0]``) - exactly like any additional
+            # child below. The username is only ever used as a fallback
+            # if no child name could be resolved at all (e.g. /users/me
+            # failed before the first successful refresh), so the device
+            # never shows a blank name.
             self._attr_unique_id = f"{entry_id}_{description.key}"
             device_identifier = entry_id
-            device_name = username
+            device_name = legacy_child_name or username
         else:
             self._attr_unique_id = f"{entry_id}_{child['id']}_{description.key}"
             device_identifier = f"{entry_id}_{child['id']}"

@@ -311,3 +311,66 @@ class TestAsyncFetchCalendarRange:
         result = await coordinator.async_fetch_calendar_range("2026-12-01", "2026-12-02")
         assert result == [{"Id": "1"}]
         assert coordinator.client.session_token == "new-tok"
+
+
+# ---------------------------------------------------------------------
+# calendar.py async_setup_entry(): legacy device name uses child name
+# ---------------------------------------------------------------------
+
+
+class FakeCoordinatorForEntities:
+    """Just enough for calendar.py's async_setup_entry()."""
+
+    def __init__(self, children, hass=None):
+        self._children_list = children
+        self.hass = hass
+
+    @property
+    def children(self):
+        return list(self._children_list)
+
+
+class FakeSetupEntry:
+    def __init__(self, username="user@example.com", entry_id="entryA"):
+        self.runtime_data = None
+        self.entry_id = entry_id
+        self.data = {"username": username}
+
+
+def _child(id_, name):
+    return {"id": id_, "institution_id": None, "name": name}
+
+
+class TestCalendarSetupEntryDeviceName:
+    @pytest.mark.asyncio
+    async def test_legacy_device_name_is_child_name_when_known(self):
+        """Fix regression: the legacy/first-child calendar device must
+        show the CHILD's name (not the username) once it is known.
+        """
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max")])
+        entry = FakeSetupEntry(username="parent@example.com")
+        entry.runtime_data = coordinator
+        collected = []
+        await calendar_mod.async_setup_entry(None, entry, collected.extend)
+        assert len(collected) == 1
+        assert collected[0]._attr_device_info["name"] == "Max"
+        assert collected[0]._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
+
+    @pytest.mark.asyncio
+    async def test_legacy_device_name_falls_back_to_username_if_no_child_name(self):
+        coordinator = FakeCoordinatorForEntities([_child(99, None)])
+        entry = FakeSetupEntry(username="parent@example.com")
+        entry.runtime_data = coordinator
+        collected = []
+        await calendar_mod.async_setup_entry(None, entry, collected.extend)
+        assert collected[0]._attr_device_info["name"] == "parent@example.com"
+
+    @pytest.mark.asyncio
+    async def test_additional_child_device_name_is_child_name_only(self):
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max"), _child(100, "Mia")])
+        entry = FakeSetupEntry(username="parent@example.com")
+        entry.runtime_data = coordinator
+        collected = []
+        await calendar_mod.async_setup_entry(None, entry, collected.extend)
+        names = {e._attr_device_info["name"] for e in collected}
+        assert names == {"Max", "Mia"}

@@ -342,11 +342,28 @@ class TestSensorSetupEntry:
             assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
 
     @pytest.mark.asyncio
-    async def test_legacy_device_name_is_username_only(self):
-        """Regression (B): device name must be just the username (no
-        'LKOS Kita (...)' wrapper) for the legacy/no-extra-child device.
+    async def test_legacy_device_name_is_child_name_when_known(self):
+        """Fix regression: the legacy/first-child device must show the
+        CHILD's name (not the username) once it is known - the previous
+        'legacy device = username, extra child = child name' split was
+        the wrong logic.
         """
         coordinator = FakeCoordinatorForEntities([_child(99, "Max")])
+        entry = FakeEntry(username="parent@example.com")
+        entry.runtime_data = coordinator
+        collected = []
+        await sensor_mod.async_setup_entry(None, entry, collected.extend)
+        for e in collected:
+            if isinstance(e, sensor_mod.LkosKitaSensor):
+                assert e._attr_device_info["name"] == "Max"
+
+    @pytest.mark.asyncio
+    async def test_legacy_device_name_falls_back_to_username_if_no_child_name(self):
+        """If the child's name could not be resolved for some reason, the
+        legacy device still falls back to the username rather than a
+        blank/None name.
+        """
+        coordinator = FakeCoordinatorForEntities([_child(99, None)])
         entry = FakeEntry(username="parent@example.com")
         entry.runtime_data = coordinator
         collected = []
@@ -388,7 +405,9 @@ class TestSensorSetupEntry:
     @pytest.mark.asyncio
     async def test_additional_child_device_name_is_child_name_only(self):
         """Regression (B): additional-child device name must be just the
-        child's own name, no username/LKOS-Kita wrapper.
+        child's own name, no username/LKOS-Kita wrapper. The legacy
+        device likewise shows its own child's name (Max), not the
+        username - see test_legacy_device_name_is_child_name_when_known.
         """
         coordinator = FakeCoordinatorForEntities([_child(99, "Max"), _child(100, "Mia")])
         entry = FakeEntry(username="parent@example.com")
@@ -401,7 +420,7 @@ class TestSensorSetupEntry:
             if e._child is not None:
                 assert e._attr_device_info["name"] == "Mia"
             else:
-                assert e._attr_device_info["name"] == "parent@example.com"
+                assert e._attr_device_info["name"] == "Max"
 
     @pytest.mark.asyncio
     async def test_one_active_one_archived_only_legacy_entities(self):

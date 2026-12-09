@@ -2,6 +2,23 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.1] - 2026-12-09
+### Fixed
+- **Device-Name-Logik korrigiert**: Das erste/Legacy-Kind-Device zeigte
+  weiterhin nur den Username statt des Kind-Namens, obwohl dieser inzwischen
+  bekannt ist. Der vorherige Fix (0.6.0/751fca4) hatte fälschlich zwischen
+  "Legacy-Device = Username" und "Zusatz-Kind = Kind-Name" unterschieden -
+  das war die falsche Logik. Jetzt gilt einheitlich für JEDES Kind
+  (Legacy UND Zusatz-Kinder): der Device-Name ist IMMER der Kind-Name, wenn
+  er bekannt ist; der Username ist nur noch ein Fallback, falls aus
+  irgendeinem Grund kein Kind-Name vorliegt (z.B. `/users/me` schlägt vor
+  dem ersten erfolgreichen Refresh fehl). Betrifft `sensor.py` und
+  `calendar.py`. Unique_ids/Device-Identifier sind unverändert - nur der
+  angezeigte Name ändert sich.
+- Neue Unit-Tests für das Legacy-Device (Kind-Name bekannt und
+  Username-Fallback) in `tests/test_multichild.py` und erstmals auch in
+  `tests/test_calendar.py`.
+
 ## [0.6.0] - 2026-12-09
 ### Added
 - **Neues Account-Ebene-Aggregat-Device** ("Alle Kinder (Übersicht)",
