@@ -109,6 +109,19 @@ class HomeAssistant:
 ha_core.HomeAssistant = HomeAssistant
 sys.modules["homeassistant.core"] = ha_core
 
+ha_device_registry_for_init = types.ModuleType("homeassistant.helpers.device_registry")
+
+
+class DeviceEntry:
+    """Minimal stand-in for homeassistant.helpers.device_registry.DeviceEntry."""
+
+    def __init__(self, identifiers):
+        self.identifiers = identifiers
+
+
+ha_device_registry_for_init.DeviceEntry = DeviceEntry
+sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry_for_init
+
 ha_aiohttp = types.ModuleType("homeassistant.helpers.aiohttp_client")
 
 
@@ -166,7 +179,7 @@ ha_sensor.SensorEntity = SensorEntity
 ha_sensor.SensorEntityDescription = SensorEntityDescription
 sys.modules["homeassistant.components.sensor"] = ha_sensor
 
-ha_device_registry = types.ModuleType("homeassistant.helpers.device_registry")
+ha_device_registry = ha_device_registry_for_init
 
 
 class DeviceInfo(dict):

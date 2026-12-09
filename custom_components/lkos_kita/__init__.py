@@ -5,6 +5,7 @@ import logging
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceEntry
 
 from .api import LkosKitaApiClient
 from .const import (
@@ -12,6 +13,7 @@ from .const import (
     CONF_PASSWORD,
     CONF_SESSION_TOKEN,
     CONF_USERNAME,
+    DOMAIN,
     PLATFORMS,
 )
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
@@ -42,3 +44,58 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
 async def async_unload_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+def _current_device_identifiers(entry: LkosKitaConfigEntry) -> set[str] | None:
+    """Device identifiers the integration would create entities for right now.
+
+    Mirrors the device_identifier scheme in sensor.py/calendar.py
+    (``entry_id`` for the legacy/first child, ``f"{entry_id}_{child['id']}"``
+    for every additional active child, plus the account-level aggregate
+    device ``f"{entry_id}_aggregate"`` which sensor.py always creates
+    alongside at least one active child). Returns ``None`` (not an empty
+    set) when ``coordinator.children`` is currently empty, so callers can
+    tell "no active children resolved right now" apart from "resolved, and
+    there really are none" - see coordinator.py's ``_ensure_children``
+    docstring: a transient ``/users/me`` failure also yields an empty list
+    without aborting entry setup, so an empty list here is NOT reliable
+    proof that a device is truly gone.
+    """
+    coordinator = entry.runtime_data
+    children = coordinator.children if coordinator else []
+    if not children:
+        return None
+
+    entry_id = entry.entry_id
+    identifiers = {entry_id, f"{entry_id}_aggregate"}
+    identifiers.update(f"{entry_id}_{child['id']}" for child in children[1:])
+    return identifiers
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant,
+    config_entry: LkosKitaConfigEntry,
+    device_entry: DeviceEntry,
+) -> bool:
+    """Allow deleting a device only if it has no currently-active entities.
+
+    Returns ``True`` (removal allowed) if none of the device's ``lkos_kita``
+    identifiers match a device the integration would create from the
+    coordinator's current, live ``children`` snapshot (same data
+    sensor.py/calendar.py use in ``async_setup_entry``). Returns ``False``
+    (removal refused) if the device is still current, OR if the current
+    child list could not be resolved at all right now (conservative by
+    design - see ``_current_device_identifiers`` docstring; refusing is
+    safer than risking removal of a child's device during a transient API
+    hiccup). This only decides whether HA may remove the device at the
+    user's request from the UI; it never deletes anything itself.
+    """
+    current_identifiers = _current_device_identifiers(config_entry)
+    if current_identifiers is None:
+        return False
+
+    return not any(
+        identifier
+        for domain, identifier in device_entry.identifiers
+        if domain == DOMAIN and identifier in current_identifiers
+    )
