@@ -22,7 +22,10 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 # so the coordinator resolves a child id for /users/{childId}/dailymessages
 # instead of (incorrectly) using the parent's own user id (42) - see
 # coordinator.py::_ensure_child_id / api.py::get_daily_messages.
-ME_PAYLOAD = {"id": 42, "Children": [{"Id": 99, "Name": "Testkind"}]}
+ME_PAYLOAD = {
+    "id": 42,
+    "Children": [{"Id": 99, "Name": "Testkind", "State": "CheckedIn"}],
+}
 
 # /calendar/calendaritems/{start}/{end} payload: the mealplan/diary detail
 # calls now use these item ids, not the raw date - see
@@ -84,6 +87,15 @@ async def test_full_flow_config_to_coordinator_refresh():
             # Phase 4 & 5: First and second refresh - use simple payloads.
             # We don't care about exact values, just that calls succeed
             # without auth error.
+            # Each refresh also re-fetches /users/me for the live
+            # attendance_state (see coordinator.py::_fetch_attendance_state -
+            # no new endpoint, just called every cycle instead of once).
+            for _ in range(2):
+                m.get(
+                    "https://apilkos.nemborn.com/users/me",
+                    status=200,
+                    payload=ME_PAYLOAD,
+                )
             for _ in range(2):
                 m.get(
                     "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
@@ -167,12 +179,14 @@ async def test_full_flow_config_to_coordinator_refresh():
             ] == [{"msg": "bye"}]
             assert "unread_mail" in data1
             assert "fetched_date" in data1
+            assert data1["attendance_state"] == "CheckedIn"
             assert coordinator.data == data1
 
             # Second refresh - should also succeed
             data2 = await coordinator._async_update_data()
             assert data2 is not None
             assert "mealplan" in data2
+            assert data2["attendance_state"] == "CheckedIn"
             # Note: mock coordinator only updates .data in async_config_entry_first_refresh,
             # so we check return value instead of coordinator.data
 
@@ -249,12 +263,20 @@ async def test_coordinator_refresh_reauth_on_expired_session():
                 status=200,
                 payload={"count": 0},
             )
+            # Retry block also re-fetches /users/me for the live
+            # attendance_state (see coordinator.py::_fetch_attendance_state).
+            m.get(
+                "https://apilkos.nemborn.com/users/me",
+                status=200,
+                payload=ME_PAYLOAD,
+            )
 
             # Call _async_update_data directly and check RETURN VALUE (not coordinator.data)
             data = await coordinator._async_update_data()
 
             # Should have updated the entry's session token
             assert entry.data[CONF_SESSION_TOKEN] == "new-refreshed-token"
+            assert data["attendance_state"] == "CheckedIn"
             assert data is not None
             assert data["mealplan"] == {"meal": "refreshed"}
             assert data["diary"] == {"entry": "refreshed"}

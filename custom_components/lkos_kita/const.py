@@ -34,7 +34,7 @@ CONF_INSTANCE_GUID = "instance_guid"
 CONF_SESSION_TOKEN = "session_token"
 
 # --- Options ---
-DEFAULT_UPDATE_INTERVAL = timedelta(minutes=30)
+DEFAULT_UPDATE_INTERVAL = timedelta(minutes=15)
 
 # --- Config flow step ids ---
 STEP_USER = "user"

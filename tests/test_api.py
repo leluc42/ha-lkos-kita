@@ -301,3 +301,72 @@ async def test_get_mealplan_uses_item_id_path():
             )
             data = await client.get_mealplan("def-456")
             assert data == {"Text": "Nudeln"}
+
+
+def test_get_first_child_returns_first_entry():
+    me_data = {"Id": 42, "Children": [{"Id": 99, "Name": "Testkind", "State": "CheckedIn"}]}
+    child = LkosKitaApiClient.get_first_child(me_data)
+    assert child == {"Id": 99, "Name": "Testkind", "State": "CheckedIn"}
+
+
+def test_get_first_child_handles_missing_or_empty():
+    assert LkosKitaApiClient.get_first_child({"Id": 1}) is None
+    assert LkosKitaApiClient.get_first_child(None) is None
+
+
+def test_extract_child_state_returns_value():
+    assert LkosKitaApiClient.extract_child_state({"State": "CheckedIn"}) == "CheckedIn"
+    assert LkosKitaApiClient.extract_child_state({"state": "CheckedOut"}) == "CheckedOut"
+
+
+def test_extract_child_state_handles_missing():
+    assert LkosKitaApiClient.extract_child_state({}) is None
+    assert LkosKitaApiClient.extract_child_state(None) is None
+
+
+def test_extract_child_institution_id_returns_int():
+    assert LkosKitaApiClient.extract_child_institution_id({"InstitutionId": "55"}) == 55
+    assert LkosKitaApiClient.extract_child_institution_id({"institutionId": 7}) == 7
+
+
+def test_extract_child_institution_id_handles_missing_or_invalid():
+    assert LkosKitaApiClient.extract_child_institution_id({}) is None
+    assert LkosKitaApiClient.extract_child_institution_id(None) is None
+    assert LkosKitaApiClient.extract_child_institution_id({"InstitutionId": "abc"}) is None
+
+
+def test_find_attendance_day_matches_nested_structure():
+    attendance_weeks = {
+        "Weeks": [
+            {
+                "Days": [
+                    {"Date": "2026-12-08T00:00:00", "actions": []},
+                    {"Date": "2026-12-09T00:00:00", "actions": ["CheckIn@08:00"]},
+                ]
+            }
+        ]
+    }
+    day = LkosKitaApiClient.find_attendance_day(attendance_weeks, "2026-12-09")
+    assert day == {"Date": "2026-12-09T00:00:00", "actions": ["CheckIn@08:00"]}
+
+
+def test_find_attendance_day_returns_none_when_absent():
+    assert LkosKitaApiClient.find_attendance_day([], "2026-12-09") is None
+    assert LkosKitaApiClient.find_attendance_day(None, "2026-12-09") is None
+    assert (
+        LkosKitaApiClient.find_attendance_day([{"Date": "2026-12-01"}], "2026-12-09") is None
+    )
+
+
+@pytest.mark.asyncio
+async def test_get_attendance_weeks_uses_child_and_institution_id():
+    async with aiohttp.ClientSession() as session:
+        client = LkosKitaApiClient(session, "user", "pass", session_token="tok")
+        with aioresponses() as m:
+            m.get(
+                f"{BASE_URL}/users/99/schedule/attendanceWeeks/55",
+                status=200,
+                payload={"Days": [{"Date": "2026-12-09", "actions": ["CheckIn@08:00"]}]},
+            )
+            data = await client.get_attendance_weeks(99, 55)
+            assert data["Days"][0]["actions"] == ["CheckIn@08:00"]

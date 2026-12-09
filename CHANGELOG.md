@@ -2,6 +2,20 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.0] - 2026-12-09
+### Added
+- Neuer Sensor `attendance_status` (Anwesenheitsstatus, `mdi:account-check`/`mdi:account-off`
+  je nach Status): nutzt das bereits in `/users/me` enthaltene `Child.State`-Feld
+  (live beobachtet: `"CheckedIn"`) - **ohne zusätzlichen API-Call** für den Basis-Status,
+  `/users/me` wird dafür jetzt jeden Update-Zyklus erneut abgefragt statt nur einmal beim
+  Setup, damit Check-in/Check-out-Wechsel über den Tag sichtbar werden.
+- Optionaler Detail-Call `GET /users/{childId}/schedule/attendanceWeeks/{institutionId}`
+  (API-Client-Methode `get_attendance_weeks`, Datenmodell `AttendanceOverviewDay` laut
+  APK-Recon: `date`/`actions`/`media`) liefert, falls verfügbar, den heutigen
+  Anwesenheits-Tageseintrag als `raw`-Attribut des neuen Sensors (Check-in/Check-out-Details).
+  Nicht-fatal bei 404/403 oder unbekannter Institution-Id (gleiches Pattern wie
+  Essensplan/Diary) - der Pfad existierte bereits unbenutzt in `api.py`, wird jetzt verdrahtet.
+
 ## [0.2.2] - 2026-12-09
 ### Fixed
 - `sensor.py` importierte `DeviceInfo` aus dem falschen Modul (`homeassistant.helpers.device_info`,

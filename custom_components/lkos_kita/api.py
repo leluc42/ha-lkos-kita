@@ -504,10 +504,103 @@ class LkosKitaApiClient:
         return await self._request("GET", f"/users/{child_id}/dailymessages")
 
     async def get_attendance_weeks(self, child_id: int, institution_id: int) -> Any:
-        """GET /users/{childId}/schedule/attendanceWeeks/{institutionId}."""
+        """GET /users/{childId}/schedule/attendanceWeeks/{institutionId}.
+
+        Per the decompiled ``AttendanceOverviewDay`` model (see
+        docs/recon: fields ``date``, ``actions``, ``media``,
+        ``translationKey``, ``translationReplacements``), this returns
+        detailed per-day attendance entries (presumably including
+        check-in/check-out actions/times), unlike the simple
+        ``Child.State`` enum already available from ``/users/me``. The
+        exact top-level shape (flat day list vs. nested weeks) is NOT
+        verified against a live backend - callers should treat the
+        response defensively (see ``find_attendance_day`` below). Not
+        fatal if this 404s/403s for an institution that doesn't support
+        it - treated like mealplan/diary by the coordinator's
+        ``_safe_call``.
+        """
         return await self._request(
             "GET", f"/users/{child_id}/schedule/attendanceWeeks/{institution_id}"
         )
+
+    @staticmethod
+    def get_first_child(me_data: Any) -> dict[str, Any] | None:
+        """Return the first child dict from a /users/me response, if any."""
+        if not isinstance(me_data, dict):
+            return None
+        children = (
+            me_data.get("Children")
+            or me_data.get("children")
+            or me_data.get("ChildList")
+            or []
+        )
+        for child in children:
+            if isinstance(child, dict):
+                return child
+        return None
+
+    @staticmethod
+    def extract_child_state(child: dict[str, Any] | None) -> str | None:
+        """Extract the ``Child.State`` enum value (e.g. "CheckedIn").
+
+        Live-observed value: "CheckedIn" (see docs/recon). Other values
+        are presumed (e.g. "CheckedOut"/"Absent"/"Unknown") but not yet
+        confirmed - this stays a defensive passthrough of whatever string
+        the backend sends, not an enum lookup, so new/unknown values still
+        surface correctly instead of being swallowed.
+        """
+        if not isinstance(child, dict):
+            return None
+        state = child.get("State") or child.get("state")
+        return str(state) if state is not None else None
+
+    @staticmethod
+    def extract_child_institution_id(child: dict[str, Any] | None) -> int | None:
+        """Extract the child's institution id (needed for get_attendance_weeks)."""
+        if not isinstance(child, dict):
+            return None
+        institution_id = (
+            child.get("InstitutionId")
+            or child.get("institutionId")
+            or child.get("InstitutionObjectId")
+        )
+        if institution_id is None:
+            return None
+        try:
+            return int(institution_id)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def find_attendance_day(attendance_weeks: Any, target_date: str) -> dict[str, Any] | None:
+        """Best-effort search for today's AttendanceOverviewDay entry.
+
+        The exact top-level shape of /users/{childId}/schedule/attendanceWeeks
+        /{institutionId} is NOT verified against a live backend (no real
+        login has been performed past static analysis, see api.py module
+        docstring) - this walks any nested list/dict structure defensively
+        and returns the first dict whose "Date"/"date" field starts with
+        ``target_date`` (an ISO ``yyyy-mm-dd`` string), without assuming a
+        specific weeks->days nesting.
+        """
+
+        def _walk(node: Any) -> dict[str, Any] | None:
+            if isinstance(node, dict):
+                date_field = node.get("Date") or node.get("date")
+                if isinstance(date_field, str) and date_field.startswith(target_date):
+                    return node
+                for value in node.values():
+                    found = _walk(value)
+                    if found is not None:
+                        return found
+            elif isinstance(node, list):
+                for item in node:
+                    found = _walk(item)
+                    if found is not None:
+                        return found
+            return None
+
+        return _walk(attendance_weeks)
 
     async def get_unread_mail_count(self) -> Any:
         """GET /mailsunread."""

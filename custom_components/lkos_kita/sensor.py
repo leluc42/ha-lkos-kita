@@ -37,7 +37,17 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         icon="mdi:email-outline",
         native_unit_of_measurement="",
     ),
+    SensorEntityDescription(
+        key="attendance_status",
+        name="Anwesenheitsstatus",
+        icon="mdi:account-check",
+    ),
 )
+
+# States of Child.State (from /users/me) that count as "present" for icon
+# purposes. "CheckedIn" is the only value live-observed so far; others are
+# presumed from the enum shape (see docs/recon) but not yet confirmed.
+_PRESENT_STATES = {"CheckedIn", "checkedin"}
 
 
 async def async_setup_entry(
@@ -82,6 +92,16 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         return super().available and self.coordinator.data is not None
 
     @property
+    def icon(self) -> str | None:
+        if self.entity_description.key == "attendance_status":
+            data = self.coordinator.data or {}
+            state = data.get("attendance_state")
+            if isinstance(state, str) and state in _PRESENT_STATES:
+                return "mdi:account-check"
+            return "mdi:account-off"
+        return self.entity_description.icon
+
+    @property
     def native_value(self) -> Any:
         data = self.coordinator.data or {}
         key = self.entity_description.key
@@ -102,12 +122,19 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
             if isinstance(unread, int):
                 return unread
             return None
+        if key == "attendance_status":
+            return data.get("attendance_state")
         return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
         key = self.entity_description.key
+        if key == "attendance_status":
+            detail = data.get("attendance_detail")
+            if isinstance(detail, dict):
+                return {"raw": detail}
+            return {}
         raw = data.get(
             {
                 "mealplan_today": "mealplan",

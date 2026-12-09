@@ -38,6 +38,10 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # id, not the parent's own user id - calling it with the user id was
         # observed live to return 403).
         self._child_id: int | None = None
+        # Institution id of the first child, resolved from /users/me
+        # together with _child_id. Needed for the optional, more detailed
+        # get_attendance_weeks() call - see _fetch_attendance_detail().
+        self._institution_id: int | None = None
 
     def _update_entry_token(self, token: str) -> None:
         if self.config_entry and self.config_entry.data.get(CONF_SESSION_TOKEN) != token:
@@ -47,7 +51,13 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
 
     async def _ensure_child_id(self) -> None:
-        """Resolve the first child id from /users/me, if not known yet."""
+        """Resolve the first child id (and institution id) from /users/me.
+
+        Only runs once per coordinator lifetime - these ids don't change.
+        The live Child.State (CheckedIn/CheckedOut/...) does change
+        throughout the day though, so it is NOT cached here - see
+        _fetch_attendance_state(), which re-fetches /users/me every update.
+        """
         if self._child_id is not None:
             return
         try:
@@ -60,6 +70,36 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._child_id = child_ids[0]
         else:
             _LOGGER.debug("No children found in /users/me response")
+            return
+        child = self.client.get_first_child(me_data)
+        self._institution_id = self.client.extract_child_institution_id(child)
+
+    async def _fetch_attendance_state(self) -> str | None:
+        """Re-fetch /users/me and extract the live Child.State.
+
+        No additional API endpoint is used here - /users/me is already
+        called elsewhere by this integration (fetch_user_id/_ensure_child_id)
+        - this just also reads it every update cycle so the attendance
+        status sensor reflects check-in/check-out changes during the day,
+        instead of only the value seen once at setup.
+        """
+        me_data = await self._safe_call(self.client.get_me)
+        child = self.client.get_first_child(me_data)
+        return self.client.extract_child_state(child)
+
+    async def _fetch_attendance_detail(self, today: str) -> dict[str, Any] | None:
+        """Optional, more detailed attendance day via get_attendance_weeks().
+
+        Needs a resolved institution id (see _ensure_child_id). Non-fatal
+        if the endpoint 404s/403s or the institution id is unknown - same
+        pattern as mealplan/diary.
+        """
+        if self._child_id is None or self._institution_id is None:
+            return None
+        attendance_weeks = await self._safe_call(
+            self.client.get_attendance_weeks, self._child_id, self._institution_id
+        )
+        return self.client.find_attendance_day(attendance_weeks, today)
 
     async def _fetch_mealplan_and_diary(self, today: str) -> tuple[Any, Any]:
         """Resolve today's mealplan/diary calendar-item ids, then fetch them.
@@ -121,6 +161,8 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             mealplan, diary = await self._fetch_mealplan_and_diary(today)
             daily_messages = await self._fetch_daily_messages()
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
+            attendance_state = await self._fetch_attendance_state()
+            attendance_detail = await self._fetch_attendance_detail(today)
         except LkosKitaAuthError as err:
             # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
             # generic 403 on a single endpoint (e.g. dailymessages, see
@@ -137,6 +179,8 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 mealplan, diary = await self._fetch_mealplan_and_diary(today)
                 daily_messages = await self._fetch_daily_messages()
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
+                attendance_state = await self._fetch_attendance_state()
+                attendance_detail = await self._fetch_attendance_detail(today)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err
             except LkosKitaApiError as api_err:
@@ -149,6 +193,8 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "diary": diary,
             "daily_messages": daily_messages,
             "unread_mail": unread_mail,
+            "attendance_state": attendance_state,
+            "attendance_detail": attendance_detail,
             "fetched_date": today,
         }
 
