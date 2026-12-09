@@ -129,6 +129,43 @@ offen:
    funktioniert) und dass `/users/{childId}/dailymessages` mit der
    tatsächlichen Kind-Id kein 403 mehr liefert.
 
+## Icon / Logo
+
+`custom_components/lkos_kita/icon.png` ist ein lokales Integrations-Icon
+(192×192, PNG, extrahiert aus dem offiziellen App-Launcher-Icon der APK -
+`res/mipmap-xxxhdpi-v4/ic_launcher.webp`, höchste in der APK verfügbare
+Auflösung, nach PNG konvertiert).
+
+**Reichweite dieses lokalen Icons - wichtig zu wissen:**
+
+- Ein `icon.png` direkt im Integrations-Ordner wird von HA selbst (Config-
+  Flow-Dialog, Integrations-Karte in den Einstellungen) **nicht** automatisch
+  aufgegriffen. Home Assistant bezieht Integrations-Icons ausschließlich aus
+  dem zentralen, separat gepflegten
+  [`home-assistant/brands`](https://github.com/home-assistant/brands)-Repository
+  (CDN unter `brands.home-assistant.io`), per `domain`-Verzeichnis
+  (`custom_integrations/lkos_kita/icon.png` + `logo.png`, zusätzlich `@2x`-
+  Varianten empfohlen).
+- Für eine Custom-Integration **außerhalb** von HACS' eigenem Marketplace-
+  Listing greift auch HACS selbst beim Listing-Eintrag primär auf dasselbe
+  Brands-Repo zurück (nicht auf eine Datei im Repo).
+- **Um das Icon tatsächlich im Config-Flow-Dialog/den Einstellungen zu
+  sehen**, ist daher ein eigener Pull Request gegen
+  `home-assistant/brands` nötig: neuer Ordner unter
+  `custom_integrations/lkos_kita/` mit `icon.png` (+ optional `logo.png`,
+  `icon@2x.png`, `dark_icon.png`) und einem `manifest.json` dort, das u.a.
+  den Domain-Namen und ggf. ein `name`-Feld enthält (siehe Brands-Repo-
+  README für das exakte, aktuell gültige Schema). Das ist unabhängig vom
+  Code dieses Repos und braucht KEINE Freigabe/Release hier.
+- Das lokal abgelegte `icon.png` in diesem Repo dient bis dahin nur als
+  Referenz/Vorlage für diesen PR sowie für Tools, die direkt das Repo
+  durchsuchen (z.B. manche HACS-Vorschauen, GitHub selbst).
+
+Rechtlicher Hinweis: Das Icon stammt aus der offiziellen, proprietären App
+und wird hier ausschließlich zur **Wiedererkennung innerhalb von Home
+Assistant** für Nutzer der inoffiziellen Integration verwendet - siehe den
+Disclaimer oben.
+
 ## Entwicklung / Tests
 
 ```bash

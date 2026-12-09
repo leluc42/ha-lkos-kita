@@ -2,6 +2,15 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.3] - 2026-12-09
+### Added
+- Lokales Integrations-Icon (`custom_components/lkos_kita/icon.png`, 192×192),
+  extrahiert aus dem offiziellen App-Launcher-Icon der APK
+  (`res/mipmap-xxxhdpi-v4/ic_launcher.webp`, höchste verfügbare Auflösung).
+  Siehe README-Abschnitt "Icon / Logo" dazu, warum das allein noch NICHT im
+  HA-Config-Flow-Dialog erscheint (dafür bräuchte es einen separaten PR
+  gegen `home-assistant/brands`) und was dafür nötig wäre.
+
 ## [0.5.2] - 2026-12-09
 ### Changed
 - **Device-Name zeigt nur noch den Kind-Namen, keinen Benutzernamen mehr.**
