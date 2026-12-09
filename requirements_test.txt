@@ -1,0 +1,4 @@
+pytest
+pytest-asyncio
+aioresponses
+aiohttp==3.10.11

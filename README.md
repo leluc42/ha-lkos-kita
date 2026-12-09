@@ -1,0 +1,128 @@
+# HA LKOS Kita (inoffiziell)
+
+Home-Assistant-Custom-Integration für die Kita-App **"LK Osnabrück Kita"**
+(Betreiber: LK Osnabrück, technische Basis: Assemble/Nemborn).
+
+> ⚠️ **Rechtlicher Disclaimer**
+>
+> Dies ist eine **inoffizielle, reverse-engineerte Integration**, die nicht von
+> LK Osnabrück, Assemble oder Nemborn autorisiert, unterstützt oder geprüft
+> wurde. Sie spricht eine **private, nicht öffentlich dokumentierte REST-API**
+> (`https://apilkos.nemborn.com`) an, die ausschließlich für die offizielle
+> mobile App gedacht ist. Die Endpunkte und Datenstrukturen wurden durch
+> statische Analyse (Dekompilierung) der Android-APK ermittelt, **nicht**
+> über eine offizielle API-Dokumentation.
+>
+> - Diese Integration kann bei jedem App-/Backend-Update **ohne Vorwarnung
+>   brechen**.
+> - Nutze sie **ausschließlich für den Zugriff auf deine eigenen Daten**
+>   (bzw. die deines eigenen Kita-Accounts), nicht für fremde Konten.
+> - Es besteht **keine Garantie** für Funktion, Verfügbarkeit oder
+>   Datenkorrektheit. Nutzung auf eigenes Risiko.
+> - Der Autor steht in keiner Verbindung zu LK Osnabrück, Assemble oder
+>   Nemborn.
+
+## Was macht die Integration?
+
+Sie meldet sich mit deinen bestehenden App-Zugangsdaten an der privaten API
+an und bildet als Sensoren ab:
+
+- Essensplan für heute
+- Tagesbericht (Diary) für heute
+- Anzahl Tagesmitteilungen der Erzieher:innen
+- Anzahl ungelesener Nachrichten
+
+Die Daten werden alle 30 Minuten per `DataUpdateCoordinator` abgefragt
+(cloud_polling, kein Push/FCM-Empfang, siehe Recon).
+
+## Installation
+
+### Über HACS (empfohlen)
+
+1. HACS → die drei Punkte oben rechts → **Benutzerdefinierte Repositories**
+2. Repository-URL hinzufügen: `https://github.com/leluc42/ha-lkos-kita`
+   Kategorie: **Integration**
+3. "LK Osnabrück Kita" installieren, Home Assistant neu starten.
+
+### Manuell
+
+1. Diesen Ordner `custom_components/lkos_kita/` in dein HA-Config-Verzeichnis
+   unter `custom_components/` kopieren.
+2. Home Assistant neu starten.
+
+## Einrichtung
+
+**Einstellungen → Geräte & Dienste → Integration hinzufügen → "LK Osnabrück Kita"**
+
+1. **Schritt 1**: Benutzername + Passwort deines Kita-App-Accounts eingeben.
+2. **Schritt 2 (nur beim allerersten Login auf dieser HA-Instanz)**: Home
+   Assistant ist für den Server ein neues "Gerät" und muss per SMS- oder
+   E-Mail-Code bestätigt werden ("Instance Trust"). Du erhältst einen Code
+   und gibst ihn im zweiten Formular ein.
+3. Danach ist die Instanz dauerhaft freigegeben - künftige Neustarts/Reloads
+   brauchen keinen erneuten Code.
+
+## ⚠️ Was beim ersten echten Setup noch zu verifizieren ist
+
+Diese Integration basiert auf **statischer Code-Analyse** der Android-APK und
+einem einzigen Live-Testlauf, der den Login nicht vollständig durchlaufen
+konnte (siehe `docs/recon/` für die vollständigen Recon-Notizen). Konkret
+offen:
+
+1. **Header vs. Cookie für den `SessionToken`** (größte Unsicherheit): Die
+   App setzt nie einen expliziten `Authorization`-Header; der Client in
+   `api.py` behandelt das defensiv - er nutzt automatisch das
+   Cookie-Jar der `aiohttp.ClientSession` UND sendet den Token zusätzlich im
+   `Assemble-Metadata`-Header sowie einem spekulativen `X-SessionToken`-
+   Header. **Wenn nach dem ersten echten Login Folgeaufrufe (`/users/me` etc.)
+   mit 401 fehlschlagen**, obwohl Logon/Challenge erfolgreich waren, ist das
+   der erste Verdachtspunkt - am besten mit `mitmproxy` während eines echten
+   App-Logins mitschneiden und `api.py::_build_headers()` anpassen.
+2. **`UseEmail=False` → SMS, `UseEmail=True` → E-Mail**: ungeklärt, ob der
+   Account überhaupt eine Telefonnummer hinterlegt hat. Der Config-Flow
+   versucht zuerst SMS und fällt bei einem Fehler automatisch auf E-Mail
+   zurück - falls das in der Praxis nicht passt, bitte als Issue melden.
+3. **Response-Shapes** von `/calendar/details/{date}/mealplan`,
+   `.../diary`, `/users/{id}/dailymessages`, `/mailsunread` sind aus
+   Modellklassen-Feldnamen rekonstruiert, nicht aus echten JSON-Antworten.
+   `sensor.py::_summarize()` ist deshalb bewusst sehr defensiv (mehrere
+   mögliche Feldnamen, nie ein Crash bei unbekannter Struktur) - nach dem
+   ersten echten Abruf lohnt es sich, die Sensor-Attribute (`raw`) zu prüfen
+   und ggf. gezieltere Felder zu mappen.
+4. **Token-TTL / Refresh**: es gibt keinen dokumentierten Refresh-Endpoint.
+   Bei Session-Ablauf meldet die Integration `ConfigEntryAuthFailed`, wodurch
+   HA zur Reauth auffordert (erneuter Username/Passwort-Login, ggf. erneut
+   mit 2FA, falls die Instanz serverseitig invalidiert wurde).
+
+## Entwicklung / Tests
+
+```bash
+pip install -r requirements_test.txt
+pytest tests/test_api.py -v
+```
+
+Die Tests mocken alle HTTP-Aufrufe (`aioresponses`) gegen die in den
+Recon-Dokumenten beobachteten bzw. abgeleiteten Response-Formate und prüfen
+reine Client-Logik (Statuscode-Behandlung, Header-Aufbau, Token-Extraktion).
+Sie beweisen **nicht**, dass die echten Response-Felder exakt so aussehen.
+
+## Architektur
+
+```
+custom_components/lkos_kita/
+├── __init__.py        # Setup/Unload des Config Entry
+├── api.py             # HTTP-Client für apilkos.nemborn.com
+├── config_flow.py      # mehrstufiger Login-Flow (Passwort -> OTP)
+├── const.py            # Domain, URLs, Konfig-Keys
+├── coordinator.py      # DataUpdateCoordinator (30 Min Poll-Intervall)
+├── manifest.json
+├── sensor.py            # Essensplan/Diary/Nachrichten-Sensoren
+├── strings.json
+└── translations/
+    ├── de.json
+    └── en.json
+```
+
+## Lizenz
+
+MIT, siehe `LICENSE`.

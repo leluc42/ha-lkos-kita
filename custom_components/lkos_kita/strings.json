@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "LK Osnabrück Kita anmelden",
+        "description": "Gib deine Zugangsdaten der LK Osnabrück Kita App ein. Bei einem neuen Gerät (dieser Home-Assistant-Installation) wird im nächsten Schritt ein per SMS/E-Mail zugesandter Code abgefragt.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "otp": {
+        "title": "Bestätigungscode eingeben",
+        "description": "Dieses Gerät ist noch nicht vertrauenswürdig. Gib den Code ein, den du per SMS oder E-Mail erhalten hast.",
+        "data": {
+          "one_time_code": "Bestätigungscode"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Benutzername oder Passwort ist falsch.",
+      "cannot_connect": "Verbindung zur LKOS-Kita-API fehlgeschlagen.",
+      "invalid_otp": "Der eingegebene Code ist ungültig oder abgelaufen.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist bereits konfiguriert."
+    }
+  }
+}

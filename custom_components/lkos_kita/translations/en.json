@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Log in to LK Osnabrück Kita",
+        "description": "Enter your LK Osnabrück Kita app credentials. If this is a new device (this Home Assistant installation), the next step will ask for a code sent via SMS/email.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "Enter the verification code",
+        "description": "This device is not yet trusted. Enter the code you received via SMS or email.",
+        "data": {
+          "one_time_code": "Verification code"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid username or password.",
+      "cannot_connect": "Failed to connect to the LKOS Kita API.",
+      "invalid_otp": "The entered code is invalid or expired.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This account is already configured."
+    }
+  }
+}
