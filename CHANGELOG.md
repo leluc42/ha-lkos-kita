@@ -2,6 +2,35 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.0] - 2026-12-09
+### Added
+- **`async_remove_config_entry_device` implementiert** (`__init__.py`):
+  Ohne diesen Standard-Hook lehnte HA jeden Versuch, ein Gerät über die
+  normale UI/API zu löschen, pauschal mit "Config entry does not support
+  device removal" ab - unabhängig davon, ob das Gerät wirklich noch aktiv
+  war. Die Integration erlaubt die Löschung jetzt nur, wenn das Gerät nach
+  dem aktuellen, live abgefragten `coordinator.children`-Stand zu keinem
+  aktiven Kind/Aggregat-Gerät mehr gehört; bei einer gerade nicht auflösbaren
+  Kinderliste (z.B. transienter `/users/me`-Fehler) wird die Löschung
+  sicherheitshalber abgelehnt statt geraten. Siehe README-Abschnitt
+  "Verwaistes Gerät über die HA-UI löschen". Neue Tests in
+  `tests/test_device_removal.py` (7 Fälle: aktives Legacy-/Zusatz-Kind-/
+  Aggregat-Device, verwaistes Device, fremder Domain-Identifier, leere/
+  fehlende Kinderliste).
+
+### Fixed
+- **Icon wird jetzt tatsächlich in der HA-UI angezeigt**: `icon.png` lag
+  bisher direkt im Integrations-Ordner (`custom_components/lkos_kita/`) -
+  das wurde von HA nie aufgegriffen (Icons kamen bis Core 2026.2 ausschließlich
+  aus dem zentralen `home-assistant/brands`-Repo). Seit Core 2026.3 gibt es
+  die "Brands Proxy API": ein lokaler `brand/`-Unterordner **innerhalb** des
+  Integrations-Ordners wird direkt von HA über
+  `/api/brands/integration/{domain}/{image}` serviert und hat Vorrang vor
+  dem zentralen Brands-Repo. Datei nach `custom_components/lkos_kita/brand/icon.png`
+  verschoben. **Voraussetzung: HA Core ≥ 2026.3** - auf älteren Versionen
+  bleibt nur eine Einreichung gegen `home-assistant/brands` (siehe README
+  "Icon / Logo" für die ehrliche Einordnung, was wo wirklich funktioniert).
+
 ## [0.6.2] - 2026-12-09
 ### Fixed
 - **Verwaiste Entities aus der alten Duplikat-Kind-Instanz dokumentiert**:

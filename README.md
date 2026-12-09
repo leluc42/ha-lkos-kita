@@ -131,35 +131,55 @@ offen:
 
 ## Icon / Logo
 
-`custom_components/lkos_kita/icon.png` ist ein lokales Integrations-Icon
+`custom_components/lkos_kita/brand/icon.png` ist ein lokales Integrations-Icon
 (192×192, PNG, extrahiert aus dem offiziellen App-Launcher-Icon der APK -
 `res/mipmap-xxxhdpi-v4/ic_launcher.webp`, höchste in der APK verfügbare
 Auflösung, nach PNG konvertiert).
 
-**Reichweite dieses lokalen Icons - wichtig zu wissen:**
+**Was seit 0.7.0 technisch wirklich funktioniert:**
 
-- Ein `icon.png` direkt im Integrations-Ordner wird von HA selbst (Config-
-  Flow-Dialog, Integrations-Karte in den Einstellungen) **nicht** automatisch
-  aufgegriffen. Home Assistant bezieht Integrations-Icons ausschließlich aus
-  dem zentralen, separat gepflegten
+- Seit **Home Assistant Core 2026.3** gibt es die ["Brands Proxy
+  API"](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/):
+  eine Custom-Integration kann ihr Icon/Logo direkt im eigenen Repo mitliefern,
+  in einem `brand/`-Unterordner **innerhalb** von
+  `custom_components/<domain>/` - **nicht** direkt im Integrations-Ordner
+  selbst. HA serviert sie über `/api/brands/integration/{domain}/{image}`
+  (authentifiziert, der Frontend-Helper `brandsUrl()` hängt automatisch ein
+  Access-Token über den `brands/access_token`-WebSocket-Befehl an).
+  Lokale Bilder haben **Vorrang** vor dem zentralen Brands-Repo.
+- Deshalb liegt das Icon jetzt unter `custom_components/lkos_kita/brand/icon.png`
+  (vorher fälschlich direkt im Integrations-Ordner - das wurde von HA **nie**
+  aufgegriffen, siehe unten).
+- **Voraussetzung:** Die HA-Instanz muss **Core ≥ 2026.3** laufen. Auf älteren
+  Versionen bleibt das Icon unsichtbar, ganz unabhängig davon, wo die Datei
+  liegt - es gibt dafür keinen Workaround ohne Core-Update.
+- Damit HA das neue Bild tatsächlich auflöst, muss zusätzlich `manifest.json`
+  (`version`) hochgezählt werden (bereits in 0.7.0 geschehen) - sonst wird ein
+  evtl. gecachter Integrationsstand ohne das Bild weiterverwendet.
+
+**Warum ein `icon.png` direkt im Integrations-Ordner (vor 0.7.0) NIE
+aufgegriffen wurde - das war kein Bug, sondern erwartetes Verhalten vor
+2026.3:**
+
+- Vor der Brands-Proxy-API bezog HA Integrations-Icons ausschließlich aus dem
+  zentralen, separat gepflegten
   [`home-assistant/brands`](https://github.com/home-assistant/brands)-Repository
-  (CDN unter `brands.home-assistant.io`), per `domain`-Verzeichnis
-  (`custom_integrations/lkos_kita/icon.png` + `logo.png`, zusätzlich `@2x`-
-  Varianten empfohlen).
-- Für eine Custom-Integration **außerhalb** von HACS' eigenem Marketplace-
-  Listing greift auch HACS selbst beim Listing-Eintrag primär auf dasselbe
-  Brands-Repo zurück (nicht auf eine Datei im Repo).
-- **Um das Icon tatsächlich im Config-Flow-Dialog/den Einstellungen zu
-  sehen**, ist daher ein eigener Pull Request gegen
-  `home-assistant/brands` nötig: neuer Ordner unter
-  `custom_integrations/lkos_kita/` mit `icon.png` (+ optional `logo.png`,
-  `icon@2x.png`, `dark_icon.png`) und einem `manifest.json` dort, das u.a.
-  den Domain-Namen und ggf. ein `name`-Feld enthält (siehe Brands-Repo-
-  README für das exakte, aktuell gültige Schema). Das ist unabhängig vom
-  Code dieses Repos und braucht KEINE Freigabe/Release hier.
-- Das lokal abgelegte `icon.png` in diesem Repo dient bis dahin nur als
-  Referenz/Vorlage für diesen PR sowie für Tools, die direkt das Repo
-  durchsuchen (z.B. manche HACS-Vorschauen, GitHub selbst).
+  (CDN unter `brands.home-assistant.io`), per `domain`-Verzeichnis unter
+  `custom_integrations/<domain>/`. Eine beliebige Datei im eigenen
+  Integrations-Ordner hatte darauf keinen Einfluss.
+- Für HA-Instanzen auf **älterem Core (< 2026.3)** gilt das nach wie vor: dort
+  bleibt eine Einreichung als Pull Request gegen `home-assistant/brands`
+  (neuer Ordner `custom_integrations/lkos_kita/` mit `icon.png`, optional
+  `logo.png`/`icon@2x.png`/`dark_icon.png`, siehe das Repo-README für das
+  exakte Dateiformat) **der einzige Weg**, das Icon dort sichtbar zu machen.
+  Das ist unabhängig vom Code dieses Repos, braucht kein Release hier und
+  wurde für dieses Projekt (Stand 0.7.0) **nicht** eingereicht, weil die
+  lokale `brand/`-Lösung für aktuelle Core-Versionen bereits ausreicht.
+- HACS' eigenes Marketplace-Listing (das Icon **vor** der Installation) nutzt
+  einen separaten Pfad (`https://brands.home-assistant.io/marketplace/[domain]/icon.png`),
+  der weiterhin nur über Daten aus dem Brands-Repo bzw. aus einem veröffentlichten
+  Release des Projekts befüllt wird - das `brand/`-Ordner-Bild hilft erst
+  **nach** der Installation (Geräte-/Integrations-Ansicht).
 
 Rechtlicher Hinweis: Das Icon stammt aus der offiziellen, proprietären App
 und wird hier ausschließlich zur **Wiedererkennung innerhalb von Home
@@ -182,8 +202,10 @@ Sie beweisen **nicht**, dass die echten Response-Felder exakt so aussehen.
 
 ```
 custom_components/lkos_kita/
-├── __init__.py        # Setup/Unload des Config Entry
+├── __init__.py        # Setup/Unload des Config Entry + Device-Removal-Hook
 ├── api.py             # HTTP-Client für apilkos.nemborn.com
+├── brand/
+│   └── icon.png        # Lokales Brand-Icon (HA ≥ 2026.3, Brands Proxy API)
 ├── config_flow.py      # mehrstufiger Login-Flow (Passwort -> OTP)
 ├── const.py            # Domain, URLs, Konfig-Keys
 ├── coordinator.py      # DataUpdateCoordinator (30 Min Poll-Intervall)
@@ -249,6 +271,37 @@ verfügbar" wirkendes, aber eigentlich aktives Kind-Device (z.B. durch
 einen vorübergehenden API-Fehler) sollte stattdessen einfach einmal neu
 geladen werden (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
 Neu laden**), bevor du irgendetwas löschst.
+
+## Verwaistes Gerät über die HA-UI löschen
+
+Seit 0.7.0 implementiert die Integration den Standard-Hook
+`async_remove_config_entry_device` (siehe
+[Device Registry Doku](https://developers.home-assistant.io/docs/device_registry_index/)).
+Dadurch lässt sich ein Gerät jetzt direkt über **Einstellungen → Geräte &
+Dienste → Geräte → (Gerät) → Löschen** entfernen, wenn HA es als entfernbar
+anbietet - vorher scheiterte das immer mit "Config entry does not support
+device removal", weil der Hook komplett fehlte.
+
+**Wie die Integration entscheidet, ob ein Gerät entfernt werden darf:**
+
+HA ruft den Hook erst auf, wenn der Nutzer den Löschvorgang in der UI bereits
+bestätigt hat. Die Integration selbst prüft dann zusätzlich, sicherheitshalber,
+ob das Gerät nach dem aktuellen, live abgefragten `coordinator.children`-Stand
+noch zu einem wirklich aktiven Kind (oder dem Account-Aggregat-Gerät) gehört:
+
+- **Gehört das Gerät zu einem aktuell aktiven Kind/Aggregat** → `False`
+  (Löschung abgelehnt). Das verhindert, dass jemand versehentlich das Gerät
+  eines echten, weiterhin verwendeten Kindes löscht.
+- **Gehört das Gerät zu keinem aktuell aktiven Kind** (z.B. genau die in
+  "Verwaiste Entities ... manuell entfernen" oben beschriebenen alten
+  Duplikat-Kind-Devices) → `True` (Löschung erlaubt).
+- **Konnte gerade gar keine aktive Kinderliste ermittelt werden** (z.B.
+  transienter `/users/me`-Fehler, siehe `coordinator.py` `_ensure_children`)
+  → `False` (sicherheitshalber abgelehnt, statt zu raten).
+
+Das Löschen der **Entities** eines Geräts (z.B. über den Entitäten-Filter)
+war schon vorher möglich und bleibt wie oben beschrieben manuell - der neue
+Hook betrifft nur das **Geräte**-Löschen selbst.
 
 ## Lizenz
 
