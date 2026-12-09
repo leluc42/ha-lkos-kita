@@ -2,6 +2,31 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.0] - 2026-12-09
+### Added
+- **Neues Account-Ebene-Aggregat-Device** ("Alle Kinder (Übersicht)",
+  `DeviceInfo(identifiers={(DOMAIN, f"{entry_id}_aggregate")})`) mit drei
+  neuen Sensoren, die über ALLE aktuell aktiven (nicht-archivierten)
+  Kinder aggregieren statt pro Kind zu existieren:
+  - `active_children_count` ("Anzahl aktiver Kinder")
+  - `total_daily_messages` ("Gesamt Tagesmitteilungen (alle Kinder)") -
+    Summe der `daily_messages`-Längen aller Kinder
+  - `checked_in_children_count` ("Anzahl eingecheckter Kinder") - Count
+    von `Child.State == "CheckedIn"`
+  Funktioniert bereits sinnvoll mit nur 1 aktivem Kind (aktuell der
+  einzige Live-Fall) und ist vorbereitend für mehrere Kinder ausgelegt.
+  Der bestehende `unread_mail`-Sensor bleibt bewusst unangetastet auf
+  seinem bisherigen (Legacy-Kind-)Device - kein Breaking Change an seiner
+  `unique_id`/seinem Device; die neuen Aggregat-Sensoren bekommen
+  stattdessen ein eigenes, neues Device.
+  Quelle für die Aggregation: `coordinator.data["children"]`, das
+  bereits ALLE aktiven Kinder (inkl. Legacy-Kind) abdeckt (siehe
+  `coordinator.py::_fetch_all_children_data`/`_async_update_data`).
+- 4 neue Unit-Tests (`tests/test_multichild.py::TestAggregateSensors`):
+  1 Kind, 2 Kinder, 0-Kinder-Edge-Case (keine Entities, kein Crash) und
+  ein defensiver Check für `coordinator.data is None` vor dem ersten
+  erfolgreichen Refresh.
+
 ## [0.5.3] - 2026-12-09
 ### Added
 - Lokales Integrations-Icon (`custom_components/lkos_kita/icon.png`, 192×192),

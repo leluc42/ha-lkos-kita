@@ -329,7 +329,8 @@ class TestSensorSetupEntry:
         entry.runtime_data = coordinator
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
-        unique_ids = {e._attr_unique_id for e in collected}
+        per_child = [e for e in collected if isinstance(e, sensor_mod.LkosKitaSensor)]
+        unique_ids = {e._attr_unique_id for e in per_child}
         assert unique_ids == {
             "entryA_mealplan_today",
             "entryA_diary_today",
@@ -337,7 +338,7 @@ class TestSensorSetupEntry:
             "entryA_unread_mail",
             "entryA_attendance_status",
         }
-        for e in collected:
+        for e in per_child:
             assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
 
     @pytest.mark.asyncio
@@ -351,7 +352,8 @@ class TestSensorSetupEntry:
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         for e in collected:
-            assert e._attr_device_info["name"] == "parent@example.com"
+            if isinstance(e, sensor_mod.LkosKitaSensor):
+                assert e._attr_device_info["name"] == "parent@example.com"
 
     @pytest.mark.asyncio
     async def test_two_active_children_adds_entities_without_unread_mail(self):
@@ -360,10 +362,12 @@ class TestSensorSetupEntry:
         entry.runtime_data = coordinator
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
-        # 5 legacy + 4 per-child (no unread_mail) = 9
-        assert len(collected) == 9
-        legacy_ids = {e._attr_unique_id for e in collected if e._child is None}
-        child_ids = {e._attr_unique_id for e in collected if e._child is not None}
+        per_child = [e for e in collected if isinstance(e, sensor_mod.LkosKitaSensor)]
+        # 5 legacy + 4 per-child (no unread_mail) = 9 (plus 3 aggregate
+        # entities, checked separately in TestAggregateSensors).
+        assert len(per_child) == 9
+        legacy_ids = {e._attr_unique_id for e in per_child if e._child is None}
+        child_ids = {e._attr_unique_id for e in per_child if e._child is not None}
         assert legacy_ids == {
             "entryA_mealplan_today",
             "entryA_diary_today",
@@ -377,7 +381,7 @@ class TestSensorSetupEntry:
             "entryA_100_daily_messages",
             "entryA_100_attendance_status",
         }
-        for e in collected:
+        for e in per_child:
             if e._child is not None:
                 assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA_100")}
 
@@ -392,6 +396,8 @@ class TestSensorSetupEntry:
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         for e in collected:
+            if not isinstance(e, sensor_mod.LkosKitaSensor):
+                continue
             if e._child is not None:
                 assert e._attr_device_info["name"] == "Mia"
             else:
@@ -406,8 +412,9 @@ class TestSensorSetupEntry:
         entry.runtime_data = coordinator
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
-        assert len(collected) == 5
-        assert all(e._child is None for e in collected)
+        per_child = [e for e in collected if isinstance(e, sensor_mod.LkosKitaSensor)]
+        assert len(per_child) == 5
+        assert all(e._child is None for e in per_child)
 
     @pytest.mark.asyncio
     async def test_zero_children_creates_no_entities_no_crash(self):
@@ -510,3 +517,79 @@ class TestCalendarSetupEntry:
         assert calendar_mod._event_matches_child(item_no_recipients, "Mia") is True
         # Legacy entity (child_name=None) always matches.
         assert calendar_mod._event_matches_child(item_for_mia, None) is True
+
+
+# ---------------------------------------------------------------------
+# sensor.py: LkosKitaAggregateSensor / async_setup_entry() aggregate wiring
+# ---------------------------------------------------------------------
+
+
+class TestAggregateSensors:
+    @pytest.mark.asyncio
+    async def test_one_child_creates_aggregate_entities_with_correct_device(self):
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max")])
+        coordinator.data = {
+            "children": {
+                "99": {"daily_messages": [{"m": 1}, {"m": 2}], "attendance_state": "CheckedIn"},
+            },
+        }
+        entry = FakeEntry()
+        entry.runtime_data = coordinator
+        collected = []
+        await sensor_mod.async_setup_entry(None, entry, collected.extend)
+        aggregate = [e for e in collected if isinstance(e, sensor_mod.LkosKitaAggregateSensor)]
+        assert {e._attr_unique_id for e in aggregate} == {
+            "entryA_aggregate_active_children_count",
+            "entryA_aggregate_total_daily_messages",
+            "entryA_aggregate_checked_in_children_count",
+        }
+        for e in aggregate:
+            assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA_aggregate")}
+        values = {e.entity_description.key: e.native_value for e in aggregate}
+        assert values == {
+            "active_children_count": 1,
+            "total_daily_messages": 2,
+            "checked_in_children_count": 1,
+        }
+
+    @pytest.mark.asyncio
+    async def test_multiple_children_aggregate_across_all_of_them(self):
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max"), _child(100, "Mia")])
+        coordinator.data = {
+            "children": {
+                "99": {"daily_messages": [{"m": 1}], "attendance_state": "CheckedIn"},
+                "100": {"daily_messages": [{"m": 1}, {"m": 2}, {"m": 3}], "attendance_state": "CheckedOut"},
+            },
+        }
+        entry = FakeEntry()
+        entry.runtime_data = coordinator
+        collected = []
+        await sensor_mod.async_setup_entry(None, entry, collected.extend)
+        aggregate = [e for e in collected if isinstance(e, sensor_mod.LkosKitaAggregateSensor)]
+        # Exactly one set of aggregate entities, not one per child.
+        assert len(aggregate) == 3
+        values = {e.entity_description.key: e.native_value for e in aggregate}
+        assert values == {
+            "active_children_count": 2,
+            "total_daily_messages": 4,
+            "checked_in_children_count": 1,
+        }
+
+    @pytest.mark.asyncio
+    async def test_zero_children_creates_no_aggregate_entities(self):
+        coordinator = FakeCoordinatorForEntities([])
+        entry = FakeEntry()
+        entry.runtime_data = coordinator
+        collected = []
+        await sensor_mod.async_setup_entry(None, entry, collected.extend)
+        assert collected == []
+
+    def test_native_value_safe_before_first_refresh(self):
+        """coordinator.data is None before the first successful refresh -
+        must return safe defaults (0), never raise.
+        """
+        coordinator = FakeCoordinatorForEntities([_child(99, "Max")])
+        coordinator.data = None
+        description = sensor_mod.SensorEntityDescription(key="active_children_count", name="x")
+        entity = sensor_mod.LkosKitaAggregateSensor(coordinator, description, "entryA")
+        assert entity.native_value == 0

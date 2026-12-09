@@ -49,6 +49,33 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
 # presumed from the enum shape (see docs/recon) but not yet confirmed.
 _PRESENT_STATES = {"CheckedIn", "checkedin"}
 
+# Account-level aggregate sensors: unlike SENSOR_DESCRIPTIONS above, these
+# are not per-child - they summarize across ALL currently-active (non-
+# archived) children in one go, on their own account-level HA device (see
+# LkosKitaAggregateSensor below), so they keep working/make sense whether
+# there is 1 active child or several, without creating N copies of the
+# same aggregate number. Prepared ahead of actually having >1 active child
+# in production - the live account only has 1 active child right now.
+AGGREGATE_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="active_children_count",
+        name="Anzahl aktiver Kinder",
+        icon="mdi:account-multiple",
+        native_unit_of_measurement="Kinder",
+    ),
+    SensorEntityDescription(
+        key="total_daily_messages",
+        name="Gesamt Tagesmitteilungen (alle Kinder)",
+        icon="mdi:message-text-multiple-outline",
+    ),
+    SensorEntityDescription(
+        key="checked_in_children_count",
+        name="Anzahl eingecheckter Kinder",
+        icon="mdi:account-check-outline",
+        native_unit_of_measurement="Kinder",
+    ),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -64,6 +91,11 @@ async def async_setup_entry(
     (Essensplan/Tagesbericht/Nachrichten/Anwesenheit - NOT the
     account-level unread_mail sensor, which only ever exists once).
 
+    If there is at least one active child, a separate set of
+    account-level AGGREGATE_SENSOR_DESCRIPTIONS is also created (see
+    LkosKitaAggregateSensor) on its own account-level device - this
+    summarizes across every active child, not just children[1:].
+
     0 active children (edge case, e.g. /users/me failed or all children
     are archived) -> zero entities, no crash.
     """
@@ -71,7 +103,7 @@ async def async_setup_entry(
     username = entry.data[CONF_USERNAME]
     children = coordinator.children
 
-    entities: list[LkosKitaSensor] = []
+    entities: list[LkosKitaSensor | LkosKitaAggregateSensor] = []
     if children:
         entities.extend(
             LkosKitaSensor(coordinator, description, username, entry.entry_id)
@@ -83,6 +115,10 @@ async def async_setup_entry(
                 for description in SENSOR_DESCRIPTIONS
                 if description.key != "unread_mail"
             )
+        entities.extend(
+            LkosKitaAggregateSensor(coordinator, description, entry.entry_id)
+            for description in AGGREGATE_SENSOR_DESCRIPTIONS
+        )
 
     async_add_entities(entities)
 
@@ -206,6 +242,80 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         if isinstance(raw, dict):
             attrs["raw"] = raw
         return attrs
+
+
+class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
+    """Account-level sensor summarizing across ALL active children at once.
+
+    Lives on its own account-level HA device (identifier
+    ``f"{entry_id}_aggregate"``, distinct from both the legacy child's
+    device (bare ``entry_id``) and any additional child's device
+    (``f"{entry_id}_{child_id}"``) - this is intentionally a NEW device,
+    not a move of the existing ``unread_mail`` sensor, to avoid any
+    breaking change to that sensor's existing device/entity. Correct for
+    1 active child today, and designed to keep summarizing correctly if
+    the account ever has more than one.
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: LkosKitaCoordinator,
+        description: SensorEntityDescription,
+        entry_id: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._attr_unique_id = f"{entry_id}_aggregate_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry_id}_aggregate")},
+            name="Alle Kinder (Übersicht)",
+            manufacturer="Assemble/Nemborn (inoffiziell)",
+            model="LK Osnabrück Kita",
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data is not None
+
+    def _children_data(self) -> dict[str, dict[str, Any]]:
+        """All active children's per-child data dicts.
+
+        ``coordinator.data["children"]`` already covers EVERY active
+        child, including the legacy one (see coordinator.py's
+        ``_fetch_all_children_data``/``_async_update_data``) - unlike
+        ``LkosKitaSensor._child_payload``, this needs no legacy/flat-key
+        split since it never represents a single specific child.
+        """
+        data = self.coordinator.data or {}
+        children_data = data.get("children")
+        return children_data if isinstance(children_data, dict) else {}
+
+    @property
+    def native_value(self) -> Any:
+        key = self.entity_description.key
+        if key == "active_children_count":
+            # len(coordinator.children) would also work, but reading off
+            # the same per-update data as the other two keys keeps this
+            # consistent even if this entity happens to be created before
+            # the first successful refresh (coordinator.data is None then
+            # -> _children_data() safely returns {}).
+            return len(self._children_data())
+        if key == "total_daily_messages":
+            total = 0
+            for child_data in self._children_data().values():
+                messages = child_data.get("daily_messages")
+                if isinstance(messages, list):
+                    total += len(messages)
+            return total
+        if key == "checked_in_children_count":
+            return sum(
+                1
+                for child_data in self._children_data().values()
+                if child_data.get("attendance_state") in _PRESENT_STATES
+            )
+        return None
 
 
 def _summarize(payload: Any) -> str | None:
