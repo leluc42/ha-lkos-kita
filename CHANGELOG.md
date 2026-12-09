@@ -2,6 +2,38 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.1] - 2026-12-09
+### Fixed
+- **Archivierter-Kind-Filter griff nicht (Duplikat-Entities)**: `is_child_archived()`
+  prüfte `Institution.Name`/`Institution.name`, die echte API liefert den
+  Archiv-Status aber (zusätzlich zum ggf. gar nicht gesetzten `IsArchived`) im Feld
+  `Institution.InstitutionName`. Live beobachtet: ein Account mit 2 `Children[]`-
+  Einträgen für **dasselbe Kind** ("Moritz Winter") - ein aktiver
+  (`InstitutionName: "Kath. Kita St. Dionysius"`, `State: "CheckedIn"`) und ein
+  alter mit `IsArchived: false` aber `Institution.InstitutionName: "Archive"`. Der
+  alte Eintrag galt dadurch fälschlich als aktiv und erzeugte ein verwirrendes
+  zweites Entity-/Device-Set ("LKOS Kita (leluc - Moritz Winter)") für dasselbe
+  Kind. `is_child_archived()` prüft jetzt `InstitutionName` (case-insensitive,
+  `Name`/`name` bleiben als Fallback erhalten) UND weiterhin unabhängig
+  `IsArchived` - beides allein ist bereits ein Ausschlussgrund.
+- **Regression: erstes/Legacy-Kind nutzte für `dailymessages` wieder die
+  Eltern-User-ID statt die Kind-ID** (403 live beobachtet auf
+  `GET /users/{parent_user_id}/dailymessages`, bereits in `62eb90a`/v0.2.1 auf die
+  Kind-ID gefixt). Ursache war derselbe Filter-Bug: weil der alte
+  "Archive"-Duplikat-Eintrag nicht ausgeschlossen wurde, konnte er (je nach
+  Reihenfolge in `Children[]`) als `children[0]` - "das" Legacy-Kind - landen,
+  dessen `Id` im beobachteten Live-Fall mit der Eltern-User-ID
+  identisch war. Mit dem korrigierten Filter landet zuverlässig die echte aktive
+  Kind-Instanz als `children[0]`, deren `Id` für `dailymessages` verwendet wird -
+  `coordinator.py`s `_fetch_all_children_data()`-Schleife selbst nutzte bereits
+  für jedes Kind korrekt `child["id"]`, nie die Account-User-ID.
+- 9 neue Unit-Tests (`tests/test_multichild.py`): `InstitutionName`-Feld
+  (case-insensitiv), das exakte Live-Duplikat-Szenario (gleicher Kindname, eine
+  Instanz mit `Institution.InstitutionName == "Archive"`), sowie
+  `TestDailyMessagesUseChildId` - prüft für 1 Kind, 2 Kinder und das
+  Duplikat-Szenario explizit, dass `get_daily_messages()` ausschließlich mit der
+  jeweiligen Kind-Id aufgerufen wird, nie mit der Account-User-Id.
+
 ## [0.5.0] - 2026-12-09
 ### Added
 - **Mehrkind-Unterstützung**: `/users/me` liefert `Children[]` als Liste -

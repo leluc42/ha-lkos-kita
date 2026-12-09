@@ -53,6 +53,34 @@ ONE_ACTIVE_ONE_ARCHIVED_ME = {
 
 ZERO_CHILDREN_ME = {"id": 42, "Children": []}
 
+# Live-observed real-world duplicate: the SAME child ("Moritz Winter")
+# appears twice in Children[] - once active (CheckedIn, real Institution),
+# once stale with IsArchived == False but Institution.InstitutionName ==
+# "Archive" (the archive status lives ONLY in the institution name here,
+# not in IsArchived). Regression guard for the "InstitutionName" field
+# name (not "Name"/"name") and the resulting duplicate-entity-set bug.
+# The stale duplicate is listed FIRST, matching the live report where it
+# ended up as children[0] ("the" legacy child) before this was fixed.
+DUPLICATE_CHILD_SAME_NAME_ME = {
+    "id": 982957,
+    "Children": [
+        {
+            "Id": 982957,
+            "Name": "Moritz Winter",
+            "State": "CheckedOut",
+            "IsArchived": False,
+            "Institution": {"InstitutionName": "Archive"},
+        },
+        {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "State": "CheckedIn",
+            "InstitutionId": 5,
+            "Institution": {"InstitutionName": "Kath. Kita St. Dionysius"},
+        },
+    ],
+}
+
 
 # ---------------------------------------------------------------------
 # api.py: extract_active_children() / is_child_archived()
@@ -93,6 +121,30 @@ class TestExtractActiveChildren:
     def test_not_archived_when_both_signals_absent(self):
         child = {"Id": 1, "State": "CheckedIn"}
         assert LkosKitaApiClient.is_child_archived(child) is False
+
+    def test_archived_via_institution_name_field(self):
+        """Regression (A): real API key is InstitutionName, not Name."""
+        child = {
+            "Id": 1,
+            "IsArchived": False,
+            "Institution": {"InstitutionName": "Archive"},
+        }
+        assert LkosKitaApiClient.is_child_archived(child) is True
+
+    def test_archived_via_institution_name_field_case_insensitive(self):
+        child = {"Id": 1, "Institution": {"InstitutionName": "ARCHIVE"}}
+        assert LkosKitaApiClient.is_child_archived(child) is True
+
+    def test_duplicate_same_name_excludes_only_the_archive_entry(self):
+        """Regression (A): live scenario - 2 Children[] entries for the
+        SAME child name, one real/active, one stale with
+        Institution.InstitutionName == "Archive" and IsArchived == False.
+        Only the active entry (Id 982956) must remain.
+        """
+        active = LkosKitaApiClient.extract_active_children(DUPLICATE_CHILD_SAME_NAME_ME)
+        assert len(active) == 1
+        assert active[0]["Id"] == 982956
+        assert active[0]["Name"] == "Moritz Winter"
 
 
 # ---------------------------------------------------------------------
@@ -164,6 +216,81 @@ class TestEnsureChildren:
         await coordinator._ensure_children()
         # Still the originally-resolved children - no re-fetch happened.
         assert [c["id"] for c in coordinator.children] == [99, 100]
+
+    @pytest.mark.asyncio
+    async def test_duplicate_same_name_resolves_the_active_child_as_legacy(self):
+        """Regression (A): with the live duplicate scenario, children[0]
+        ("the" legacy child) must be the ACTIVE entry (982956), not the
+        stale Institution="Archive" duplicate (982957, which happens to
+        equal the parent account's own user id in the live report).
+        """
+        coordinator = make_bare_coordinator(DUPLICATE_CHILD_SAME_NAME_ME)
+        await coordinator._ensure_children()
+        assert [c["id"] for c in coordinator.children] == [982956]
+        assert coordinator._child_id == 982956
+
+
+# ---------------------------------------------------------------------
+# coordinator.py: _fetch_all_children_data() dailymessages child-id usage
+# ---------------------------------------------------------------------
+
+
+class FakeApiClientForDailyMessages(FakeApiClient):
+    """Extends FakeApiClient to record every get_daily_messages() call."""
+
+    def __init__(self, me_data):
+        super().__init__(me_data)
+        self.daily_messages_calls: list[int] = []
+
+    extract_child_state = staticmethod(LkosKitaApiClient.extract_child_state)
+    find_attendance_day = staticmethod(LkosKitaApiClient.find_attendance_day)
+
+    async def get_daily_messages(self, child_id):
+        self.daily_messages_calls.append(child_id)
+        return []
+
+    async def get_attendance_weeks(self, child_id, institution_id):
+        return None
+
+
+class TestDailyMessagesUseChildId:
+    """Regression (C): ALL children, including the first/legacy one, must
+    use their OWN child id for /users/{id}/dailymessages - never the
+    account/parent's own user id (live-observed 403 when that regressed).
+    """
+
+    @pytest.mark.asyncio
+    async def test_legacy_child_uses_its_own_child_id_not_account_user_id(self):
+        coordinator = make_bare_coordinator(ONE_CHILD_ME)
+        coordinator.client = FakeApiClientForDailyMessages(ONE_CHILD_ME)
+        await coordinator._ensure_children()
+        await coordinator._fetch_all_children_data("2026-12-09")
+        # Account/parent user id is 42 (ONE_CHILD_ME["id"]); the child id
+        # is 99 - dailymessages must be called with 99, never 42.
+        assert coordinator.client.daily_messages_calls == [99]
+
+    @pytest.mark.asyncio
+    async def test_both_children_use_their_own_child_id(self):
+        coordinator = make_bare_coordinator(TWO_ACTIVE_CHILDREN_ME)
+        coordinator.client = FakeApiClientForDailyMessages(TWO_ACTIVE_CHILDREN_ME)
+        await coordinator._ensure_children()
+        await coordinator._fetch_all_children_data("2026-12-09")
+        # 42 is the account id - must never appear here for either child.
+        assert sorted(coordinator.client.daily_messages_calls) == [99, 100]
+
+    @pytest.mark.asyncio
+    async def test_live_duplicate_scenario_legacy_child_uses_982956_not_982957(self):
+        """End-to-end regression check tying (A) and (C) together: once
+        the Archive duplicate (Id 982957, == the account's own user id in
+        the live report) is correctly excluded, the remaining legacy
+        child's dailymessages call uses 982956 - never 982957.
+        """
+        coordinator = make_bare_coordinator(DUPLICATE_CHILD_SAME_NAME_ME)
+        coordinator.client = FakeApiClientForDailyMessages(DUPLICATE_CHILD_SAME_NAME_ME)
+        await coordinator._ensure_children()
+        await coordinator._fetch_all_children_data("2026-12-09")
+        assert coordinator.client.daily_messages_calls == [982956]
+        assert 982957 not in coordinator.client.daily_messages_calls
 
 
 # ---------------------------------------------------------------------

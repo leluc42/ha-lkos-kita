@@ -543,15 +543,26 @@ class LkosKitaApiClient:
     def is_child_archived(child: dict[str, Any]) -> bool:
         """Return True if a /users/me Children[] entry must be excluded.
 
-        Live-observed shape (2 Children on one account): one active child
-        with ``State: "CheckedIn"``, and one archived child that has
-        ``IsArchived: true`` AND whose ``Institution.Name`` is
-        ``"Archive"``. Both signals are checked (either is sufficient) so
-        a future backend variant that only sets one of them is still
-        caught. Missing ``IsArchived``/``Institution`` defaults to "not
-        archived" - this keeps single-child, pre-multi-child-support
-        ``/users/me`` responses (no such fields at all) working exactly
-        as before.
+        Live-observed shape (2 Children on one account for the SAME
+        child, e.g. "Moritz Winter"): one active entry with
+        ``State: "CheckedIn"`` and a real ``Institution`` (e.g. "Kath.
+        Kita St. Dionysius"), and one stale/legacy entry for the exact
+        same child whose ``IsArchived`` is ``False`` but whose
+        ``Institution`` object's own name field is ``"Archive"`` - i.e.
+        the archive status lives ONLY in the institution name here, not
+        in ``IsArchived``. The institution's name field is
+        ``InstitutionName`` (not ``Name``/``name`` as originally assumed)
+        - checking the wrong field silently let this stale entry through
+        as "active", producing a confusing duplicate entity set for the
+        same child (see CHANGELOG). Both ``InstitutionName`` and the
+        legacy ``Name``/``name`` fallback are checked (case-insensitively)
+        so a future backend variant using either shape is still caught,
+        and ``IsArchived`` is still checked independently as its own,
+        sufficient exclusion reason (some other archived entry might only
+        set that flag and have no/a different institution). Missing
+        ``IsArchived``/``Institution`` defaults to "not archived" - this
+        keeps single-child, pre-multi-child-support ``/users/me``
+        responses (no such fields at all) working exactly as before.
         """
         if not isinstance(child, dict):
             return False
@@ -562,7 +573,12 @@ class LkosKitaApiClient:
             return True
         institution = child.get("Institution") or child.get("institution")
         if isinstance(institution, dict):
-            inst_name = institution.get("Name") or institution.get("name")
+            inst_name = (
+                institution.get("InstitutionName")
+                or institution.get("institutionName")
+                or institution.get("Name")
+                or institution.get("name")
+            )
             if isinstance(inst_name, str) and inst_name.strip().lower() == "archive":
                 return True
         return False
