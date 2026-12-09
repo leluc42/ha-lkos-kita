@@ -76,26 +76,22 @@ async def test_full_flow_config_to_coordinator_refresh():
                 status=200,
                 payload={},
             )
-            # Phase 3: async_setup_entry -> users/me (from _async_setup, once
-            # for fetch_user_id and once for _ensure_child_id)
-            for _ in range(2):
-                m.get(
-                    "https://apilkos.nemborn.com/users/me",
-                    status=200,
-                    payload=ME_PAYLOAD,
-                )
+            # Phase 3+: async_setup_entry's _async_setup (fetch_user_id +
+            # _ensure_child_id) plus every subsequent refresh's live
+            # attendance_state re-fetch (see coordinator.py::
+            # _fetch_attendance_state - no new endpoint, /users/me is just
+            # called every cycle now instead of only once). ME_PAYLOAD is
+            # constant across calls, so one repeating mock covers all of
+            # them regardless of the exact call count.
+            m.get(
+                "https://apilkos.nemborn.com/users/me",
+                status=200,
+                payload=ME_PAYLOAD,
+                repeat=True,
+            )
             # Phase 4 & 5: First and second refresh - use simple payloads.
             # We don't care about exact values, just that calls succeed
             # without auth error.
-            # Each refresh also re-fetches /users/me for the live
-            # attendance_state (see coordinator.py::_fetch_attendance_state -
-            # no new endpoint, just called every cycle instead of once).
-            for _ in range(2):
-                m.get(
-                    "https://apilkos.nemborn.com/users/me",
-                    status=200,
-                    payload=ME_PAYLOAD,
-                )
             for _ in range(2):
                 m.get(
                     "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
@@ -208,13 +204,16 @@ async def test_coordinator_refresh_reauth_on_expired_session():
         entry.hass = hass
 
         with aioresponses() as m:
-            # Setup: users/me for _async_setup (fetch_user_id + child id)
-            for _ in range(2):
-                m.get(
-                    "https://apilkos.nemborn.com/users/me",
-                    status=200,
-                    payload=ME_PAYLOAD,
-                )
+            # Setup: users/me for _async_setup (fetch_user_id + child id),
+            # plus the retry block's own fetch_user_id and live
+            # attendance_state re-fetch later on - ME_PAYLOAD is constant,
+            # so one repeating mock covers any number of calls.
+            m.get(
+                "https://apilkos.nemborn.com/users/me",
+                status=200,
+                payload=ME_PAYLOAD,
+                repeat=True,
+            )
             await async_setup_entry(hass, entry)
             coordinator: LkosKitaCoordinator = entry.runtime_data
 
@@ -229,14 +228,6 @@ async def test_coordinator_refresh_reauth_on_expired_session():
                 "https://apilkos.nemborn.com/auth/logon",
                 status=200,
                 payload={"SessionToken": "new-refreshed-token"},
-            )
-            # Retry batch after re-auth (includes users/me for fetch_user_id
-            # and _ensure_child_id - child id is already known so only one
-            # extra /users/me call for fetch_user_id is needed)
-            m.get(
-                "https://apilkos.nemborn.com/users/me",
-                status=200,
-                payload=ME_PAYLOAD,
             )
             m.get(
                 "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
@@ -262,13 +253,6 @@ async def test_coordinator_refresh_reauth_on_expired_session():
                 "https://apilkos.nemborn.com/mailsunread",
                 status=200,
                 payload={"count": 0},
-            )
-            # Retry block also re-fetches /users/me for the live
-            # attendance_state (see coordinator.py::_fetch_attendance_state).
-            m.get(
-                "https://apilkos.nemborn.com/users/me",
-                status=200,
-                payload=ME_PAYLOAD,
             )
 
             # Call _async_update_data directly and check RETURN VALUE (not coordinator.data)
@@ -302,12 +286,12 @@ async def test_coordinator_refresh_reauth_fails_raises_configentryauthfailed():
 
         with aioresponses() as m:
             # Setup: users/me for _async_setup (fetch_user_id + child id)
-            for _ in range(2):
-                m.get(
-                    "https://apilkos.nemborn.com/users/me",
-                    status=200,
-                    payload=ME_PAYLOAD,
-                )
+            m.get(
+                "https://apilkos.nemborn.com/users/me",
+                status=200,
+                payload=ME_PAYLOAD,
+                repeat=True,
+            )
             await async_setup_entry(hass, entry)
             coordinator: LkosKitaCoordinator = entry.runtime_data
 
