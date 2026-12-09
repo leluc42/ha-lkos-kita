@@ -46,6 +46,32 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Field names that must never have their *values* logged, in request bodies
+# and in parsed response bodies. Only presence/length is logged for these.
+_SENSITIVE_FIELDS = {"password", "onetimecode", "sessiontoken", "token", "username"}
+
+
+def _redact(obj: Any) -> Any:
+    """Return a copy of a JSON-ish body safe to put in debug logs.
+
+    Dict values whose key (case-insensitively) is in `_SENSITIVE_FIELDS` are
+    replaced with a `<redacted len=N>`/`<empty>` marker; everything else is
+    passed through unchanged. Non-dict bodies (e.g. a bare string the server
+    returned instead of JSON) are truncated instead, since we cannot inspect
+    field names on them.
+    """
+    if isinstance(obj, dict):
+        redacted = {}
+        for key, value in obj.items():
+            if isinstance(key, str) and key.lower() in _SENSITIVE_FIELDS:
+                redacted[key] = f"<redacted len={len(str(value))}>" if value else "<empty>"
+            else:
+                redacted[key] = value
+        return redacted
+    if isinstance(obj, str):
+        return obj[:300] + ("...<truncated>" if len(obj) > 300 else "")
+    return obj
+
 
 class LkosKitaApiError(Exception):
     """Generic API error."""
@@ -142,13 +168,22 @@ class LkosKitaApiClient:
         params: dict[str, Any] | None = None,
     ) -> Any:
         url = f"{BASE_URL}{path}"
+        headers = self._build_headers()
+        _LOGGER.debug(
+            "-> %s %s headers=%s params=%s body_fields=%s",
+            method,
+            url,
+            sorted(headers.keys()),
+            params,
+            _redact(json) if json is not None else None,
+        )
         try:
             async with self._session.request(
                 method,
                 url,
                 json=json,
                 params=params,
-                headers=self._build_headers(),
+                headers=headers,
                 timeout=aiohttp.ClientTimeout(total=30),
             ) as resp:
                 text = await resp.text()
@@ -158,6 +193,15 @@ class LkosKitaApiClient:
                         data = await resp.json(content_type=None)
                     except (aiohttp.ContentTypeError, ValueError):
                         data = text
+
+                _LOGGER.debug(
+                    "<- %s %s status=%s response_headers=%s body=%s",
+                    method,
+                    url,
+                    resp.status,
+                    sorted(resp.headers.keys()),
+                    _redact(data),
+                )
 
                 if resp.status == 409:
                     raise LkosKitaInstanceNotTrustedError(data, status_code=409)
@@ -171,10 +215,11 @@ class LkosKitaApiClient:
                     raise LkosKitaAuthError(data, status_code=resp.status)
                 if resp.status >= 400:
                     raise LkosKitaApiError(
-                        f"HTTP {resp.status}: {data}", status_code=resp.status
+                        f"HTTP {resp.status}: {_redact(data)}", status_code=resp.status
                     )
                 return data
         except aiohttp.ClientError as err:
+            _LOGGER.debug("x- %s %s network error: %s", method, url, err, exc_info=True)
             raise LkosKitaApiError(f"Network error calling {path}: {err}") from err
 
     # ------------------------------------------------------------------
@@ -188,6 +233,12 @@ class LkosKitaApiClient:
         LkosKitaInstanceNotTrustedError on 409 (expected on first login from a
         new "device") or LkosKitaAuthError on wrong credentials.
         """
+        _LOGGER.debug(
+            "try_logon: username_len=%d password_len=%d instance_guid_present=%s",
+            len(self._username or ""),
+            len(self._password or ""),
+            bool(self._instance_guid),
+        )
         data = await self._request(
             "POST",
             "/auth/logon",
@@ -199,12 +250,16 @@ class LkosKitaApiClient:
         )
         token = _extract_session_token(data)
         if not token:
-            raise LkosKitaApiError(f"Logon succeeded but no SessionToken in response: {data}")
+            raise LkosKitaApiError(
+                f"Logon succeeded but no SessionToken in response: {_redact(data)}"
+            )
         self._session_token = token
+        _LOGGER.debug("try_logon: success, session_token_len=%d", len(token))
         return token
 
     async def send_challenge(self, use_email: bool = False) -> dict[str, Any]:
         """Step 2: POST /auth/challengev2 to trigger an SMS/email OTP."""
+        _LOGGER.debug("send_challenge: use_email=%s", use_email)
         return await self._request(
             "POST",
             "/auth/challengev2",
@@ -232,6 +287,7 @@ class LkosKitaApiClient:
         the real failure was unrelated (e.g. a 409/5xx/network error).
         """
         code = one_time_code.strip()
+        _LOGGER.debug("submit_otp: code_len=%d", len(code))
         try:
             data = await self._request(
                 "PUT",
@@ -249,13 +305,24 @@ class LkosKitaApiClient:
             # that could trigger it. 401/403/406/410 are the statuses the
             # decompiled AuthActivity itself maps to OTP-specific messages.
             if err.status_code in (251, 401, 403, 406, 410):
+                _LOGGER.debug(
+                    "submit_otp: status=%s -> treated as OTP-invalid/expired",
+                    err.status_code,
+                )
                 raise LkosKitaInvalidOtpError(str(err), status_code=err.status_code) from err
+            _LOGGER.debug(
+                "submit_otp: status=%s -> NOT OTP-specific, re-raising as-is",
+                err.status_code,
+            )
             raise
 
         token = _extract_session_token(data)
         if not token:
-            raise LkosKitaInvalidOtpError(f"No SessionToken in challenge response: {data}")
+            raise LkosKitaInvalidOtpError(
+                f"No SessionToken in challenge response: {_redact(data)}"
+            )
         self._session_token = token
+        _LOGGER.debug("submit_otp: success, session_token_len=%d", len(token))
         return token
 
     async def register_instance(self) -> str:

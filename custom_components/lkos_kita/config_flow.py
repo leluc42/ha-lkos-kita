@@ -92,6 +92,9 @@ class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
             except LkosKitaInstanceNotTrustedError:
                 # Expected on first login from a brand new "device" - start
                 # the OTP challenge instead of failing.
+                _LOGGER.debug(
+                    "async_step_user: instance not trusted (409) - starting OTP challenge"
+                )
                 try:
                     await self._client.send_challenge(use_email=False)
                 except LkosKitaApiError:
@@ -108,7 +111,11 @@ class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
                             step_id="user", data_schema=STEP_USER_SCHEMA, errors=errors
                         )
                 return await self.async_step_otp()
-            except LkosKitaAuthError:
+            except LkosKitaAuthError as err:
+                _LOGGER.debug(
+                    "async_step_user: try_logon rejected credentials (status_code=%s)",
+                    getattr(err, "status_code", None),
+                )
                 errors["base"] = ERR_INVALID_AUTH
             except LkosKitaApiError:
                 _LOGGER.exception("Unexpected error talking to LKOS Kita API")
@@ -129,12 +136,18 @@ class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None and self._client is not None:
             code = user_input["one_time_code"]
+            _LOGGER.debug("async_step_otp: submitting code (len=%d)", len(code.strip()))
             try:
                 await self._client.submit_otp(code)
                 await self._client.register_instance()
                 await self._client.fetch_user_id()
                 await self._client.approve_instance("Home Assistant")
-            except LkosKitaInvalidOtpError:
+            except LkosKitaInvalidOtpError as err:
+                _LOGGER.debug(
+                    "async_step_otp: server rejected the OTP code (status_code=%s): %s",
+                    getattr(err, "status_code", None),
+                    err,
+                )
                 errors["base"] = ERR_INVALID_OTP
             except LkosKitaApiError:
                 # NOTE: this also catches LkosKitaInstanceNotTrustedError
