@@ -33,14 +33,17 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.client = client
         self._user_id: int | None = None
-        # First child id, used for /users/{child_id}/dailymessages (see
-        # api.py get_daily_messages() docstring: this endpoint takes a CHILD
-        # id, not the parent's own user id - calling it with the user id was
-        # observed live to return 403).
+        # All NON-archived children, resolved once from /users/me (see
+        # _ensure_children()). Each entry is {"id", "institution_id",
+        # "name"}. Order is preserved from the API response; entities.py/
+        # sensor.py/calendar.py treat children[0] as "the" legacy child -
+        # the one whose entity/unique_ids must stay unchanged from the
+        # single-child era (see those modules for the back-compat split).
+        self._children: list[dict[str, Any]] = []
+        # Kept for backward compatibility with any external code reading
+        # these directly; always mirrors children[0] once resolved (or
+        # None if there are no active children at all).
         self._child_id: int | None = None
-        # Institution id of the first child, resolved from /users/me
-        # together with _child_id. Needed for the optional, more detailed
-        # get_attendance_weeks() call - see _fetch_attendance_detail().
         self._institution_id: int | None = None
 
     def _update_entry_token(self, token: str) -> None:
@@ -50,56 +53,61 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 data={**self.config_entry.data, CONF_SESSION_TOKEN: token},
             )
 
-    async def _ensure_child_id(self) -> None:
-        """Resolve the first child id (and institution id) from /users/me.
+    @property
+    def children(self) -> list[dict]:
+        """All currently-known, non-archived children (see _ensure_children).
+
+        Returns a copy; callers (sensor.py/calendar.py async_setup_entry)
+        must not mutate it. Empty list if there are no active children at
+        all, or if /users/me could not be resolved yet - callers must
+        handle that (create zero entities, never crash) rather than assume
+        at least one entry.
+        """
+        return list(self._children)
+
+    async def _ensure_children(self) -> None:
+        """Resolve all NON-archived children (and their institution ids).
 
         Only runs once per coordinator lifetime - these ids don't change.
         The live Child.State (CheckedIn/CheckedOut/...) does change
         throughout the day though, so it is NOT cached here - see
-        _fetch_attendance_state(), which re-fetches /users/me every update.
+        _fetch_all_children_data(), which re-fetches /users/me every
+        update.
+
+        children[0] (if any) is treated as "the" legacy child by
+        sensor.py/calendar.py: it keeps the exact unique_ids/device used
+        before multi-child support existed. Archived children (IsArchived
+        or Institution.Name == "Archive", see api.py is_child_archived)
+        are excluded entirely - they never get entities.
         """
-        if self._child_id is not None:
+        if self._children:
             return
         try:
             me_data = await self.client.get_me()
         except LkosKitaApiError as err:
-            _LOGGER.debug("Could not resolve child id from /users/me: %s", err)
+            _LOGGER.debug("Could not resolve children from /users/me: %s", err)
             return
-        child_ids = self.client.extract_child_ids(me_data)
-        if child_ids:
-            self._child_id = child_ids[0]
-        else:
-            _LOGGER.debug("No children found in /users/me response")
+        active_children = self.client.extract_active_children(me_data)
+        children: list[dict] = []
+        for child in active_children:
+            child_id = child.get("Id") or child.get("id")
+            if child_id is None:
+                continue
+            children.append(
+                {
+                    "id": int(child_id),
+                    "institution_id": self.client.extract_child_institution_id(child),
+                    "name": self.client.extract_child_name(child),
+                }
+            )
+        if not children:
+            _LOGGER.debug("No active (non-archived) children found in /users/me response")
             return
-        child = self.client.get_first_child(me_data)
-        self._institution_id = self.client.extract_child_institution_id(child)
-
-    async def _fetch_attendance_state(self) -> str | None:
-        """Re-fetch /users/me and extract the live Child.State.
-
-        No additional API endpoint is used here - /users/me is already
-        called elsewhere by this integration (fetch_user_id/_ensure_child_id)
-        - this just also reads it every update cycle so the attendance
-        status sensor reflects check-in/check-out changes during the day,
-        instead of only the value seen once at setup.
-        """
-        me_data = await self._safe_call(self.client.get_me)
-        child = self.client.get_first_child(me_data)
-        return self.client.extract_child_state(child)
-
-    async def _fetch_attendance_detail(self, today: str) -> dict[str, Any] | None:
-        """Optional, more detailed attendance day via get_attendance_weeks().
-
-        Needs a resolved institution id (see _ensure_child_id). Non-fatal
-        if the endpoint 404s/403s or the institution id is unknown - same
-        pattern as mealplan/diary.
-        """
-        if self._child_id is None or self._institution_id is None:
-            return None
-        attendance_weeks = await self._safe_call(
-            self.client.get_attendance_weeks, self._child_id, self._institution_id
-        )
-        return self.client.find_attendance_day(attendance_weeks, today)
+        self._children = children
+        # Legacy single-child attrs, mirrored from children[0] for any
+        # external code that still reads them directly.
+        self._child_id = children[0]["id"]
+        self._institution_id = children[0]["institution_id"]
 
     async def _fetch_mealplan_and_diary(self, today: str) -> tuple[Any, Any]:
         """Resolve today's mealplan/diary calendar-item ids, then fetch them.
@@ -109,6 +117,11 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         NOT a plain date string - see api.py get_mealplan()/get_diary()
         docstrings. A day without a matching item (no mealplan/diary entry
         published yet) is normal and yields None, not an error.
+
+        This endpoint is account-wide, not per-child (the decompiled API
+        has no child-id parameter for it) - the same mealplan/diary is
+        therefore shown on every child's sensors, identically. This is a
+        known API limitation, not an oversight.
         """
         calendar_items = await self._safe_call(self.client.get_calendar_items, today, today)
         mealplan_item_id = self.client.find_calendar_item_id(calendar_items, "MealPlan")
@@ -126,15 +139,66 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return mealplan, diary
 
-    async def _fetch_daily_messages(self) -> Any:
-        """GET /users/{child_id}/dailymessages, using the resolved child id."""
-        if self._child_id is None:
-            _LOGGER.debug("Skipping dailymessages: no child id resolved from /users/me")
+    async def _fetch_all_children_data(self, today: str) -> dict[str, dict]:
+        """Per-child data: live attendance state/detail + daily messages.
+
+        Re-fetches /users/me once per update (for the live Child.State,
+        same reasoning as the old _fetch_attendance_state()) and then, for
+        every known active child, fetches its dailymessages and (if an
+        institution id is known) its detailed attendance day. Returns a
+        dict keyed by the child's id as a string (JSON-friendly, and what
+        sensor.py/calendar.py look up with str(child["id"])).
+
+        Never raises for a single child's endpoint failing - follows the
+        same non-fatal _safe_call() pattern as everything else here, so
+        one child's dailymessages/attendance 403/404 cannot break the
+        other children's sensors.
+        """
+        me_data = await self._safe_call(self.client.get_me)
+        active_children = self.client.extract_active_children(me_data) if me_data else []
+        state_by_id: dict[int, Any] = {}
+        for child in active_children:
+            raw_id = child.get("Id") or child.get("id")
+            if raw_id is not None:
+                state_by_id[int(raw_id)] = self.client.extract_child_state(child)
+
+        result: dict[str, dict] = {}
+        for child in self._children:
+            child_id = child["id"]
+            daily_messages = await self._fetch_daily_messages(child_id)
+            attendance_state = state_by_id.get(child_id)
+            attendance_detail = await self._fetch_attendance_detail(
+                child_id, child["institution_id"], today
+            )
+            result[str(child_id)] = {
+                "name": child["name"],
+                "daily_messages": daily_messages,
+                "attendance_state": attendance_state,
+                "attendance_detail": attendance_detail,
+            }
+        return result
+
+    async def _fetch_attendance_detail(
+        self, child_id: int, institution_id, today: str
+    ):
+        """Optional, more detailed attendance day via get_attendance_weeks().
+
+        Non-fatal if the endpoint 404s/403s or the institution id is
+        unknown - same pattern as mealplan/diary.
+        """
+        if institution_id is None:
             return None
-        return await self._safe_call(self.client.get_daily_messages, self._child_id)
+        attendance_weeks = await self._safe_call(
+            self.client.get_attendance_weeks, child_id, institution_id
+        )
+        return self.client.find_attendance_day(attendance_weeks, today)
+
+    async def _fetch_daily_messages(self, child_id: int) -> Any:
+        """GET /users/{child_id}/dailymessages, for one specific child."""
+        return await self._safe_call(self.client.get_daily_messages, child_id)
 
     async def _async_setup(self) -> None:
-        """One-time setup: make sure we have a valid session + user/child id."""
+        """One-time setup: make sure we have a valid session + user/children."""
         if not self.client.session_token:
             try:
                 token = await self.client.try_logon()
@@ -145,7 +209,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise UpdateFailed(f"Could not log in: {err}") from err
         if self._user_id is None:
             self._user_id = await self.client.fetch_user_id()
-        await self._ensure_child_id()
+        await self._ensure_children()
 
     async def _async_update_data(self) -> dict[str, Any]:
         today = date.today().isoformat()
@@ -156,13 +220,11 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if self._user_id is None:
                 self._user_id = await self.client.fetch_user_id()
-            await self._ensure_child_id()
+            await self._ensure_children()
 
             mealplan, diary = await self._fetch_mealplan_and_diary(today)
-            daily_messages = await self._fetch_daily_messages()
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
-            attendance_state = await self._fetch_attendance_state()
-            attendance_detail = await self._fetch_attendance_detail(today)
+            children_data = await self._fetch_all_children_data(today)
         except LkosKitaAuthError as err:
             # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
             # generic 403 on a single endpoint (e.g. dailymessages, see
@@ -175,12 +237,10 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 token = await self.client.try_logon()
                 self._update_entry_token(token)
                 self._user_id = await self.client.fetch_user_id()
-                await self._ensure_child_id()
+                await self._ensure_children()
                 mealplan, diary = await self._fetch_mealplan_and_diary(today)
-                daily_messages = await self._fetch_daily_messages()
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
-                attendance_state = await self._fetch_attendance_state()
-                attendance_detail = await self._fetch_attendance_detail(today)
+                children_data = await self._fetch_all_children_data(today)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err
             except LkosKitaApiError as api_err:
@@ -188,14 +248,25 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except LkosKitaApiError as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
+        # Backward compatibility: the top-level flat keys below always
+        # mirror the LEGACY child (children[0], or empty/None if there are
+        # no active children at all) - this is exactly what the
+        # single-child-era sensors/calendar read, so their values are
+        # unaffected by multi-child support. Additional children's data
+        # lives only under "children"; see sensor.py/calendar.py for how
+        # per-child entities read it.
+        legacy_key = str(self._children[0]["id"]) if self._children else None
+        legacy_data = children_data.get(legacy_key, {}) if legacy_key else {}
+
         return {
             "mealplan": mealplan,
             "diary": diary,
-            "daily_messages": daily_messages,
+            "daily_messages": legacy_data.get("daily_messages"),
             "unread_mail": unread_mail,
-            "attendance_state": attendance_state,
-            "attendance_detail": attendance_detail,
+            "attendance_state": legacy_data.get("attendance_state"),
+            "attendance_detail": legacy_data.get("attendance_detail"),
             "fetched_date": today,
+            "children": children_data,
         }
 
     async def async_fetch_calendar_range(self, start_date: str, end_date: str) -> Any:

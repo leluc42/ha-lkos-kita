@@ -55,14 +55,36 @@ async def async_setup_entry(
     entry: LkosKitaConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up LKOS Kita sensors from a config entry."""
+    """Set up LKOS Kita sensors from a config entry.
+
+    children[0] (if any) is the LEGACY child: it gets exactly the entity
+    set/unique_ids/device that existed before multi-child support (see
+    coordinator.py's _ensure_children docstring). Any further active
+    (non-archived) children get an additional per-child sensor set
+    (Essensplan/Tagesbericht/Nachrichten/Anwesenheit - NOT the
+    account-level unread_mail sensor, which only ever exists once).
+
+    0 active children (edge case, e.g. /users/me failed or all children
+    are archived) -> zero entities, no crash.
+    """
     coordinator = entry.runtime_data
     username = entry.data[CONF_USERNAME]
+    children = coordinator.children
 
-    async_add_entities(
-        LkosKitaSensor(coordinator, description, username, entry.entry_id)
-        for description in SENSOR_DESCRIPTIONS
-    )
+    entities: list[LkosKitaSensor] = []
+    if children:
+        entities.extend(
+            LkosKitaSensor(coordinator, description, username, entry.entry_id)
+            for description in SENSOR_DESCRIPTIONS
+        )
+        for child in children[1:]:
+            entities.extend(
+                LkosKitaSensor(coordinator, description, username, entry.entry_id, child=child)
+                for description in SENSOR_DESCRIPTIONS
+                if description.key != "unread_mail"
+            )
+
+    async_add_entities(entities)
 
 
 class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
@@ -76,16 +98,42 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         description: SensorEntityDescription,
         username: str,
         entry_id: str,
+        child: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
-        self._attr_unique_id = f"{entry_id}_{description.key}"
+        self._child = child
+        if child is None:
+            # Legacy child (or single-child setup) - unique_id/device
+            # unchanged from before multi-child support existed.
+            self._attr_unique_id = f"{entry_id}_{description.key}"
+            device_identifier = entry_id
+            device_name = f"LKOS Kita ({username})"
+        else:
+            self._attr_unique_id = f"{entry_id}_{child['id']}_{description.key}"
+            device_identifier = f"{entry_id}_{child['id']}"
+            child_label = child.get("name") or str(child["id"])
+            device_name = f"LKOS Kita ({username} - {child_label})"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name=f"LKOS Kita ({username})",
+            identifiers={(DOMAIN, device_identifier)},
+            name=device_name,
             manufacturer="Assemble/Nemborn (inoffiziell)",
             model="LK Osnabrück Kita",
         )
+
+    def _child_payload(self, data: dict[str, Any], flat_key: str) -> Any:
+        """Resolve one flat data key, legacy-child-flat vs per-child-nested.
+
+        The legacy child (self._child is None) reads the exact same
+        top-level flat keys as before multi-child support
+        (``coordinator.data[flat_key]``) - unchanged behaviour. Any other
+        child reads its own entry under ``coordinator.data["children"]``.
+        """
+        if self._child is None:
+            return data.get(flat_key)
+        children_data = data.get("children") or {}
+        child_data = children_data.get(str(self._child["id"])) or {}
+        return child_data.get(flat_key)
 
     @property
     def available(self) -> bool:
@@ -95,7 +143,7 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
     def icon(self) -> str | None:
         if self.entity_description.key == "attendance_status":
             data = self.coordinator.data or {}
-            state = data.get("attendance_state")
+            state = self._child_payload(data, "attendance_state")
             if isinstance(state, str) and state in _PRESENT_STATES:
                 return "mdi:account-check"
             return "mdi:account-off"
@@ -107,11 +155,14 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         key = self.entity_description.key
 
         if key == "mealplan_today":
+            # Account-wide, not per-child (see coordinator.py
+            # _fetch_mealplan_and_diary docstring) - identical for every
+            # child's sensor.
             return _summarize(data.get("mealplan"))
         if key == "diary_today":
             return _summarize(data.get("diary"))
         if key == "daily_messages":
-            messages = data.get("daily_messages")
+            messages = self._child_payload(data, "daily_messages")
             if isinstance(messages, list):
                 return len(messages)
             return None
@@ -123,7 +174,7 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
                 return unread
             return None
         if key == "attendance_status":
-            return data.get("attendance_state")
+            return self._child_payload(data, "attendance_state")
         return None
 
     @property
@@ -131,18 +182,18 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         data = self.coordinator.data or {}
         key = self.entity_description.key
         if key == "attendance_status":
-            detail = data.get("attendance_detail")
+            detail = self._child_payload(data, "attendance_detail")
             if isinstance(detail, dict):
                 return {"raw": detail}
             return {}
-        raw = data.get(
-            {
-                "mealplan_today": "mealplan",
-                "diary_today": "diary",
-                "daily_messages": "daily_messages",
-                "unread_mail": "unread_mail",
-            }.get(key, "")
-        )
+        if key in ("mealplan_today", "diary_today"):
+            raw = data.get({"mealplan_today": "mealplan", "diary_today": "diary"}[key])
+        elif key == "daily_messages":
+            raw = self._child_payload(data, "daily_messages")
+        elif key == "unread_mail":
+            raw = data.get("unread_mail")
+        else:
+            raw = None
         attrs: dict[str, Any] = {}
         if key in ("mealplan_today", "diary_today"):
             # Structured fields, best-effort - see _extract_structured()

@@ -143,15 +143,63 @@ def item_to_calendar_event(item: Any) -> CalendarEvent | None:
         return None
 
 
+def _event_matches_child(item: dict[str, Any], child_name: str | None) -> bool:
+    """Best-effort per-child filter using the ``Recipients`` field.
+
+    ``/calendar/calendaritems`` is NOT child-scoped (no child-id
+    parameter exists per the decompiled API, see api.py) - a per-child
+    calendar entity can therefore only filter the shared, account-wide
+    item list by matching a ``CalendarRecipient.Name`` (see sensor.py's
+    ``_RECIPIENT_FIELDS``) against the child's own ``Name`` from
+    ``/users/me``.
+
+    ``child_name`` is ``None`` for the legacy entity (the one that
+    existed before multi-child support) - it always returns True there,
+    so behaviour for that entity is completely unchanged. If an item
+    carries no ``Recipients`` at all (plausible and unverified live,
+    given ``Recipients`` is only documented on a subset of item
+    classes), it is kept for every child rather than dropped - showing
+    an ambiguous appointment is safer than silently hiding a real one,
+    matching this module's existing fail-open philosophy.
+    """
+    if not child_name:
+        return True
+    recipients = item.get("Recipients") or item.get("recipients")
+    if not isinstance(recipients, list) or not recipients:
+        return True
+    for recipient in recipients:
+        if isinstance(recipient, dict):
+            name = recipient.get("Name") or recipient.get("name")
+            if name and str(name) == child_name:
+                return True
+    return False
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: LkosKitaConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the LKOS Kita calendar entity from a config entry."""
+    """Set up LKOS Kita calendar entities from a config entry.
+
+    children[0] (if any) is the LEGACY child: it keeps the exact
+    unique_id/device used before multi-child support. Any further
+    active (non-archived) children get their own additional calendar
+    entity (best-effort filtered by Recipients, see
+    _event_matches_child). 0 active children -> zero entities, no crash.
+    """
     coordinator = entry.runtime_data
     username = entry.data[CONF_USERNAME]
-    async_add_entities([LkosKitaCalendar(coordinator, username, entry.entry_id)])
+    children = coordinator.children
+
+    entities: list[LkosKitaCalendar] = []
+    if children:
+        entities.append(LkosKitaCalendar(coordinator, username, entry.entry_id))
+        for child in children[1:]:
+            entities.append(
+                LkosKitaCalendar(coordinator, username, entry.entry_id, child=child)
+            )
+    async_add_entities(entities)
 
 
 class LkosKitaCalendar(CalendarEntity):
@@ -169,13 +217,30 @@ class LkosKitaCalendar(CalendarEntity):
     _attr_has_entity_name = True
     _attr_name = None
 
-    def __init__(self, coordinator: LkosKitaCoordinator, username: str, entry_id: str) -> None:
+    def __init__(
+        self,
+        coordinator: LkosKitaCoordinator,
+        username: str,
+        entry_id: str,
+        child: dict[str, Any] | None = None,
+    ) -> None:
         self.coordinator = coordinator
         self.hass = coordinator.hass
-        self._attr_unique_id = f"{entry_id}_calendar"
+        self._child = child
+        if child is None:
+            # Legacy child (or single-child setup) - unique_id/device
+            # unchanged from before multi-child support existed.
+            self._attr_unique_id = f"{entry_id}_calendar"
+            device_identifier = entry_id
+            device_name = f"LKOS Kita ({username})"
+        else:
+            self._attr_unique_id = f"{entry_id}_{child['id']}_calendar"
+            device_identifier = f"{entry_id}_{child['id']}"
+            child_label = child.get("name") or str(child["id"])
+            device_name = f"LKOS Kita ({username} - {child_label})"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name=f"LKOS Kita ({username})",
+            identifiers={(DOMAIN, device_identifier)},
+            name=device_name,
             manufacturer="Assemble/Nemborn (inoffiziell)",
             model="LK Osnabrück Kita",
         )
@@ -215,7 +280,9 @@ class LkosKitaCalendar(CalendarEntity):
         timezone; both are forwarded as plain ``yyyy-mm-dd`` dates to
         ``GET /calendar/calendaritems/{start}/{end}`` (see api.py
         ``get_calendar_items`` - already generic over any date range, no
-        separate API method was needed for this).
+        separate API method was needed for this). For an additional
+        (non-legacy) child, results are best-effort filtered by
+        Recipients - see _event_matches_child().
         """
         start_str = start_date.date().isoformat()
         end_str = end_date.date().isoformat()
@@ -223,8 +290,11 @@ class LkosKitaCalendar(CalendarEntity):
         if not isinstance(raw_items, list):
             return []
 
+        child_name = self._child.get("name") if self._child else None
         events: list[CalendarEvent] = []
         for item in raw_items:
+            if isinstance(item, dict) and not _event_matches_child(item, child_name):
+                continue
             event = item_to_calendar_event(item)
             if event is not None:
                 events.append(event)

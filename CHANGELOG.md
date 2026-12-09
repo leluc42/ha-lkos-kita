@@ -2,6 +2,50 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.0] - 2026-12-09
+### Added
+- **Mehrkind-Unterstützung**: `/users/me` liefert `Children[]` als Liste -
+  bislang nutzte `coordinator.py` nur das erste Kind (`get_first_child()`).
+  Der Coordinator löst jetzt alle NICHT-archivierten Kinder auf
+  (`LkosKitaCoordinator._ensure_children()`,
+  `LkosKitaApiClient.extract_active_children()`/`is_child_archived()`) und
+  legt pro Kind ein eigenes Sensor-Set
+  (Essensplan/Tagesbericht/Nachrichten/Anwesenheit) sowie eine eigene
+  `calendar.*`-Entität an, jeweils mit eigenem HA-Device
+  (`DeviceInfo(identifiers={(DOMAIN, f"{entry_id}_{child_id}")})`) und
+  Kind-Namen im Entity-/Gerätenamen.
+- Archivierte Kinder werden zuverlässig ausgeschlossen: ein Kind zählt als
+  archiviert, wenn `IsArchived` gesetzt ist ODER `Institution.Name ==
+  "Archive"` (live beobachtete Form bei einem Account mit 2 Children: ein
+  aktives `CheckedIn`-Kind, ein archiviertes mit Institution `"Archive"`).
+- **Rückwärtskompatibilität**: das erste nicht-archivierte Kind
+  (`children[0]`) bleibt "das" alte Kind - seine Entity-/`unique_id`s und
+  sein Device bleiben exakt wie vor der Mehrkind-Unterstützung
+  (`{entry_id}_{sensor_key}` bzw. `{entry_id}_calendar`, Device-Identifier
+  `(DOMAIN, entry_id)`). Zusätzliche Kinder bekommen neue, zusätzliche
+  Entities mit `{entry_id}_{child_id}_{sensor_key}` bzw.
+  `{entry_id}_{child_id}_calendar` - keine unique_id-Kollisionen, keine
+  Änderung bestehender IDs.
+- `unread_mail` (Account-weite ungelesene Nachrichten) sowie
+  `mealplan_today`/`diary_today` (Account-weiter Essensplan/Tagesbericht -
+  die zugrunde liegende API kennt keine Kind-ID für diese Endpunkte)
+  bleiben bewusst einmalig bzw. identisch für alle Kinder; nur
+  `daily_messages` und `attendance_status` sind pro Kind unterschiedlich
+  (eigener `/users/{child_id}/dailymessages`-Call bzw. eigener
+  `Child.State`/`get_attendance_weeks()` je Kind).
+- Die neue Kalender-Entität pro Zusatz-Kind filtert die (API-seitig nicht
+  Kind-spezifische) Terminliste best-effort über das `Recipients`-Feld
+  gegen den Kindnamen (`calendar.py::_event_matches_child()`); Termine ohne
+  `Recipients`-Feld werden sicherheitshalber bei jedem Kind angezeigt statt
+  verworfen.
+- 0-Kinder-Edge-Case (z. B. `/users/me` schlägt fehl oder alle Kinder sind
+  archiviert): `sensor.py`/`calendar.py` legen dann keine Entities an -
+  kein Crash.
+- 23 neue Unit-Tests (`tests/test_multichild.py`): Archivierungs-Filter
+  (`extract_active_children`/`is_child_archived`), Coordinator-Auflösung
+  und Entity-Setup für die vier Szenarien 1 Kind (Status quo), 2 aktive
+  Kinder, 1 aktiv + 1 archiviert, 0 Kinder.
+
 ## [0.4.0] - 2026-12-09
 ### Added
 - Neue `calendar.*`-Entität (`custom_components/lkos_kita/calendar.py`):

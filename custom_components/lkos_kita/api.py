@@ -540,6 +540,65 @@ class LkosKitaApiClient:
         return None
 
     @staticmethod
+    def is_child_archived(child: dict[str, Any]) -> bool:
+        """Return True if a /users/me Children[] entry must be excluded.
+
+        Live-observed shape (2 Children on one account): one active child
+        with ``State: "CheckedIn"``, and one archived child that has
+        ``IsArchived: true`` AND whose ``Institution.Name`` is
+        ``"Archive"``. Both signals are checked (either is sufficient) so
+        a future backend variant that only sets one of them is still
+        caught. Missing ``IsArchived``/``Institution`` defaults to "not
+        archived" - this keeps single-child, pre-multi-child-support
+        ``/users/me`` responses (no such fields at all) working exactly
+        as before.
+        """
+        if not isinstance(child, dict):
+            return False
+        is_archived = child.get("IsArchived")
+        if is_archived is None:
+            is_archived = child.get("isArchived")
+        if is_archived:
+            return True
+        institution = child.get("Institution") or child.get("institution")
+        if isinstance(institution, dict):
+            inst_name = institution.get("Name") or institution.get("name")
+            if isinstance(inst_name, str) and inst_name.strip().lower() == "archive":
+                return True
+        return False
+
+    @classmethod
+    def extract_active_children(cls, me_data: Any) -> list[dict[str, Any]]:
+        """Return all NON-archived Children[] dicts from a /users/me response.
+
+        See ``is_child_archived`` for the exclusion rule. Order is
+        preserved from the API response - callers that need backward
+        compatibility with the single-child behaviour (``get_first_child``)
+        treat the first entry here as "the" legacy child.
+        """
+        if not isinstance(me_data, dict):
+            return []
+        children = (
+            me_data.get("Children")
+            or me_data.get("children")
+            or me_data.get("ChildList")
+            or []
+        )
+        return [
+            child
+            for child in children
+            if isinstance(child, dict) and not cls.is_child_archived(child)
+        ]
+
+    @staticmethod
+    def extract_child_name(child: dict[str, Any] | None) -> str | None:
+        """Extract the child's display name, if present."""
+        if not isinstance(child, dict):
+            return None
+        name = child.get("Name") or child.get("name")
+        return str(name) if name else None
+
+    @staticmethod
     def extract_child_state(child: dict[str, Any] | None) -> str | None:
         """Extract the ``Child.State`` enum value (e.g. "CheckedIn").
 
