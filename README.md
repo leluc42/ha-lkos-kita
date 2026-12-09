@@ -195,6 +195,61 @@ custom_components/lkos_kita/
     └── en.json
 ```
 
+## Verwaiste Entities nach dem Archiv-Filter-Fix (0.5.x → aktuell) manuell entfernen
+
+Vor dem Archiv-Filter-Fix (`96e2d5f`) konnte ein Bug dazu führen, dass eine
+**zweite, fälschlich durchgerutschte Kind-Id** (z.B. die ID des
+Archiv-Eintrags, die zufällig mit der eigenen Parent-User-Id
+übereinstimmte) kurzzeitig eine eigene Kind-Instanz mit eigenem Device/
+eigenen Entities erzeugt hat - erkennbar an doppelten Kind-Devices mit
+scheinbar passendem Namen, z.B. `calendar.lkos_kita_<username>_<kindname>`
+oder `sensor.lkos_kita_<username>_<kindname>_*` (die genaue
+Entity-ID-Form hängt vom HA-Slug zum Zeitpunkt der Erstellung ab).
+
+Seit dem Fix wird diese zweite, fehlerhafte Kind-Id nicht mehr erzeugt -
+**Home Assistant entfernt solche verwaisten Entities aber nicht automatisch**,
+sie bleiben als `unavailable` in der Entity-Registry stehen.
+
+**Bewusste Design-Entscheidung:** Diese Integration entfernt solche
+verwaisten Entities/Devices **nicht automatisch** beim Setup. Eine
+automatische Bereinigung würde voraussetzen, zuverlässig zwischen "vom
+Coordinator aktuell nicht mehr erzeugt, weil wirklich verwaist" und
+"vom Coordinator aktuell nicht erzeugt, weil ein API-Call gerade
+transient fehlgeschlagen ist" zu unterscheiden (`coordinator._ensure_children()`
+schlägt bei einem `/users/me`-Fehler bewusst non-fatal fehl und liefert
+dann eine leere Kinderliste, ohne die Config-Entry-Einrichtung
+abzubrechen - siehe `coordinator.py`). Eine automatische Löschung auf
+dieser Basis könnte im ungünstigen Fall ein echtes, aktuell nur kurzzeitig
+nicht erreichbares Zusatz-Kind-Device mitreißen. Das Risiko einer
+versehentlichen Löschung echter Daten wiegt schwerer als der Komfort
+einer automatischen Bereinigung - deshalb hier die manuelle Anleitung:
+
+**So entfernst du die verwaisten Entities in der HA-UI:**
+
+1. **Einstellungen → Geräte & Dienste → Entitäten**
+2. Oben rechts nach **"Nicht verfügbar"** filtern (oder den Integrations-
+   Filter auf "LK Osnabrück Kita" setzen und manuell nach Einträgen mit
+   grauem "nicht verfügbar"-Status suchen).
+3. Prüfe bei jedem gefundenen Eintrag, ob er zu einem **doppelten/alten**
+   Kind-Device gehört (meist erkennbar an einer zweiten, inzwischen nicht
+   mehr existierenden Geräte-Karte mit demselben oder ähnlichem Kind-Namen
+   wie dein echtes, weiterhin aktualisiertes Kind-Device).
+4. Die betroffenen Entities markieren (Mehrfachauswahl per Checkbox) →
+   **Löschen**. Falls alle Entities eines Geräts entfernt wurden, kannst
+   du danach auch das verbliebene leere Gerät unter **Einstellungen →
+   Geräte & Dienste → Geräte** suchen und einzeln löschen.
+5. Nach einem Neustart/Reload der Integration werden nur noch die
+   aktuell aktiven, nicht-archivierten Kinder neu erzeugt - die
+   gelöschten verwaisten Einträge kommen nicht zurück, solange sich an
+   deinem Account nichts ändert.
+
+**Vorsicht:** Lösche nur Entities, die eindeutig als "nicht verfügbar"
+markiert sind UND zu `lkos_kita` gehören. Ein kurzfristig "nicht
+verfügbar" wirkendes, aber eigentlich aktives Kind-Device (z.B. durch
+einen vorübergehenden API-Fehler) sollte stattdessen einfach einmal neu
+geladen werden (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
+Neu laden**), bevor du irgendetwas löschst.
+
 ## Lizenz
 
 MIT, siehe `LICENSE`.

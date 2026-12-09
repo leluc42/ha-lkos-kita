@@ -2,6 +2,24 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.2] - 2026-12-09
+### Fixed
+- **Verwaiste Entities aus der alten Duplikat-Kind-Instanz dokumentiert**:
+  Vor dem Archiv-Filter-Fix (`96e2d5f`) konnte eine fälschlich
+  durchgerutschte zweite Kind-Id (z.B. `calendar.lkos_kita_<username>_<kindname>`,
+  `sensor.lkos_kita_<username>_<kindname>_*`) eigene Entities/ein eigenes
+  Device erzeugt haben. Seit dem Fix werden diese nicht mehr neu erzeugt,
+  bleiben aber als `unavailable` in der HA-Entity-Registry stehen, weil
+  HA sie nicht automatisch entfernt. Bewusst **keine automatische
+  Bereinigung** beim Setup eingebaut: `coordinator._ensure_children()`
+  liefert bei einem transienten `/users/me`-Fehler non-fatal eine leere
+  Kinderliste, ohne den Entry-Setup abzubrechen - eine automatische
+  Geräte-/Entity-Löschung auf dieser Basis könnte dadurch im
+  ungünstigen Fall ein echtes, nur kurzzeitig nicht erreichbares
+  Zusatz-Kind-Device mitreißen. Stattdessen: neuer README-Abschnitt
+  "Verwaiste Entities ... manuell entfernen" mit Schritt-für-Schritt-
+  Anleitung über Einstellungen → Geräte & Dienste → Entitäten.
+
 ## [0.6.1] - 2026-12-09
 ### Fixed
 - **Device-Name-Logik korrigiert**: Das erste/Legacy-Kind-Device zeigte
