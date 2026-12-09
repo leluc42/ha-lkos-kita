@@ -1,0 +1,313 @@
+"""Tests for calendar.py: item_to_calendar_event() and LkosKitaCalendar.
+
+Response shapes are reconstructed from the decompiled APK model classes
+(dk.assemble.bnet.calendar.models.typeitems.*CalendarItem, see
+docs/recon/lkos-kita-api-recon-decompiled.md and calendar.py's module
+docstring) - NOT verified against a live non-empty response. Tests
+therefore cover plausible shapes for each recognized ItemType, mixed
+lists containing MealPlan/Diary/unknown types that must be filtered out,
+an empty range, and malformed/partial items - all expected to degrade
+gracefully instead of raising.
+"""
+import sys
+from datetime import datetime, timedelta
+
+import pytest
+
+calendar_mod = sys.modules["custom_components.lkos_kita.calendar"]
+coordinator_mod = sys.modules["custom_components.lkos_kita.coordinator"]
+
+
+class FakeClient:
+    """Stand-in for LkosKitaApiClient, only the bits calendar.py touches."""
+
+    def __init__(self, items=None, session_token="tok"):
+        self._items = items if items is not None else []
+        self.session_token = session_token
+        self.calls = []
+
+    async def get_calendar_items(self, start_date, end_date):
+        self.calls.append((start_date, end_date))
+        return self._items
+
+    async def try_logon(self):
+        self.session_token = "new-tok"
+        return self.session_token
+
+
+class FakeHass:
+    class _Entries:
+        def async_update_entry(self, entry, data):
+            entry.data = data
+
+    def __init__(self):
+        self.config_entries = self._Entries()
+
+
+class FakeEntry:
+    def __init__(self):
+        self.data = {}
+
+
+def make_coordinator(items=None, session_token="tok"):
+    coordinator = coordinator_mod.LkosKitaCoordinator.__new__(coordinator_mod.LkosKitaCoordinator)
+    coordinator.hass = FakeHass()
+    coordinator.config_entry = FakeEntry()
+    coordinator.client = FakeClient(items=items, session_token=session_token)
+    return coordinator
+
+
+class TestItemToCalendarEventRecognizedTypes:
+    """One plausible payload per EVENT_ITEM_TYPES entry."""
+
+    def test_activity(self):
+        item = {
+            "Id": "a1",
+            "ItemType": "Activity",
+            "Title": "Waldtag",
+            "StartDate": "2026-12-10T09:00:00",
+            "EndDate": "2026-12-10T12:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.summary == "Waldtag"
+        assert event.uid == "a1"
+        assert event.start == datetime.fromisoformat("2026-12-10T09:00:00")
+        assert event.end == datetime.fromisoformat("2026-12-10T12:00:00")
+
+    def test_invitation(self):
+        item = {
+            "Id": "i1",
+            "ItemType": "Invitation",
+            "Title": "Elternabend",
+            "ContentHtml": "<p>Bitte kommen</p>",
+            "StartDate": "2026-12-11T18:00:00",
+            "EndDate": "2026-12-11T20:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Elternabend"
+        assert event.description == "<p>Bitte kommen</p>"
+
+    def test_playdate_with_title(self):
+        item = {
+            "Id": "p1",
+            "ItemType": "Playdate",
+            "Title": "Spieltermin Mia",
+            "StartDate": "2026-12-12T14:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Spieltermin Mia"
+        # No EndDate -> defaults to start + 1h
+        assert event.end == datetime.fromisoformat("2026-12-12T15:00:00")
+
+    def test_playdate_without_title_falls_back_to_host_and_invitees(self):
+        item = {
+            "Id": "p2",
+            "ItemType": "Playdate",
+            "HostChildName": "Mia",
+            "InviteeChildrenNames": ["Lena", "Tom"],
+            "StartDate": "2026-12-12T14:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Spieltermin: Mia + Lena, Tom"
+
+    def test_playdate_with_only_host_no_invitees(self):
+        item = {
+            "Id": "p3",
+            "ItemType": "Playdate",
+            "HostChildName": "Mia",
+            "StartDate": "2026-12-12T14:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Spieltermin: Mia"
+
+    def test_playdate_with_nothing_falls_back_to_generic_label(self):
+        item = {"Id": "p4", "ItemType": "Playdate", "StartDate": "2026-12-12T14:00:00"}
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Spieltermin"
+
+    def test_parent_dialog(self):
+        item = {
+            "Id": "d1",
+            "ItemType": "ParentDialog",
+            "Title": "Elterngespräch",
+            "StartDate": "2026-12-15T10:00:00",
+            "EndDate": "2026-12-15T10:30:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Elterngespräch"
+
+    def test_institution_holiday_without_title(self):
+        item = {
+            "Id": "h1",
+            "ItemType": "InstitutionHoliday",
+            "AdditionalInformation": "Betriebsferien",
+            "StartDate": "2026-12-24T00:00:00",
+            "EndDate": "2027-01-02T00:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event.summary == "Kita geschlossen"
+        assert event.description == "Betriebsferien"
+
+
+class TestItemToCalendarEventFilteredOut:
+    """ItemTypes that must NOT become calendar events."""
+
+    @pytest.mark.parametrize(
+        "item_type",
+        [
+            "MealPlan",
+            "Diary",
+            "SleepRegistration",
+            "CheckinStatus",
+            "HealthStatus",
+            "Absence",
+            "DailyMessage",
+            "SectionHeader",
+            "WorkHours",
+            "Generic",
+            "Unknown",
+            "SomeFutureTypeNotYetSeen",
+        ],
+    )
+    def test_non_appointment_types_ignored(self, item_type):
+        item = {
+            "Id": "x1",
+            "ItemType": item_type,
+            "Title": "Should not matter",
+            "StartDate": "2026-12-10T09:00:00",
+        }
+        assert calendar_mod.item_to_calendar_event(item) is None
+
+    def test_not_a_dict(self):
+        assert calendar_mod.item_to_calendar_event("not-a-dict") is None
+        assert calendar_mod.item_to_calendar_event(None) is None
+        assert calendar_mod.item_to_calendar_event(42) is None
+
+    def test_missing_item_type(self):
+        item = {"Id": "x2", "Title": "No type", "StartDate": "2026-12-10T09:00:00"}
+        assert calendar_mod.item_to_calendar_event(item) is None
+
+    def test_missing_start_date(self):
+        item = {"Id": "x3", "ItemType": "Activity", "Title": "No start"}
+        assert calendar_mod.item_to_calendar_event(item) is None
+
+    def test_unparseable_start_date(self):
+        item = {"Id": "x4", "ItemType": "Activity", "Title": "Bad date", "StartDate": "not-a-date"}
+        assert calendar_mod.item_to_calendar_event(item) is None
+
+    def test_end_before_start_falls_back_to_one_hour(self):
+        item = {
+            "Id": "x5",
+            "ItemType": "Activity",
+            "Title": "Backwards",
+            "StartDate": "2026-12-10T09:00:00",
+            "EndDate": "2026-12-10T08:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.end == event.start + timedelta(hours=1)
+
+
+class TestLkosKitaCalendarAsyncGetEvents:
+    """async_get_events(): filtering + empty range + mixed lists."""
+
+    @pytest.mark.asyncio
+    async def test_empty_range_returns_empty_list(self):
+        coordinator = make_coordinator(items=[])
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        events = await entity.async_get_events(
+            coordinator.hass, datetime(2026, 12, 1), datetime(2026, 12, 2)
+        )
+        assert events == []
+
+    @pytest.mark.asyncio
+    async def test_mixed_list_filters_and_sorts(self):
+        items = [
+            {
+                "Id": "a",
+                "ItemType": "Activity",
+                "Title": "Später",
+                "StartDate": "2026-12-15T09:00:00",
+                "EndDate": "2026-12-15T10:00:00",
+            },
+            {"Id": "m", "ItemType": "MealPlan", "Title": "Essensplan"},
+            {
+                "Id": "b",
+                "ItemType": "ParentDialog",
+                "Title": "Früher",
+                "StartDate": "2026-12-10T09:00:00",
+                "EndDate": "2026-12-10T10:00:00",
+            },
+            {"Id": "d", "ItemType": "Diary", "Title": "Tagesbericht"},
+            {"Id": "u", "ItemType": "Unknown"},
+            None,
+            "garbage",
+        ]
+        coordinator = make_coordinator(items=items)
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        events = await entity.async_get_events(
+            coordinator.hass, datetime(2026, 12, 1), datetime(2026, 12, 31)
+        )
+        assert [e.summary for e in events] == ["Früher", "Später"]
+        assert coordinator.client.calls == [("2026-12-01", "2026-12-31")]
+
+    @pytest.mark.asyncio
+    async def test_non_list_response_returns_empty(self):
+        coordinator = make_coordinator(items=None)
+        coordinator.client._items = {"not": "a list"}
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        events = await entity.async_get_events(
+            coordinator.hass, datetime(2026, 12, 1), datetime(2026, 12, 2)
+        )
+        assert events == []
+
+    @pytest.mark.asyncio
+    async def test_event_property_defaults_to_none_before_update(self):
+        coordinator = make_coordinator(items=[])
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        assert entity.event is None
+
+    @pytest.mark.asyncio
+    async def test_async_update_sets_next_upcoming_event(self):
+        future = datetime.now() + timedelta(days=2)
+        past = datetime.now() - timedelta(days=2)
+        items = [
+            {
+                "Id": "past",
+                "ItemType": "Activity",
+                "Title": "Vorbei",
+                "StartDate": past.isoformat(),
+                "EndDate": (past + timedelta(hours=1)).isoformat(),
+            },
+            {
+                "Id": "future",
+                "ItemType": "Activity",
+                "Title": "Kommt noch",
+                "StartDate": future.isoformat(),
+                "EndDate": (future + timedelta(hours=1)).isoformat(),
+            },
+        ]
+        coordinator = make_coordinator(items=items)
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        await entity.async_update()
+        assert entity.event is not None
+        assert entity.event.summary == "Kommt noch"
+
+
+class TestAsyncFetchCalendarRange:
+    """LkosKitaCoordinator.async_fetch_calendar_range() reuses auth logic."""
+
+    @pytest.mark.asyncio
+    async def test_returns_items_when_already_logged_in(self):
+        coordinator = make_coordinator(items=[{"Id": "1"}], session_token="tok")
+        result = await coordinator.async_fetch_calendar_range("2026-12-01", "2026-12-02")
+        assert result == [{"Id": "1"}]
+        assert coordinator.client.calls == [("2026-12-01", "2026-12-02")]
+
+    @pytest.mark.asyncio
+    async def test_logs_in_first_if_no_session_token(self):
+        coordinator = make_coordinator(items=[{"Id": "1"}], session_token=None)
+        result = await coordinator.async_fetch_calendar_range("2026-12-01", "2026-12-02")
+        assert result == [{"Id": "1"}]
+        assert coordinator.client.session_token == "new-tok"

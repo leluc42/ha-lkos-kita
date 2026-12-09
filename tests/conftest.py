@@ -200,3 +200,37 @@ class CoordinatorEntity(Generic[T]):
 ha_update_coordinator.CoordinatorEntity = CoordinatorEntity
 
 _sensor = _load("custom_components.lkos_kita.sensor", "sensor.py")
+
+# --- Minimal mocks for calendar.py's additional HA imports ---
+
+ha_calendar = types.ModuleType("homeassistant.components.calendar")
+
+
+class CalendarEvent:
+    """Minimal stand-in for homeassistant.components.calendar.CalendarEvent.
+
+    Mirrors the real dataclass's "end must be after start" validation
+    (see contributors.home-assistant.io calendar-best-practices) so tests
+    exercise the same contract calendar.py relies on.
+    """
+
+    def __init__(self, start, end, summary, description=None, uid=None, location=None):
+        if end <= start:
+            raise ValueError("CalendarEvent end must be after start")
+        self.start = start
+        self.end = end
+        self.summary = summary
+        self.description = description
+        self.uid = uid
+        self.location = location
+
+
+class CalendarEntity:
+    pass
+
+
+ha_calendar.CalendarEvent = CalendarEvent
+ha_calendar.CalendarEntity = CalendarEntity
+sys.modules["homeassistant.components.calendar"] = ha_calendar
+
+_calendar = _load("custom_components.lkos_kita.calendar", "calendar.py")

@@ -1,0 +1,232 @@
+"""Calendar platform for the LK Osnabrück Kita integration.
+
+Exposes real, dated appointments as Home Assistant ``calendar.*`` events,
+separate from the ``sensor.*`` entities in ``sensor.py`` which cover
+MealPlan/Diary/attendance/messages.
+
+Which ``ItemType`` values are "real appointments" was identified from a
+fresh jadx decompilation of the APK (``dk.assemble.bnet.calendar.models``):
+
+    CalendarItemType enum: Activity, Invitation, Diary, MealPlan, Playdate,
+    SleepRegistration, CheckinStatus, ParentDialog, Absence, DailyMessage,
+    HealthStatus, SectionHeader, InstitutionHoliday, WorkHours, Generic,
+    Unknown
+
+Each value has a matching ``*CalendarItem`` model class under
+``dk.assemble.bnet.calendar.models.typeitems``. Classified as a real,
+schedulable appointment (-> included in ``EVENT_ITEM_TYPES`` below) if the
+model represents a date-bound thing that happens, as opposed to a daily
+report/status snapshot:
+
+- ``Activity`` (ActivityCalendarItem: ``Title``) - a Kita activity/outing.
+- ``Invitation`` (InvitationCalendarItem: ``Title``, ``ContentHtml``) - an
+  invitation to an event (e.g. a parents' evening).
+- ``Playdate`` (PlayDateCalendarItem: ``HostChildName``,
+  ``InviteeChildrenNames``) - a scheduled playdate.
+- ``ParentDialog`` (ParentDialogCalendarItem: ``Title``) - a parent-teacher
+  conference slot.
+- ``InstitutionHoliday`` (InstitutionHolidayCalendarItem:
+  ``AdditionalInformation``) - a Kita closure/holiday period.
+
+Deliberately NOT included (status/report items, not appointments, or
+already covered by sensor.py): ``Diary``, ``MealPlan`` (sensor.py),
+``SleepRegistration``, ``CheckinStatus``, ``HealthStatus``, ``Absence``,
+``DailyMessage``, ``SectionHeader`` (pure UI grouping, no own data),
+``WorkHours`` (no dedicated model class found), ``Generic`` (dynamic/
+untyped shape, no confirmed fields), ``Unknown``. Any ``ItemType`` not in
+``EVENT_ITEM_TYPES`` - including values not yet seen at all - is silently
+ignored here, by design: unknown types must never crash this entity.
+
+None of this has been verified against a live non-empty response (same
+caveat as sensor.py/api.py - see their module docstrings); field names are
+reconstructed from the decompiled Java model classes only.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.components.calendar import CalendarEntity, CalendarEvent
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .const import CONF_USERNAME, DOMAIN
+from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
+
+_LOGGER = logging.getLogger(__name__)
+
+# See module docstring for the per-ItemType reasoning.
+EVENT_ITEM_TYPES = {"Activity", "Invitation", "Playdate", "ParentDialog", "InstitutionHoliday"}
+
+
+def _item_title(item: dict[str, Any], item_type: str) -> str:
+    """Best-effort event summary/title for one calendar-item dict."""
+    title = item.get("Title") or item.get("title")
+    if title:
+        return str(title)
+    if item_type == "Playdate":
+        host = item.get("HostChildName") or item.get("hostChildName")
+        invitees = item.get("InviteeChildrenNames") or item.get("inviteeChildrenNames") or []
+        if host and isinstance(invitees, list) and invitees:
+            return f"Spieltermin: {host} + {', '.join(str(i) for i in invitees)}"
+        if host:
+            return f"Spieltermin: {host}"
+        return "Spieltermin"
+    if item_type == "InstitutionHoliday":
+        return "Kita geschlossen"
+    return item_type
+
+
+def _item_description(item: dict[str, Any], item_type: str) -> str | None:
+    """Best-effort event description, if the item type has one."""
+    if item_type == "Invitation":
+        html = item.get("ContentHtml") or item.get("contentHtml")
+        if html:
+            return str(html)
+    if item_type == "InstitutionHoliday":
+        info = item.get("AdditionalInformation") or item.get("additionalInformation")
+        if info:
+            return str(info)
+    return None
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    """Best-effort ISO-datetime parse that never raises."""
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value
+    try:
+        text = str(value)
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        return datetime.fromisoformat(text)
+    except (ValueError, TypeError):
+        return None
+
+
+def item_to_calendar_event(item: Any) -> CalendarEvent | None:
+    """Convert one raw ``/calendar/calendaritems`` entry into a CalendarEvent.
+
+    Returns ``None`` (never raises) for anything that isn't a recognized,
+    date-bound appointment: not a dict, no ``ItemType``, an ``ItemType``
+    outside ``EVENT_ITEM_TYPES``, or missing/unparseable ``StartDate``.
+    A missing ``EndDate`` defaults to one hour after the start - the APK
+    model marks it optional on several of these item types.
+    """
+    if not isinstance(item, dict):
+        return None
+    raw_type = item.get("ItemType") or item.get("itemType")
+    if raw_type not in EVENT_ITEM_TYPES:
+        return None
+    item_type = str(raw_type)
+
+    start = _parse_dt(item.get("StartDate") or item.get("startDate"))
+    if start is None:
+        return None
+    end = _parse_dt(item.get("EndDate") or item.get("endDate"))
+    if end is None or end <= start:
+        end = start + timedelta(hours=1)
+
+    try:
+        return CalendarEvent(
+            start=start,
+            end=end,
+            summary=_item_title(item, item_type),
+            description=_item_description(item, item_type),
+            uid=item.get("Id") or item.get("id"),
+        )
+    except Exception:  # pragma: no cover - defensive, a bad entity must not crash HA
+        _LOGGER.debug("Could not build CalendarEvent from item %s", item, exc_info=True)
+        return None
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: LkosKitaConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the LKOS Kita calendar entity from a config entry."""
+    coordinator = entry.runtime_data
+    username = entry.data[CONF_USERNAME]
+    async_add_entities([LkosKitaCalendar(coordinator, username, entry.entry_id)])
+
+
+class LkosKitaCalendar(CalendarEntity):
+    """Calendar entity for real appointments (Activity/Invitation/...).
+
+    Unlike the sensors in sensor.py, this does NOT read from the
+    coordinator's cached (today-only) ``coordinator.data`` - HA's calendar
+    panel/``calendar.get_events``/automations ask for arbitrary ranges, so
+    ``async_get_events`` calls
+    ``LkosKitaCoordinator.async_fetch_calendar_range()`` directly for the
+    requested range. That method reuses the coordinator's existing login/
+    session-refresh logic instead of duplicating it here.
+    """
+
+    _attr_has_entity_name = True
+    _attr_name = None
+
+    def __init__(self, coordinator: LkosKitaCoordinator, username: str, entry_id: str) -> None:
+        self.coordinator = coordinator
+        self.hass = coordinator.hass
+        self._attr_unique_id = f"{entry_id}_calendar"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)},
+            name=f"LKOS Kita ({username})",
+            manufacturer="Assemble/Nemborn (inoffiziell)",
+            model="LK Osnabrück Kita",
+        )
+        self._event: CalendarEvent | None = None
+
+    @property
+    def event(self) -> CalendarEvent | None:
+        """Return the next upcoming (or currently running) event."""
+        return self._event
+
+    async def async_update(self) -> None:
+        """Refresh the next-upcoming-event property.
+
+        Looks 30 days ahead from "now" - mirrors the read-only example in
+        the official CalendarEntity docs (self._client.get_next_event()),
+        adapted to this API's date-range endpoint instead of a dedicated
+        "next event" call, since none exists.
+        """
+        now = datetime.now()
+        start = now - timedelta(days=1)
+        events = await self.async_get_events(self.hass, start, now + timedelta(days=30))
+        upcoming: CalendarEvent | None = None
+        for event in events:
+            event_now = datetime.now(event.end.tzinfo) if event.end.tzinfo else now
+            if event.end > event_now:
+                upcoming = event
+                break
+        self._event = upcoming
+
+    async def async_get_events(
+        self, hass: HomeAssistant, start_date: datetime, end_date: datetime
+    ) -> list[CalendarEvent]:
+        """Return real appointments overlapping [start_date, end_date].
+
+        ``start_date``/``end_date`` are supplied by HA (calendar panel,
+        ``calendar.get_events`` action, automation triggers) in its local
+        timezone; both are forwarded as plain ``yyyy-mm-dd`` dates to
+        ``GET /calendar/calendaritems/{start}/{end}`` (see api.py
+        ``get_calendar_items`` - already generic over any date range, no
+        separate API method was needed for this).
+        """
+        start_str = start_date.date().isoformat()
+        end_str = end_date.date().isoformat()
+        raw_items = await self.coordinator.async_fetch_calendar_range(start_str, end_str)
+        if not isinstance(raw_items, list):
+            return []
+
+        events: list[CalendarEvent] = []
+        for item in raw_items:
+            event = item_to_calendar_event(item)
+            if event is not None:
+                events.append(event)
+        events.sort(key=lambda e: e.start)
+        return events

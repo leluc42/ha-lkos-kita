@@ -47,4 +47,4 @@ ERR_INVALID_OTP = "invalid_otp"
 ERR_UNKNOWN = "unknown"
 
 # Platforms provided by this integration.
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "calendar"]

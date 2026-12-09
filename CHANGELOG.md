@@ -2,6 +2,34 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.4.0] - 2026-12-09
+### Added
+- Neue `calendar.*`-Entität (`custom_components/lkos_kita/calendar.py`):
+  echte Termine aus `GET /calendar/calendaritems/{start}/{end}` werden jetzt
+  als HA-Kalenderereignisse dargestellt, zusätzlich zu den bestehenden
+  `mealplan_today`/`diary_today`-Sensoren. Als Termin erkannt werden die
+  `ItemType`-Werte `Activity` (Kita-Aktivität), `Invitation` (Einladung,
+  z. B. Elternabend), `Playdate` (Spieltermin), `ParentDialog`
+  (Elterngespräch) und `InstitutionHoliday` (Kita-Schließzeit) - identifiziert
+  aus einer erneuten jadx-Dekompilierung der APK
+  (`dk.assemble.bnet.calendar.models.CalendarItemType`-Enum und die
+  zugehörigen `*CalendarItem`-Modellklassen). `MealPlan`/`Diary` bleiben
+  bewusst Sensoren (unverändert); alle anderen `ItemType`-Werte
+  (`SleepRegistration`, `CheckinStatus`, `HealthStatus`, `Absence`,
+  `DailyMessage`, `SectionHeader`, `WorkHours`, `Generic`, `Unknown`, sowie
+  jeder künftige unbekannte Wert) werden von der Kalender-Entität ignoriert,
+  nicht gecrasht.
+- `LkosKitaCoordinator.async_fetch_calendar_range()` (coordinator.py): neue
+  Methode, die `api.py`s bereits generische `get_calendar_items(start, end)`
+  für einen beliebigen HA-Zeitraum aufruft und dabei die bestehende
+  Login-/Session-Refresh-Logik wiederverwendet (kein Duplikat) - inkl.
+  `ConfigEntryAuthFailed`, falls ein erneuter Login ebenfalls fehlschlägt.
+- 19 neue Unit-Tests (`tests/test_calendar.py`): mehrere Termin-Varianten
+  (Activity/Invitation/Playdate/ParentDialog/InstitutionHoliday), gemischte
+  Item-Listen mit MealPlan/Diary/unbekannten Typen (müssen ignoriert
+  werden), leerer Zeitraum, fehlende/kaputte Felder (kein `EndDate`, kein
+  `Title`, kaputtes Datum) - durchgehend ohne Crash.
+
 ## [0.3.1] - 2026-12-09
 ### Added
 - `mealplan_today`/`diary_today`-Sensoren liefern jetzt zusätzlich strukturierte

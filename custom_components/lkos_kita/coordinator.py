@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError
+from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
 from .const import CONF_SESSION_TOKEN, DEFAULT_UPDATE_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -197,6 +197,50 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "attendance_detail": attendance_detail,
             "fetched_date": today,
         }
+
+    async def async_fetch_calendar_range(self, start_date: str, end_date: str) -> Any:
+        """Fetch /calendar/calendaritems for an arbitrary date range.
+
+        Used by calendar.py's CalendarEntity.async_get_events(), which needs
+        whatever range HA asks for (not just "today" like
+        _fetch_mealplan_and_diary() above). Reuses the coordinator's
+        existing login/session-refresh logic instead of duplicating it:
+        logs in first if there is no session yet, retries once after a
+        LkosKitaAuthError (mirrors _async_update_data()'s re-logon branch),
+        and raises ConfigEntryAuthFailed if that retry also fails so HA's
+        reauth flow kicks in exactly like it does for the regular update.
+
+        Returns None (non-fatal) for any other LkosKitaApiError - a 404/403
+        on a given range should not break the calendar entity, same
+        reasoning as _safe_call() for the sensor-backing data below.
+        """
+        try:
+            if not self.client.session_token:
+                token = await self.client.try_logon()
+                self._update_entry_token(token)
+            return await self.client.get_calendar_items(start_date, end_date)
+        except LkosKitaAuthError:
+            try:
+                token = await self.client.try_logon()
+                self._update_entry_token(token)
+                return await self.client.get_calendar_items(start_date, end_date)
+            except LkosKitaAuthError as err:
+                raise ConfigEntryAuthFailed(
+                    "Session expired, please re-authenticate"
+                ) from err
+            except LkosKitaApiError as err:
+                _LOGGER.debug(
+                    "Non-fatal error re-fetching calendar range %s..%s: %s",
+                    start_date,
+                    end_date,
+                    err,
+                )
+                return None
+        except LkosKitaApiError as err:
+            _LOGGER.debug(
+                "Non-fatal error fetching calendar range %s..%s: %s", start_date, end_date, err
+            )
+            return None
 
     @staticmethod
     async def _safe_call(func, *args):
