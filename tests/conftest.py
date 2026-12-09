@@ -144,3 +144,59 @@ _api = _load("custom_components.lkos_kita.api", "api.py")
 _coordinator = _load("custom_components.lkos_kita.coordinator", "coordinator.py")
 _config_flow = _load("custom_components.lkos_kita.config_flow", "config_flow.py")
 _init = _load("custom_components.lkos_kita.__init__", "__init__.py")
+
+# --- Minimal mocks for sensor.py's additional HA imports ---
+
+ha_sensor = types.ModuleType("homeassistant.components.sensor")
+
+
+class SensorEntityDescription:
+    def __init__(self, key, name=None, icon=None, native_unit_of_measurement=None):
+        self.key = key
+        self.name = name
+        self.icon = icon
+        self.native_unit_of_measurement = native_unit_of_measurement
+
+
+class SensorEntity:
+    pass
+
+
+ha_sensor.SensorEntity = SensorEntity
+ha_sensor.SensorEntityDescription = SensorEntityDescription
+sys.modules["homeassistant.components.sensor"] = ha_sensor
+
+ha_device_registry = types.ModuleType("homeassistant.helpers.device_registry")
+
+
+class DeviceInfo(dict):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+
+ha_device_registry.DeviceInfo = DeviceInfo
+sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry
+
+ha_entity_platform = types.ModuleType("homeassistant.helpers.entity_platform")
+
+
+class AddConfigEntryEntitiesCallback:
+    pass
+
+
+ha_entity_platform.AddConfigEntryEntitiesCallback = AddConfigEntryEntitiesCallback
+sys.modules["homeassistant.helpers.entity_platform"] = ha_entity_platform
+
+
+class CoordinatorEntity(Generic[T]):
+    def __init__(self, coordinator):
+        self.coordinator = coordinator
+
+    @property
+    def available(self):
+        return True
+
+
+ha_update_coordinator.CoordinatorEntity = CoordinatorEntity
+
+_sensor = _load("custom_components.lkos_kita.sensor", "sensor.py")

@@ -1,0 +1,177 @@
+"""Tests for sensor.py's structured-field extraction (_extract_structured).
+
+mealplan/diary have NEVER returned a live non-null payload (see repo
+context: no calendar entry found for "today" during live testing), so
+none of these payload shapes are verified against a real backend
+response. These tests therefore cover PLAUSIBLE shapes reconstructed
+from the decompiled APK model classes (docs/recon/lkos-kita-api-recon-
+decompiled.md) - full calendar-item shape, feed-item shape, a partial/
+minimal shape, and completely unknown/garbage shapes - and assert the
+extraction never raises and always degrades gracefully.
+"""
+import sys
+
+import pytest
+
+sensor = sys.modules["custom_components.lkos_kita.sensor"]
+
+
+class TestExtractStructuredFullCalendarShape:
+    """BaseCalendarItem + MealPlanDayCalendarItem-style payload."""
+
+    def test_mealplan_calendar_item(self):
+        payload = {
+            "Id": "abc-123",
+            "StartDate": "2026-12-09T00:00:00",
+            "EndDate": "2026-12-09T23:59:59",
+            "ItemType": "MealPlan",
+            "Title": "Essensplan Dienstag",
+            "Breakfast": "Müsli",
+            "Lunch": "Nudeln mit Tomatensauce",
+            "Dinner": "Brot und Käse",
+            "Afternoon": "Obst",
+            "Recipients": [
+                {"Id": 1, "Name": "Max Mustermann", "ProfileImageUrl": "https://x/1.jpg"}
+            ],
+        }
+        result = sensor._extract_structured(payload)
+        assert result["title"] == "Essensplan Dienstag"
+        assert result["date"] == "2026-12-09T00:00:00"
+        assert result["category"] == "MealPlan"
+        assert result["meals"] == {
+            "breakfast": "Müsli",
+            "lunch": "Nudeln mit Tomatensauce",
+            "dinner": "Brot und Käse",
+            "afternoon": "Obst",
+        }
+        assert result["recipients"] == ["Max Mustermann"]
+        # No author field exists in the APK models - must never appear.
+        assert "author" not in result
+
+    def test_diary_calendar_item(self):
+        payload = {
+            "Id": "def-456",
+            "StartDate": "2026-12-09T00:00:00",
+            "ItemType": "Diary",
+            "Title": "Heute im Kindergarten",
+        }
+        result = sensor._extract_structured(payload)
+        assert result["title"] == "Heute im Kindergarten"
+        assert result["category"] == "Diary"
+        assert "meals" not in result
+
+
+class TestExtractStructuredFeedShape:
+    """FeedItem/DiaryFeedItem/MealPlanFeedItem-style payload with media."""
+
+    def test_feed_item_with_media_and_attachments(self):
+        payload = {
+            "FeedItemId": "feed-1",
+            "Title": "Tagesbericht",
+            "Teaser": "Kurzfassung",
+            "Content": "Wir haben heute im Garten gespielt und Blätter gesammelt.",
+            "PublishDate": "2026-12-09T08:30:00",
+            "Type": "Diary",
+            "IsRead": False,
+            "Media": [
+                {
+                    "Title": "Foto 1",
+                    "ImageUrl": "https://cdn.example/photo1.jpg",
+                    "ThumbnailUrl": "https://cdn.example/thumb1.jpg",
+                    "FileName": "photo1.jpg",
+                }
+            ],
+            "Attachments": [{"FileName": "info.pdf", "Id": 1, "Title": "Elterninfo"}],
+        }
+        result = sensor._extract_structured(payload)
+        assert result["title"] == "Tagesbericht"
+        # Content wins over Teaser (first match in _TEXT_FIELDS order).
+        assert result["text"] == "Wir haben heute im Garten gespielt und Blätter gesammelt."
+        assert result["date"] == "2026-12-09T08:30:00"
+        assert result["category"] == "Diary"
+        assert result["image_url"] == "https://cdn.example/photo1.jpg"
+        assert len(result["attachments"]) == 2
+        titles = {a.get("title") for a in result["attachments"]}
+        assert titles == {"Foto 1", "Elterninfo"}
+
+    def test_feed_item_teaser_only_no_content(self):
+        payload = {"Title": "Mitteilung", "Teaser": "Kurztext ohne Content-Feld"}
+        result = sensor._extract_structured(payload)
+        assert result["text"] == "Kurztext ohne Content-Feld"
+
+
+class TestExtractStructuredPartialShape:
+    """Payload with only some fields present - must not fail on the rest."""
+
+    def test_only_title(self):
+        result = sensor._extract_structured({"Title": "Nur ein Titel"})
+        assert result == {"title": "Nur ein Titel"}
+
+    def test_only_lowercase_text(self):
+        result = sensor._extract_structured({"text": "lowercase variant"})
+        assert result == {"text": "lowercase variant"}
+
+    def test_empty_dict(self):
+        assert sensor._extract_structured({}) == {}
+
+    def test_nested_media_not_a_list(self):
+        # Media present but malformed (not a list) - must be ignored, not crash.
+        payload = {"Title": "x", "Media": "not-a-list"}
+        result = sensor._extract_structured(payload)
+        assert result == {"title": "x"}
+
+    def test_recipients_with_non_dict_entries(self):
+        payload = {"Title": "x", "Recipients": ["not-a-dict", 123, None]}
+        result = sensor._extract_structured(payload)
+        assert result == {"title": "x"}
+
+
+class TestExtractStructuredUnknownShape:
+    """Completely unexpected payload shapes - must always return {} safely."""
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            None,
+            "a plain string response",
+            123,
+            3.14,
+            True,
+            [],
+            [1, 2, 3],
+            {"CompletelyUnknownField": "whatever", "another_one": 42},
+        ],
+    )
+    def test_never_raises_and_returns_dict(self, payload):
+        result = sensor._extract_structured(payload)
+        assert isinstance(result, dict)
+
+    def test_unknown_dict_shape_returns_empty(self):
+        payload = {"CompletelyUnknownField": "whatever", "another_one": 42}
+        assert sensor._extract_structured(payload) == {}
+
+    def test_object_with_broken_get_does_not_raise(self):
+        class WeirdDictLike(dict):
+            def get(self, *args, **kwargs):
+                raise RuntimeError("boom")
+
+        # isinstance(x, dict) is True, but .get() blows up - the
+        # function must still catch this and return {}, never propagate.
+        result = sensor._extract_structured(WeirdDictLike({"Title": "x"}))
+        assert result == {}
+
+
+class TestSummarizeStillWorks:
+    """_summarize() (state/short text) must keep working unchanged."""
+
+    def test_summarize_dict_with_text_field(self):
+        assert sensor._summarize({"Text": "hallo"}) == "hallo"
+
+    def test_summarize_none(self):
+        assert sensor._summarize(None) is None
+
+    def test_summarize_unknown_dict_falls_back_to_generic_text(self):
+        assert sensor._summarize({"Unknown": "x"}) == "verfügbar"
+
+    def test_summarize_list(self):
+        assert sensor._summarize([1, 2]) == "2 Einträge"

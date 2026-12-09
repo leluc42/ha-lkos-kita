@@ -143,9 +143,15 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
                 "unread_mail": "unread_mail",
             }.get(key, "")
         )
+        attrs: dict[str, Any] = {}
+        if key in ("mealplan_today", "diary_today"):
+            # Structured fields, best-effort - see _extract_structured()
+            # docstring. Falls back to {} on anything unexpected, the
+            # state (native_value/_summarize) is unaffected either way.
+            attrs.update(_extract_structured(raw))
         if isinstance(raw, dict):
-            return {"raw": raw}
-        return {}
+            attrs["raw"] = raw
+        return attrs
 
 
 def _summarize(payload: Any) -> str | None:
@@ -166,3 +172,147 @@ def _summarize(payload: Any) -> str | None:
     if isinstance(payload, list):
         return f"{len(payload)} Einträge" if payload else None
     return None
+
+
+# Field-name candidates per structured attribute, reconstructed from the
+# decompiled APK model classes (docs/recon/lkos-kita-api-recon-decompiled.md):
+#
+# - dk.assemble.bnet.calendar.models.typeitems.BaseCalendarItem (+ Diary-/
+#   MealPlanDayCalendarItem): Id, StartDate, EndDate, ItemType, Recipients
+#   (CalendarRecipient: Id, Name, ProfileImageUrl), Title, and for mealplan
+#   Breakfast/Lunch/Dinner/Afternoon.
+# - dk.assemble.bnet.feed.model.FeedItem (+ Diary-/MealPlanFeedItem): Title,
+#   Teaser, Content, PublishDate, Type, IsRead, Media (list of
+#   com.assemble.nemborn_shared.models.MediaItem: ImageUrl, ThumbnailUrl,
+#   Description, Title, FileName), Attachments (FeedAttachment/
+#   BaseAttachment: FileName, Id, Title - no image URL field on plain
+#   attachments, only on MediaItem).
+#
+# NONE of these classes have an explicit author/creator field (no
+# "Author"/"CreatedBy"/similar) - this was checked deliberately, not an
+# oversight, so "author" is intentionally not extracted. mealplan/diary
+# have never returned a non-null payload live yet (see repo context), so
+# none of this has been verified against a real response - every lookup
+# below must stay optional and the whole function must never raise.
+_TEXT_FIELDS = ("Content", "Text", "Teaser", "Description", "Message", "content", "text", "description", "teaser")
+_TITLE_FIELDS = ("Title", "title")
+_DATE_FIELDS = ("StartDate", "PublishDate", "Date", "startDate", "publishDate", "date")
+_CATEGORY_FIELDS = ("ItemType", "Type", "itemType", "type")
+_MEAL_FIELDS = {
+    "breakfast": ("Breakfast",),
+    "lunch": ("Lunch",),
+    "dinner": ("Dinner",),
+    "afternoon": ("Afternoon",),
+}
+_MEDIA_LIST_FIELDS = ("Media", "Attachments", "media", "attachments")
+_IMAGE_FIELDS = ("ImageUrl", "ThumbnailUrl", "imageUrl", "thumbnailUrl")
+_RECIPIENT_FIELDS = ("Recipients", "recipients")
+
+
+def _first_str(payload: dict[str, Any], fields: tuple[str, ...]) -> str | None:
+    """Return the first non-empty string value among candidate keys."""
+    for field in fields:
+        try:
+            value = payload.get(field)
+        except AttributeError:
+            return None
+        if value:
+            return str(value)
+    return None
+
+
+def _extract_media_entry(entry: Any) -> dict[str, Any]:
+    """Normalize a single Media/Attachments list entry, defensively."""
+    if not isinstance(entry, dict):
+        return {}
+    result: dict[str, Any] = {}
+    title = _first_str(entry, _TITLE_FIELDS)
+    if title:
+        result["title"] = title
+    image_url = _first_str(entry, _IMAGE_FIELDS)
+    if image_url:
+        result["image_url"] = image_url
+    file_name = _first_str(entry, ("FileName", "fileName"))
+    if file_name:
+        result["file_name"] = file_name
+    return result
+
+
+def _extract_structured(payload: Any) -> dict[str, Any]:
+    """Best-effort structured fields (title/date/category/image/...) for a
+    mealplan or diary payload.
+
+    This is defensive by design: the mealplan/diary endpoints have NEVER
+    returned a live non-null payload yet (no calendar entry for today was
+    found during testing), so the real JSON shape is unverified and this
+    function must degrade gracefully - never raise, and return {} for any
+    payload shape (string, list, unexpected dict, None) it doesn't
+    recognize. Callers must keep using _summarize() for the sensor state;
+    this only ever feeds extra_state_attributes.
+    """
+    try:
+        if not isinstance(payload, dict):
+            return {}
+
+        result: dict[str, Any] = {}
+
+        title = _first_str(payload, _TITLE_FIELDS)
+        if title:
+            result["title"] = title
+
+        text = _first_str(payload, _TEXT_FIELDS)
+        if text:
+            result["text"] = text
+
+        date_value = _first_str(payload, _DATE_FIELDS)
+        if date_value:
+            result["date"] = date_value
+
+        category = _first_str(payload, _CATEGORY_FIELDS)
+        if category:
+            result["category"] = category
+
+        meals: dict[str, str] = {}
+        for meal_key, fields in _MEAL_FIELDS.items():
+            value = _first_str(payload, fields)
+            if value:
+                meals[meal_key] = value
+        if meals:
+            result["meals"] = meals
+
+        image_url: str | None = None
+        attachments: list[dict[str, Any]] = []
+        for list_field in _MEDIA_LIST_FIELDS:
+            entries = payload.get(list_field)
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                normalized = _extract_media_entry(entry)
+                if normalized:
+                    attachments.append(normalized)
+                    if image_url is None and normalized.get("image_url"):
+                        image_url = normalized["image_url"]
+        if image_url is None:
+            image_url = _first_str(payload, _IMAGE_FIELDS)
+        if image_url:
+            result["image_url"] = image_url
+        if attachments:
+            result["attachments"] = attachments
+
+        recipients: list[str] = []
+        for recipients_field in _RECIPIENT_FIELDS:
+            entries = payload.get(recipients_field)
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if isinstance(entry, dict):
+                    name = _first_str(entry, ("Name", "name"))
+                    if name:
+                        recipients.append(name)
+        if recipients:
+            result["recipients"] = recipients
+
+        return result
+    except Exception:  # pragma: no cover - defensive catch-all, never crash
+        _LOGGER.debug("Could not extract structured fields from payload", exc_info=True)
+        return {}

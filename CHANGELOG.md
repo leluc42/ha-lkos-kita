@@ -2,6 +2,31 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.1] - 2026-12-09
+### Added
+- `mealplan_today`/`diary_today`-Sensoren liefern jetzt zusätzlich strukturierte
+  `extra_state_attributes` statt nur den rohen `raw`-Payload: `title`, `text`,
+  `date`, `category`, `meals` (breakfast/lunch/dinner/afternoon, nur bei
+  Essensplan), `image_url`, `attachments` (Liste aus Title/image_url/file_name)
+  und `recipients` (Namen). Der State bleibt der bisherige Kurztext
+  (`_summarize()`, unverändert). Feldnamen-Kandidaten wurden aus den
+  dekompilierten APK-Modellklassen rekonstruiert (`BaseCalendarItem`,
+  `MealPlanDayCalendarItem`, `DiaryCalendarItem`, `FeedItem`,
+  `MealPlanFeedItem`, `DiaryFeedItem`, `MediaItem`, `CalendarRecipient` -
+  siehe `docs/recon/lkos-kita-api-recon-decompiled.md`). **Es gibt bisher
+  KEINE verifizierte Live-Antwort** für mealplan/diary (kein Kalendereintrag
+  für "heute" gefunden) - die neue `_extract_structured()`-Funktion ist daher
+  bewusst defensiv: unbekannte/fehlende Felder führen nie zu einem Crash,
+  nur zu fehlenden Attributen; bei komplett unbekannter Struktur liefert sie
+  `{}` und der bisherige Kurztext-Fallback bleibt die einzige Information.
+  Explizit geprüft und NICHT vorhanden: ein Autor-/Ersteller-Feld existiert
+  in keiner der betrachteten APK-Modellklassen.
+- 20 neue Unit-Tests (`tests/test_sensor.py`) für `_extract_structured()` mit
+  mehreren Payload-Varianten: vollständig strukturiert (Kalender- und
+  Feed-Item-Form), teilweise (nur einzelne Felder), und komplett unbekannt/
+  fehlerhaft (u.a. ein dict-artiges Objekt mit kaputter `.get()`-Methode) -
+  alle erwarten `{}`/keinen Crash statt einer Exception.
+
 ## [0.3.0] - 2026-12-09
 ### Added
 - Neuer Sensor `attendance_status` (Anwesenheitsstatus, `mdi:account-check`/`mdi:account-off`
