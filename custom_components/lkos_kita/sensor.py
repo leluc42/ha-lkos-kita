@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
@@ -50,10 +51,28 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
     ),
 )
 
+# Per-child "last message" sensor: deliberately NOT part of
+# SENSOR_DESCRIPTIONS above, because it is served by its own entity class
+# (LkosKitaLastMessageSensor) rather than by LkosKitaSensor's key-switch.
+# It reuses the very same coordinator data as the existing
+# ``daily_messages`` counter sensor (no extra API call) - the counter
+# sensor itself stays completely unchanged (state = number of messages).
+LAST_MESSAGE_DESCRIPTION = SensorEntityDescription(
+    key="last_message",
+    name="Letzte Nachricht",
+    icon="mdi:message-text",
+)
+
 # States of Child.State (from /users/me) that count as "present" for icon
 # purposes. "CheckedIn" is the only value live-observed so far; others are
 # presumed from the enum shape (see docs/recon) but not yet confirmed.
 _PRESENT_STATES = {"CheckedIn", "checkedin"}
+
+# Home Assistant hard-limits an entity STATE to 255 characters (longer
+# values make the state machine reject/truncate the update), while
+# attributes have no such limit - hence the truncate-state/full-text-
+# attribute split in LkosKitaLastMessageSensor.
+MAX_STATE_LENGTH = 255
 
 # Account-level aggregate sensors: unlike SENSOR_DESCRIPTIONS above, these
 # are not per-child - they summarize across ALL currently-active (non-
@@ -96,6 +115,9 @@ async def async_setup_entry(
     (non-archived) children get an additional per-child sensor set
     (Essensplan/Tagesbericht/Nachrichten/Anwesenheit - NOT the
     account-level unread_mail sensor, which only ever exists once).
+    Every child - legacy and additional - additionally gets one
+    "Letzte Nachricht" sensor (LkosKitaLastMessageSensor), on that same
+    child's device.
 
     If there is at least one active child, a separate set of
     account-level AGGREGATE_SENSOR_DESCRIPTIONS is also created (see
@@ -109,7 +131,9 @@ async def async_setup_entry(
     username = entry.data[CONF_USERNAME]
     children = coordinator.children
 
-    entities: list[LkosKitaSensor | LkosKitaAggregateSensor] = []
+    entities: list[
+        LkosKitaSensor | LkosKitaLastMessageSensor | LkosKitaAggregateSensor
+    ] = []
     if children:
         legacy_child_name = children[0].get("name")
         entities.extend(
@@ -122,11 +146,33 @@ async def async_setup_entry(
             )
             for description in SENSOR_DESCRIPTIONS
         )
+        # One "Letzte Nachricht" sensor per child, on that child's own
+        # device - same per-child pattern as SENSOR_DESCRIPTIONS above,
+        # including the legacy/first child (flat unique_id, bare entry_id
+        # device).
+        entities.append(
+            LkosKitaLastMessageSensor(
+                coordinator,
+                LAST_MESSAGE_DESCRIPTION,
+                username,
+                entry.entry_id,
+                legacy_child_name=legacy_child_name,
+            )
+        )
         for child in children[1:]:
             entities.extend(
                 LkosKitaSensor(coordinator, description, username, entry.entry_id, child=child)
                 for description in SENSOR_DESCRIPTIONS
                 if description.key != "unread_mail"
+            )
+            entities.append(
+                LkosKitaLastMessageSensor(
+                    coordinator,
+                    LAST_MESSAGE_DESCRIPTION,
+                    username,
+                    entry.entry_id,
+                    child=child,
+                )
             )
         entities.extend(
             LkosKitaAggregateSensor(coordinator, description, entry.entry_id)
@@ -136,8 +182,18 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
-    """A single LKOS Kita sensor backed by the shared coordinator data."""
+class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
+    """Shared per-child plumbing: unique_id, device, flat/nested data access.
+
+    Both the per-child key-switch sensors (:class:`LkosKitaSensor`) and
+    the dedicated per-child "Letzte Nachricht" sensor
+    (:class:`LkosKitaLastMessageSensor`) derive from this, so every
+    per-child entity ends up on the same HA device for that child and
+    follows the same legacy-vs-additional-child unique_id scheme. It is
+    intentionally a sibling base rather than LkosKitaSensor being
+    subclassed, so ``isinstance(x, LkosKitaSensor)`` keeps meaning
+    exactly the pre-existing key-switch sensors.
+    """
 
     _attr_has_entity_name = True
 
@@ -194,6 +250,10 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
     @property
     def available(self) -> bool:
         return super().available and self.coordinator.data is not None
+
+
+class LkosKitaSensor(LkosKitaChildEntityBase):
+    """A single LKOS Kita sensor backed by the shared coordinator data."""
 
     @property
     def icon(self) -> str | None:
@@ -276,6 +336,61 @@ class LkosKitaSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
         if isinstance(raw, dict):
             attrs["raw"] = raw
         return attrs
+
+
+class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
+    """Per-child sensor whose state is the TEXT of the newest message.
+
+    Deliberately a separate entity class next to (not instead of) the
+    existing ``daily_messages`` counter sensor: that one keeps its state
+    = number of messages and its ``messages`` list attribute, unchanged.
+    This one reuses the very same coordinator payload
+    (``daily_messages``) - no additional API call - and exposes the
+    newest single message instead.
+
+    State is the message text, truncated to HA's 255-character state
+    limit; the untruncated text is always available as the ``full_text``
+    attribute, so nothing is ever lost. With no messages at all (empty
+    list, missing key, malformed payload) the state is ``None`` -> HA
+    shows ``unknown`` - and the attributes are empty.
+    """
+
+    @property
+    def native_value(self) -> Any:
+        message = self._newest_message()
+        if message is None:
+            # No messages -> HA renders this as "unknown" (never "" or
+            # an exception).
+            return None
+        text = message.get("text")
+        if not text:
+            return None
+        return text[:MAX_STATE_LENGTH]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        message = self._newest_message()
+        if message is None:
+            return {}
+        attrs: dict[str, Any] = {}
+        # Same field names as the existing "messages" attribute entries
+        # for consistency (see _extract_message_entry).
+        for field in ("timestamp", "sender", "source", "read"):
+            if field in message:
+                attrs[field] = message[field]
+        text = message.get("text")
+        if text:
+            # Always exposed, not only when truncated: consumers
+            # (templates, notifications) can then use full_text
+            # unconditionally without first checking "truncated".
+            attrs["full_text"] = text
+            attrs["truncated"] = len(text) > MAX_STATE_LENGTH
+        return attrs
+
+    def _newest_message(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        raw = self._child_payload(data, "daily_messages")
+        return _pick_newest_message(_extract_messages(raw))
 
 
 class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
@@ -605,3 +720,70 @@ def _extract_messages(raw: Any) -> list[dict[str, Any]]:
         if normalized:
             messages.append(normalized)
     return messages
+
+
+def _parse_timestamp(value: Any) -> datetime | None:
+    """Best-effort parse of a message/journal timestamp string.
+
+    The backend's java.util.Date fields have only ever been observed as
+    ISO-ish strings ("2026-12-09T08:30:00", sometimes with a "Z" suffix
+    or a date-only form), but the exact serialization is NOT verified
+    against a live response with real entries. This therefore tries a
+    handful of shapes and returns None for anything it cannot parse -
+    callers must treat None as "no usable timestamp", never as an error.
+
+    Naive and timezone-aware values are never compared against each
+    other (see _pick_newest_message): any tz-aware result is normalized
+    to naive UTC so a mixed list stays sortable.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    candidate = value.strip()
+    if candidate.endswith("Z"):
+        candidate = candidate[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(candidate)
+    except ValueError:
+        for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d.%m.%Y %H:%M", "%d.%m.%Y"):
+            try:
+                parsed = datetime.strptime(candidate, fmt)
+                break
+            except ValueError:
+                continue
+        else:
+            return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def _pick_newest_message(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return the chronologically newest entry of an extracted message list.
+
+    The API's own ordering of GET /users/{childId}/dailymessages is NOT
+    verified (the existing counter sensor applies no sorting at all and
+    just exposes the list as returned), so this never relies on list
+    position when a timestamp is available: it picks the entry with the
+    greatest parseable ``timestamp``. Ties keep the LAST of the tied
+    entries, matching "later in the returned list = later message" for
+    same-timestamp items.
+
+    If NO entry has a parseable timestamp, it falls back to the first
+    list entry - an explicit, documented choice for an unverifiable
+    order, so the sensor still shows a message instead of going unknown.
+    Returns None only for an empty list.
+    """
+    if not messages:
+        return None
+    best: dict[str, Any] | None = None
+    best_ts: datetime | None = None
+    for message in messages:
+        parsed = _parse_timestamp(message.get("timestamp"))
+        if parsed is None:
+            continue
+        if best_ts is None or parsed >= best_ts:
+            best_ts = parsed
+            best = message
+    if best is not None:
+        return best
+    return messages[0]

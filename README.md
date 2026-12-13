@@ -30,6 +30,8 @@ an und bildet als Sensoren ab:
 - Essensplan für heute
 - Tagesbericht (Diary) für heute
 - Anzahl Tagesmitteilungen der Erzieher:innen
+- Text der letzten (neuesten) Tagesmitteilung (eigener Sensor „Letzte
+  Nachricht" pro Kind; voller Text im Attribut `full_text`)
 - Anzahl ungelesener Nachrichten
 
 Die Daten werden alle 30 Minuten per `DataUpdateCoordinator` abgefragt

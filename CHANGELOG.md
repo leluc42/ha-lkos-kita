@@ -2,6 +2,61 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.10.0] - 2026-12-13
+### Added
+- **Neuer Sensor „Letzte Nachricht" pro Kind (`last_message`)**: zeigt den
+  TEXT der zeitlich neuesten Tagesmitteilung als State, statt nur ihrer
+  Anzahl. Der bestehende Zähler-Sensor
+  (`sensor.*_tagesmitteilungen`, `daily_messages`) bleibt dabei
+  vollständig unverändert (State = Anzahl, Attribut `messages` =
+  komplette Liste) - der neue Sensor kommt zusätzlich dazu.
+  - **Entity pro Kind, gleiches Device**: eigene Entity-Klasse
+    `LkosKitaLastMessageSensor`, erzeugt für JEDES aktive Kind (Legacy-/
+    erstes Kind wie auch alle weiteren), jeweils auf demselben
+    HA-Device wie die übrigen Sensoren dieses Kindes. unique_id:
+    `{entry_id}_last_message` (Legacy-Kind) bzw.
+    `{entry_id}_{child_id}_last_message` - kollisionsfrei zum
+    Zähler-Sensor.
+  - **Keine zusätzlichen API-Calls**: liest exakt dieselben
+    Coordinator-Daten (`daily_messages`) wie der Zähler-Sensor.
+  - **Neueste Nachricht wird über den Zeitstempel bestimmt**, nicht über
+    die Listenposition: die API-Sortierreihenfolge von
+    `GET /users/{childId}/dailymessages` ist nicht verifiziert (der
+    bestehende Zähler-Sensor sortiert gar nicht und reicht die Liste
+    unverändert durch). Neue Hilfsfunktionen `_parse_timestamp()`
+    (ISO-Varianten inkl. `Z`-Suffix/Offset, `YYYY-MM-DD`,
+    `DD.MM.YYYY`; tz-aware wird auf naive UTC normalisiert, damit
+    gemischte Listen vergleichbar bleiben) und `_pick_newest_message()`
+    (größter parsebarer `timestamp` gewinnt; Gleichstand -> der spätere
+    Listeneintrag; ohne JEDEN parsebaren Zeitstempel bewusster Fallback
+    auf den ersten Listeneintrag statt `unknown`).
+  - **Attribute konsistent zum `messages`-Attribut**: `timestamp`,
+    `sender`, `source` (und `read`, falls die API es je liefert) mit
+    exakt denselben Feldnamen wie die Einträge dort.
+  - **255-Zeichen-Grenze von HA-States berücksichtigt**: längere Texte
+    werden im State bei 255 Zeichen abgeschnitten
+    (`MAX_STATE_LENGTH`), der VOLLE Text steht immer zusätzlich im
+    Attribut `full_text`, dazu ein `truncated`-Flag - es geht also nie
+    Text verloren.
+  - **Keine Nachrichten (leere Liste, fehlender Key, kaputtes Payload)**
+    -> State `unknown` (nicht leerer String, kein Fehler), Attribute
+    leer.
+- **Refactoring (rein intern, kein Verhaltensunterschied)**: die
+  gemeinsame Pro-Kind-Logik (unique_id-/Device-Aufbau,
+  Legacy-flat-vs-nested-Datenzugriff `_child_payload()`, `available`)
+  liegt jetzt in der Basisklasse `LkosKitaChildEntityBase`, von der
+  `LkosKitaSensor` und `LkosKitaLastMessageSensor` als Geschwister
+  erben (bewusst KEINE Ableitung des neuen Sensors von
+  `LkosKitaSensor`, damit `isinstance(x, LkosKitaSensor)` weiterhin
+  genau die bisherigen Key-Switch-Sensoren meint).
+- **Tests**: neue Datei `tests/test_last_message_sensor.py` mit 23 Tests
+  (mehrere Nachrichten -> neueste gewinnt, auch bei umgekehrter
+  Listenreihenfolge; 0 Nachrichten/kaputtes Payload -> `unknown`; sehr
+  langer Text -> Kürzung auf 255 + `full_text`; Mehrkind -> pro Kind
+  eine eigene Entity mit eigener unique_id, eigenem Device und eigenem
+  Inhalt; Zeitstempel-Parsing inkl. Fallbacks; Regressionstest, dass
+  der Zähler-Sensor weiterhin die Anzahl liefert).
+
 ## [0.9.0] - 2026-12-09
 ### Fixed
 - **KRITISCHER ROOT-CAUSE-BUG: Day-Wrapper der Kalender-API wurde nie
