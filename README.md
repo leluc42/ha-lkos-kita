@@ -33,6 +33,8 @@ an und bildet als Sensoren ab:
 - Text der letzten (neuesten) Tagesmitteilung (eigener Sensor „Letzte
   Nachricht" pro Kind; voller Text im Attribut `full_text`)
 - Anzahl ungelesener Nachrichten
+- Kurzfassung des letzten Tagesjournal-Ereignisses (eigener Sensor
+  „Letztes Tagesjournal-Ereignis" pro Kind, z.B. `Frühstück - gut`)
 
 Die Daten werden alle 30 Minuten per `DataUpdateCoordinator` abgefragt
 (cloud_polling, kein Push/FCM-Empfang, siehe Recon).

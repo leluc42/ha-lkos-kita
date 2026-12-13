@@ -63,6 +63,18 @@ LAST_MESSAGE_DESCRIPTION = SensorEntityDescription(
     icon="mdi:message-text",
 )
 
+# Per-child "last journal event" sensor: like LAST_MESSAGE_DESCRIPTION
+# above, served by its own entity class (LkosKitaLastJournalEventSensor)
+# and reusing the very same coordinator payload as the existing
+# ``daily_journal`` counter sensor (no extra API call). That counter
+# sensor stays completely unchanged (state = number of events, attribute
+# ``events`` = full list).
+LAST_JOURNAL_EVENT_DESCRIPTION = SensorEntityDescription(
+    key="last_journal_event",
+    name="Letztes Tagesjournal-Ereignis",
+    icon="mdi:clipboard-text-clock",
+)
+
 # States of Child.State (from /users/me) that count as "present" for icon
 # purposes. "CheckedIn" is the only value live-observed so far; others are
 # presumed from the enum shape (see docs/recon) but not yet confirmed.
@@ -115,8 +127,9 @@ async def async_setup_entry(
     (non-archived) children get an additional per-child sensor set
     (Essensplan/Tagesbericht/Nachrichten/Anwesenheit - NOT the
     account-level unread_mail sensor, which only ever exists once).
-    Every child - legacy and additional - additionally gets one
-    "Letzte Nachricht" sensor (LkosKitaLastMessageSensor), on that same
+    Every child - legacy and additional - additionally gets the
+    dedicated single-entity sensors from _EXTRA_PER_CHILD_ENTITIES
+    ("Letzte Nachricht", "Letztes Tagesjournal-Ereignis"), on that same
     child's device.
 
     If there is at least one active child, a separate set of
@@ -131,9 +144,7 @@ async def async_setup_entry(
     username = entry.data[CONF_USERNAME]
     children = coordinator.children
 
-    entities: list[
-        LkosKitaSensor | LkosKitaLastMessageSensor | LkosKitaAggregateSensor
-    ] = []
+    entities: list[LkosKitaChildEntityBase | LkosKitaAggregateSensor] = []
     if children:
         legacy_child_name = children[0].get("name")
         entities.extend(
@@ -150,14 +161,15 @@ async def async_setup_entry(
         # device - same per-child pattern as SENSOR_DESCRIPTIONS above,
         # including the legacy/first child (flat unique_id, bare entry_id
         # device).
-        entities.append(
-            LkosKitaLastMessageSensor(
+        entities.extend(
+            entity_class(
                 coordinator,
-                LAST_MESSAGE_DESCRIPTION,
+                description,
                 username,
                 entry.entry_id,
                 legacy_child_name=legacy_child_name,
             )
+            for entity_class, description in _EXTRA_PER_CHILD_ENTITIES
         )
         for child in children[1:]:
             entities.extend(
@@ -165,14 +177,15 @@ async def async_setup_entry(
                 for description in SENSOR_DESCRIPTIONS
                 if description.key != "unread_mail"
             )
-            entities.append(
-                LkosKitaLastMessageSensor(
+            entities.extend(
+                entity_class(
                     coordinator,
-                    LAST_MESSAGE_DESCRIPTION,
+                    description,
                     username,
                     entry.entry_id,
                     child=child,
                 )
+                for entity_class, description in _EXTRA_PER_CHILD_ENTITIES
             )
         entities.extend(
             LkosKitaAggregateSensor(coordinator, description, entry.entry_id)
@@ -391,6 +404,68 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
         data = self.coordinator.data or {}
         raw = self._child_payload(data, "daily_messages")
         return _pick_newest_message(_extract_messages(raw))
+
+
+class LkosKitaLastJournalEventSensor(LkosKitaChildEntityBase):
+    """Per-child sensor: short summary of the newest Tagesjournal event.
+
+    Separate entity class next to (not instead of) the existing
+    ``daily_journal`` counter sensor, which keeps its state = number of
+    events and its ``events`` list attribute unchanged. This reuses the
+    very same coordinator payload (``journal``, produced by api.py's
+    ``extract_journal_events()``) - no additional API call.
+
+    State is a short human-readable summary of the chronologically
+    newest event (e.g. "Frühstück - gut", "Wickeln (Stuhlgang)"),
+    truncated to HA's 255-character state limit. Attributes are that
+    event's own normalized fields, with exactly the key names the
+    existing ``events`` attribute entries already use (``item_type``,
+    ``status_type``, ``quality``, ``info``, ``comment``, ``time``
+    (<- ``TimeOfStatus``), ``start``, ``end``, ``id``, ``sleep_status``,
+    ``unknown_wakeup_time``) - plus ``summary`` with the untruncated
+    text. No events -> state None (HA: "unknown"), attributes {}.
+    """
+
+    @property
+    def native_value(self) -> Any:
+        event = self._newest_event()
+        if event is None:
+            return None
+        summary = _summarize_journal_event(event)
+        if not summary:
+            return None
+        return summary[:MAX_STATE_LENGTH]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        event = self._newest_event()
+        if event is None:
+            return {}
+        # Pass the normalized event through as-is (same field names as
+        # the daily_journal sensor's "events" entries), dropping only
+        # keys whose value is None so the attribute table stays clean.
+        attrs: dict[str, Any] = {k: v for k, v in event.items() if v is not None}
+        summary = _summarize_journal_event(event)
+        if summary:
+            attrs["summary"] = summary
+            attrs["truncated"] = len(summary) > MAX_STATE_LENGTH
+        return attrs
+
+    def _newest_event(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        events = self._child_payload(data, "journal")
+        if not isinstance(events, list):
+            return None
+        return _pick_newest_journal_event([e for e in events if isinstance(e, dict)])
+
+
+# Dedicated single-entity per-child sensors (one entity each, own entity
+# class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
+# on that child's own device.
+_EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEntityDescription], ...] = (
+    (LkosKitaLastMessageSensor, LAST_MESSAGE_DESCRIPTION),
+    (LkosKitaLastJournalEventSensor, LAST_JOURNAL_EVENT_DESCRIPTION),
+)
 
 
 class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity):
@@ -787,3 +862,175 @@ def _pick_newest_message(messages: list[dict[str, Any]]) -> dict[str, Any] | Non
     if best is not None:
         return best
     return messages[0]
+
+
+# --- Tagesjournal: newest-event selection + short text summary ---------
+#
+# Field names below are the ones api.py's _extract_journal_event()
+# produces, which in turn mirror the LIVE payload verified in
+# tests/fixtures/real_calendar_sample_2026-12-09.json (HealthStatus
+# items): StatusType ("MealTime"/"DiaperChange"), TimeOfStatus
+# ("09:06:44" - TIME ONLY, no date), Quality ("Good"), Comment (often
+# ""), TypeSpecificInformation ("Breakfast"/"Lunch"/"Stool"),
+# StartDate ("2026-12-09T09:06:44" - full timestamp). The normalizer maps
+# these to start/time/status_type/quality/info/comment. SleepRegistration
+# items (sleep_status/unknown_wakeup_time) have NOT been observed live
+# yet - those paths stay best-effort, like everywhere else in this
+# integration.
+_JOURNAL_STATUS_LABELS = {
+    "MealTime": "Essen",
+    "DiaperChange": "Wickeln",
+    "NapTime": "Schlafen",
+    "Temperature": "Temperatur",
+    "GeneralComment": "Kommentar",
+}
+# TypeSpecificInformation values, which make the label much more useful
+# ("Frühstück" instead of a generic "Essen").
+_JOURNAL_INFO_LABELS = {
+    "Breakfast": "Frühstück",
+    "Lunch": "Mittagessen",
+    "Dinner": "Abendessen",
+    "Afternoon": "Nachmittagssnack",
+    "Snack": "Zwischenmahlzeit",
+    "Stool": "Stuhlgang",
+    "Urine": "nass",
+    "Dry": "trocken",
+}
+_JOURNAL_QUALITY_LABELS = {
+    "Good": "gut",
+    "Ok": "ok",
+    "Average": "mittel",
+    "Medium": "mittel",
+    "Bad": "schlecht",
+    "Poor": "schlecht",
+}
+_JOURNAL_SLEEP_LABELS = {
+    "Sleeping": "schläft",
+    "Asleep": "schläft",
+    "Awake": "wach",
+    "WokeUp": "aufgewacht",
+}
+
+
+def _parse_time_of_day(value: Any) -> tuple[int, int, int] | None:
+    """Parse a TIME-ONLY value ("09:06:44"/"09:06") into an (h, m, s) tuple.
+
+    TimeOfStatus carries no date (verified live), so it can only be
+    compared between events of the same day - which is exactly what the
+    Tagesjournal is (today's events). Returns None for anything
+    unparseable; never raises.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return None
+    parts = value.strip().split(":")
+    if not 2 <= len(parts) <= 3:
+        return None
+    try:
+        numbers = [int(part) for part in parts]
+    except ValueError:
+        return None
+    while len(numbers) < 3:
+        numbers.append(0)
+    hour, minute, second = numbers[:3]
+    if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
+        return None
+    return (hour, minute, second)
+
+
+def _pick_newest_journal_event(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return the chronologically newest journal event.
+
+    Ordering preference, most reliable first:
+
+    1. a full parseable ``start`` timestamp (``StartDate``, live-verified
+       as an ISO datetime),
+    2. otherwise the time-only ``time`` field (``TimeOfStatus``) - valid
+       because the journal only ever covers a single day,
+    3. otherwise the LAST list entry: the live calendar response is
+       ordered ascending by day/time (see
+       tests/fixtures/real_calendar_sample_2026-12-09.json, 09:06 ->
+       09:50 -> 11:13 -> 12:02) and api.py preserves that order, so the
+       last entry is the newest. Documented fallback, not an accident.
+
+    Ties keep the LAST of the tied entries (same reasoning). Returns None
+    only for an empty list.
+    """
+    if not events:
+        return None
+    best: dict[str, Any] | None = None
+    best_ts: datetime | None = None
+    for event in events:
+        parsed = _parse_timestamp(event.get("start"))
+        if parsed is None:
+            continue
+        if best_ts is None or parsed >= best_ts:
+            best_ts = parsed
+            best = event
+    if best is not None:
+        return best
+
+    best_tod: tuple[int, int, int] | None = None
+    for event in events:
+        parsed_tod = _parse_time_of_day(event.get("time"))
+        if parsed_tod is None:
+            continue
+        if best_tod is None or parsed_tod >= best_tod:
+            best_tod = parsed_tod
+            best = event
+    if best is not None:
+        return best
+    return events[-1]
+
+
+def _summarize_journal_event(event: dict[str, Any]) -> str | None:
+    """Short, readable German summary of one normalized journal event.
+
+    Examples with live-verified HealthStatus payloads:
+    ``{"status_type": "MealTime", "info": "Breakfast", "quality": "Good"}``
+    -> ``"Frühstück - gut"``;
+    ``{"status_type": "DiaperChange", "info": "Stool"}``
+    -> ``"Wickeln (Stuhlgang)"``.
+
+    Unknown/absent values degrade instead of failing: an unmapped
+    StatusType/Quality is shown verbatim, and an event with no usable
+    field at all falls back to its ``item_type`` (and finally to None, so
+    the sensor shows ``unknown`` rather than an empty string).
+    """
+    try:
+        status_type = event.get("status_type")
+        info = event.get("info")
+        quality = event.get("quality")
+        comment = event.get("comment")
+        sleep_status = event.get("sleep_status")
+
+        label: str | None = None
+        detail: str | None = None
+        if status_type == "MealTime" and info:
+            # "Frühstück"/"Mittagessen"/... is more informative than
+            # "Essen (Breakfast)".
+            label = _JOURNAL_INFO_LABELS.get(str(info), str(info))
+        elif status_type:
+            label = _JOURNAL_STATUS_LABELS.get(str(status_type), str(status_type))
+            if info:
+                detail = _JOURNAL_INFO_LABELS.get(str(info), str(info))
+        elif sleep_status:
+            label = "Schlafen"
+            detail = _JOURNAL_SLEEP_LABELS.get(str(sleep_status), str(sleep_status))
+        if label is None:
+            item_type = event.get("item_type")
+            label = str(item_type) if item_type else None
+        if label is None:
+            return None
+
+        summary = label
+        if detail:
+            summary = f"{summary} ({detail})"
+        if quality:
+            summary = f"{summary} - {_JOURNAL_QUALITY_LABELS.get(str(quality), str(quality))}"
+        if comment:
+            summary = f"{summary}: {comment}"
+        return summary
+    except Exception:  # pragma: no cover - defensive catch-all, never crash
+        _LOGGER.debug("Could not summarize a journal event", exc_info=True)
+        return None
+

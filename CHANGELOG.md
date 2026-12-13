@@ -2,6 +2,61 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.0] - 2026-12-13
+### Added
+- **Neuer Sensor „Letztes Tagesjournal-Ereignis" pro Kind
+  (`last_journal_event`)**: State ist eine kurze, lesbare
+  Zusammenfassung des zeitlich neuesten Journal-Ereignisses (z.B.
+  `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`,
+  `Kommentar: Hat viel gelacht`). Der bestehende Tagesjournal-Sensor
+  (`sensor.*_tagesjournal`, `daily_journal`) bleibt unverändert
+  (State = Anzahl Ereignisse, Attribut `events` = volle Liste).
+  - **Entity pro Kind, gleiches Device**: eigene Entity-Klasse
+    `LkosKitaLastJournalEventSensor` auf Basis von
+    `LkosKitaChildEntityBase`, für JEDES aktive Kind auf demselben
+    HA-Device wie dessen übrige Sensoren. unique_id:
+    `{entry_id}_last_journal_event` bzw.
+    `{entry_id}_{child_id}_last_journal_event`.
+  - **Keine zusätzlichen API-Calls**: liest exakt dieselben
+    Coordinator-Daten (`journal`, erzeugt von
+    `api.extract_journal_events()`) wie der Zähler-Sensor.
+  - **Textdarstellung aus den ECHTEN, live verifizierten Feldern**
+    (`tests/fixtures/real_calendar_sample_2026-12-09.json`):
+    `StatusType` (`MealTime`/`DiaperChange`), `TypeSpecificInformation`
+    (`Breakfast`/`Lunch`/`Stool`), `Quality` (`Good`), `Comment`,
+    `TimeOfStatus` (`"09:06:44"` - NUR Uhrzeit, kein Datum),
+    `StartDate` (volle ISO-Zeit). Neue Mapping-Tabellen
+    (`_JOURNAL_STATUS_LABELS`/`_JOURNAL_INFO_LABELS`/
+    `_JOURNAL_QUALITY_LABELS`/`_JOURNAL_SLEEP_LABELS`) und
+    `_summarize_journal_event()`; unbekannte Werte werden wörtlich
+    durchgereicht statt zu verschwinden, `SleepRegistration` (nie live
+    beobachtet) bleibt best-effort.
+  - **Neuestes Ereignis per Zeit, nicht per Listenposition**:
+    `_pick_newest_journal_event()` sortiert primär über den vollen
+    `start`-Zeitstempel, ersatzweise über die reine Uhrzeit `time`
+    (`TimeOfStatus`; zulässig, weil das Journal immer nur einen Tag
+    umfasst, neue Hilfsfunktion `_parse_time_of_day()`) und erst
+    danach - dokumentiert - über den LETZTEN Listeneintrag, weil die
+    Live-Kalenderantwort aufsteigend nach Tag/Uhrzeit sortiert ist
+    (09:06 -> 09:50 -> 11:13 -> 12:02 im Fixture).
+  - **Attribute mit denselben Feldnamen wie die `events`-Einträge**:
+    `item_type`, `id`, `start`, `status_type`, `quality`, `info`,
+    `comment`, `time` (entspricht `TimeOfStatus`), bei
+    SleepRegistration zusätzlich `sleep_status`/`unknown_wakeup_time` -
+    plus `summary` (ungekürzter Text) und `truncated`. `None`-Werte
+    werden weggelassen. State wird bei 255 Zeichen gekürzt
+    (`MAX_STATE_LENGTH`).
+  - **0 Ereignisse / kaputtes Payload** -> State `unknown`, Attribute
+    leer, nie ein Fehler.
+- **Tests**: neue Datei `tests/test_last_journal_event_sensor.py` mit 26
+  Tests - inkl. eines End-to-End-Tests gegen das echte
+  Kalender-Fixture (4 HealthStatus-Einträge -> neuestes ist der
+  12:02:45-Wickel-Eintrag), mehrere Ereignisse (neuestes gewinnt, auch
+  bei umgekehrter Reihenfolge), Fallback auf `TimeOfStatus`, 0
+  Ereignisse -> `unknown`, Kürzung bei langen Kommentaren, Mehrkind
+  (eigene unique_id/Device/Inhalt pro Kind) und ein Regressionstest,
+  dass der Zähler-Sensor weiter die Anzahl liefert.
+
 ## [0.10.0] - 2026-12-13
 ### Added
 - **Neuer Sensor „Letzte Nachricht" pro Kind (`last_message`)**: zeigt den
