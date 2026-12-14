@@ -576,6 +576,72 @@ def test_flatten_calendar_items_non_list_returns_empty():
     assert flatten_calendar_items([]) == []
 
 
+def test_flatten_calendar_items_week_nested_day_wrapper_shape():
+    """ROOT CAUSE FIX (0.16.2): live-confirmed bug report for a multi-week
+
+    range query (2026-12-14..2027-01-13): the API paginated the response
+    by week - a list of week-wrapper dicts, each carrying its own
+    per-day wrappers under ``Days`` (one nesting level deeper than the
+    single flat list of day-wrappers the original 0.9.0 fix assumed)::
+
+        [{"WeekStart": ..., "Days": [
+            {"Day": ..., "CalendarItems": [ {...ItemType...}, ... ]},
+        ]}, ...]
+
+    The old autodetection only checked whether a TOP-LEVEL element
+    carried a ``CalendarItems`` key directly - a week-wrapper only has
+    ``WeekStart``/``Days``, so autodetection silently fell through to
+    "already flat" and returned the week-wrapper dicts themselves
+    (no ``ItemType``), dropping every item - confirmed live via debug
+    log: an Absence (``DayOff``) item for 2026-12-14 and several
+    InstitutionHoliday (``Winterferien``) items for 2026-12-23..2027-01-03
+    were present in the raw API response but `calendar.async_get_events`
+    returned zero events for exactly this range.
+    """
+    raw = [
+        {
+            "WeekStart": "2026-12-14T00:00:00",
+            "Days": [
+                {
+                    "Day": "2026-12-14T00:00:00",
+                    "CalendarItems": [
+                        {
+                            "Id": 1700099,
+                            "AbsenceType": "DayOff",
+                            "StartDate": "2026-12-14T00:00:00",
+                            "EndDate": "2026-12-14T23:59:59",
+                            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+                            "ItemType": "Absence",
+                        }
+                    ],
+                },
+            ],
+        },
+        {
+            "WeekStart": "2026-12-21T00:00:00",
+            "Days": [
+                {
+                    "Day": "2026-12-23T00:00:00",
+                    "CalendarItems": [
+                        {
+                            "Id": "holiday-1",
+                            "ItemType": "InstitutionHoliday",
+                            "AdditionalInformation": "Winterferien",
+                            "StartDate": "2026-12-23T00:00:00",
+                            "EndDate": "2027-01-03T23:59:59",
+                            # Deliberately NO "Recipients" - an
+                            # institution-wide closure has no per-child
+                            # recipient list, it applies to every child.
+                        }
+                    ],
+                },
+            ],
+        },
+    ]
+    flat = flatten_calendar_items(raw)
+    assert [item["Id"] for item in flat] == [1700099, "holiday-1"]
+
+
 def test_find_calendar_item_id_handles_real_day_wrapper_fixture():
     """Regression test: with the raw Day-wrapper response, the Diary
     item's real Id (1043899) must be found - this previously returned

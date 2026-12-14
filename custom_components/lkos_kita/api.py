@@ -836,32 +836,65 @@ def flatten_calendar_items(raw: Any) -> list[dict[str, Any]]:
     calendar entity never showed a real appointment, regardless of
     whether matching data existed server-side.
 
-    This flattens defensively with autodetection, so callers (and
-    existing tests built against a flat list, pre-dating this fix) do not
-    need to change their input shape:
+    ROOT CAUSE FIX #2 (0.16.2): the 0.9.0 fix only unwrapped ONE level
+    of nesting (a flat top-level list of day-wrappers). Live-confirmed
+    via debug log for a multi-week range query (2026-12-14..2027-01-13,
+    an Absence/``DayOff`` on 14.12. plus several InstitutionHoliday/
+    "Winterferien" entries for 23.12.-03.01., both present in the raw
+    API response): the backend paginates a range spanning more than one
+    week by WEEK, one nesting level deeper than a single-week query -
+    a list of week-wrapper dicts, each carrying its own per-day wrappers
+    under ``Days``::
 
-    - If at least one top-level element is a dict carrying a
-      ``CalendarItems`` key, every element is treated as a day-wrapper:
-      all of their ``CalendarItems`` lists are concatenated, in order,
-      across however many days were returned. A wrapper missing a usable
-      ``CalendarItems`` list simply contributes nothing (never raises).
-    - Otherwise (no element has that key - covers both a genuinely flat
-      list and any future API shape change back to one), ``raw`` is
-      assumed to already be a flat item list and is returned unchanged.
-    - Non-list input (``None``, a dict, a string, ...) returns ``[]``.
+        [{"WeekStart": ..., "Days": [
+            {"Day": ..., "CalendarItems": [ {...ItemType...}, ... ]},
+        ]}, ...]
+
+    The old autodetection only checked whether a TOP-LEVEL element
+    carried a ``CalendarItems`` key directly. A week-wrapper has no such
+    key (only ``WeekStart``/``Days``), so autodetection silently fell
+    through to "already flat" and returned the week-wrapper dicts
+    themselves - which have no ``ItemType`` either, so every item was
+    dropped, exactly matching the reported "0 events despite confirmed
+    raw data" symptom.
+
+    Fixed by replacing the single fixed-depth ``CalendarItems`` check
+    with a recursive, depth-agnostic walk: any dict anywhere in the
+    structure that carries an ``ItemType``/``itemType`` key is collected
+    as an item (and not descended into further); every other dict/list
+    is walked into looking for more. This handles the original flat
+    list, the single-level day-wrapper list, the week-wrapper-of-
+    day-wrappers list confirmed here, and any future nesting variant
+    the backend might introduce, without needing a new autodetection
+    branch per shape - in keeping with this module's existing
+    "never assume one fixed shape, never crash on an unexpected one"
+    philosophy (see ``find_calendar_item_id``'s own recursive ``_walk``
+    over ``attendanceWeeks`` for the same pattern).
+
+    - Non-list top-level input (``None``, a dict, a string, ...) returns
+      ``[]`` - unchanged from before, existing callers rely on this.
+    - A genuinely flat list of items (no wrapper at all) still returns
+      an equivalent flat list, in the same order - existing tests/
+      callers built against a flat list keep working unchanged.
     """
     if not isinstance(raw, list):
         return []
-    if any(isinstance(entry, dict) and "CalendarItems" in entry for entry in raw):
-        flat: list[dict[str, Any]] = []
-        for day in raw:
-            if not isinstance(day, dict):
-                continue
-            day_items = day.get("CalendarItems")
-            if isinstance(day_items, list):
-                flat.extend(day_items)
-        return flat
-    return raw
+
+    collected: list[dict[str, Any]] = []
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if "ItemType" in node or "itemType" in node:
+                collected.append(node)
+                return
+            for value in node.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for entry in node:
+                _walk(entry)
+
+    _walk(raw)
+    return collected
 
 
 def _journal_item_matches_child(item: dict[str, Any], child_id: int) -> bool:

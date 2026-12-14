@@ -2,6 +2,46 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.16.2] - 2026-12-14
+### Fixed
+- **Kalender-Entität `calendar.lkos_kita_*` zeigte Absence-/InstitutionHoliday-
+  Termine über mehrere Wochen hinweg NICHT an, obwohl die Rohdaten
+  nachweislich vorhanden waren.** Live per Debug-Log verifiziert: für den
+  Zeitraum 2026-12-14 bis 2027-01-13 lieferte die API einen `Absence`-Eintrag
+  (`AbsenceType: "DayOff"`, 14.12.) und mehrere `InstitutionHoliday`-Einträge
+  ("Winterferien", 23.12.-03.01.), aber `calendar.get_events` gab `{"events":
+  [], "count": 0}` zurück.
+- **Root Cause**: `api.flatten_calendar_items()` (0.9.0-Fix für den
+  "Day-Wrapper"-Bug) erkannte nur EINE feste Verschachtelungstiefe - einen
+  flachen Top-Level-`list` aus Day-Wrappern (`{"Day": ..., "CalendarItems":
+  [...]}`). Für einen Zeitraum, der mehr als eine Kalenderwoche umfasst,
+  paginiert das Backend die Antwort stattdessen nach WOCHE - eine weitere
+  Verschachtelungsebene: eine Liste von Week-Wrapper-Dicts, die ihre
+  Day-Wrapper jeweils unter einem `Days`-Key verschachteln (`[{"WeekStart":
+  ..., "Days": [{"Day": ..., "CalendarItems": [...]}]}]`). Die alte
+  Autodetektion prüfte nur, ob ein Top-Level-Element direkt einen
+  `CalendarItems`-Key trägt - ein Week-Wrapper hat nur `WeekStart`/`Days`,
+  also fiel die Erkennung auf "schon flach" zurück und gab die
+  Week-Wrapper-Dicts selbst zurück, die wiederum kein `ItemType` haben -
+  jedes Item wurde dadurch stillschweigend verworfen, unabhängig vom
+  `ItemType` oder einer Recipients-Filterung (letztere war bereits vorher
+  korrekt fail-open implementiert und NICHT die Ursache).
+- **Fix**: `flatten_calendar_items()` durchläuft die Struktur jetzt
+  rekursiv und sammelt jedes Dict mit einem `ItemType`/`itemType`-Key,
+  unabhängig von der Verschachtelungstiefe - statt eine feste Day-Wrapper-
+  Ebene vorauszusetzen. Deckt damit die flache Liste, den Day-Wrapper
+  (0.9.0) und den hier live bestätigten Week-Wrapper-von-Day-Wrappern ab,
+  sowie jede künftige Verschachtelungsvariante, ohne weitere
+  Sonderbehandlung pro Form.
+- **Regressionsschutz**: neuer Testfall
+  (`test_multiweek_range_week_nested_response_shape_produces_events` in
+  `tests/test_calendar.py`, plus `test_flatten_calendar_items_week_nested_day_wrapper_shape`
+  in `tests/test_api.py`) bildet exakt das live beobachtete Response-Shape
+  nach (InstitutionHoliday ohne `Recipients`, Absence mit `AbsenceType:
+  "DayOff"`, Zeitraum über mehrere Wochen) - schlug vor dem Fix mit `0 ==
+  2` fehl, ist jetzt grün. Alle 282 bestehenden Tests (inkl. der
+  Absence-Tests aus 74caa57) bleiben unverändert grün.
+
 ## [0.16.1] - 2026-12-14
 ### Documentation
 - **README.md auf den tatsächlichen Funktionsstand (0.2.0–0.16.0) gebracht**,

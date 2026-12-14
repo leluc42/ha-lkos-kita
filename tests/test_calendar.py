@@ -369,6 +369,81 @@ class TestLkosKitaCalendarAsyncGetEvents:
         assert events[0].description == "Winterferien"
 
     @pytest.mark.asyncio
+    async def test_multiweek_range_week_nested_response_shape_produces_events(self):
+        """ROOT CAUSE REPRODUCTION (live bug, fixed in 0.16.2).
+
+        Live-confirmed via debug log: for a multi-week range query
+        (2026-12-14..2027-01-13) the raw API response paginates by WEEK
+        - a list of week-wrapper dicts, each nesting its own per-day
+        wrappers under ``Days`` - one level deeper than the flat list of
+        day-wrappers ``flatten_calendar_items`` originally handled. The
+        raw response demonstrably contained an Absence (``DayOff``) item
+        for 2026-12-14 and several InstitutionHoliday (``Winterferien``)
+        items for 2026-12-23..2027-01-03 (the latter WITHOUT a
+        ``Recipients`` list at all, since an institution-wide closure
+        applies to every child), yet ``calendar.get_events`` returned
+        zero events for exactly this range before the fix.
+
+        Before the fix this asserted ``len(events) == 0`` (the live bug);
+        after the fix it must find both the Absence and the
+        InstitutionHoliday event.
+        """
+        raw = [
+            {
+                "WeekStart": "2026-12-14T00:00:00",
+                "Days": [
+                    {
+                        "Day": "2026-12-14T00:00:00",
+                        "CalendarItems": [
+                            {
+                                "Id": 1700099,
+                                "ItemType": "Absence",
+                                "AbsenceType": "DayOff",
+                                "StartDate": "2026-12-14T00:00:00",
+                                "EndDate": "2026-12-14T23:59:59",
+                                "Recipients": [
+                                    {"Id": 982956, "Name": "Moritz Winter"}
+                                ],
+                            }
+                        ],
+                    },
+                ],
+            },
+            {
+                "WeekStart": "2026-12-21T00:00:00",
+                "Days": [
+                    {
+                        "Day": "2026-12-23T00:00:00",
+                        "CalendarItems": [
+                            {
+                                "Id": "holiday-winterferien",
+                                "ItemType": "InstitutionHoliday",
+                                "AdditionalInformation": "Winterferien",
+                                "StartDate": "2026-12-23T00:00:00",
+                                "EndDate": "2027-01-03T23:59:59",
+                                # Deliberately no "Recipients" - applies
+                                # to every child of the institution.
+                            }
+                        ],
+                    },
+                ],
+            },
+        ]
+        coordinator = make_coordinator(items=raw)
+        # Legacy entity with a resolved child name - exercises the
+        # Recipients filter path (not just the child_name=None bypass).
+        entity = calendar_mod.LkosKitaCalendar(
+            coordinator, "user@example.com", "entry1", legacy_child_name="Moritz Winter"
+        )
+        events = await entity.async_get_events(
+            coordinator.hass, datetime(2026, 12, 14), datetime(2027, 1, 13)
+        )
+        assert len(events) == 2
+        summaries = {e.summary for e in events}
+        assert "Abwesend: Frei" in summaries
+        assert "Kita geschlossen" in summaries
+
+    @pytest.mark.asyncio
     async def test_absence_multichild_filtered_by_recipient(self):
         """An Absence item for one child must not show up on a sibling's
         calendar entity (per-child filtering via Recipients, same
