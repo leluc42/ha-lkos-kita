@@ -25,19 +25,94 @@ Home-Assistant-Custom-Integration für die Kita-App **"LK Osnabrück Kita"**
 ## Was macht die Integration?
 
 Sie meldet sich mit deinen bestehenden App-Zugangsdaten an der privaten API
-an und bildet als Sensoren ab:
+an und bildet Essensplan, Tagesbericht, Tagesjournal, Nachrichten,
+Anwesenheit und Kalendertermine als HA-Entities ab. Die Daten werden alle
+30 Minuten per `DataUpdateCoordinator` abgefragt (cloud_polling, kein
+Push/FCM-Empfang, siehe Recon).
 
-- Essensplan für heute
-- Tagesbericht (Diary) für heute
-- Anzahl Tagesmitteilungen der Erzieher:innen
-- Text der letzten (neuesten) Tagesmitteilung (eigener Sensor „Letzte
-  Nachricht" pro Kind; voller Text im Attribut `full_text`)
-- Anzahl ungelesener Nachrichten
-- Kurzfassung des letzten Tagesjournal-Ereignisses (eigener Sensor
-  „Letztes Tagesjournal-Ereignis" pro Kind, z.B. `Frühstück - gut`)
+### Entities pro Kind
 
-Die Daten werden alle 30 Minuten per `DataUpdateCoordinator` abgefragt
-(cloud_polling, kein Push/FCM-Empfang, siehe Recon).
+Für **jedes** aktive (nicht-archivierte) Kind wird ein eigenes HA-Device
+mit folgenden Entities angelegt (siehe [Mehrkind-Support](#mehrkind-support)
+unten):
+
+- **`mealplan_today`** ("Essensplan heute") – State `verfügbar`/`unknown`
+  je nachdem, ob für heute ein Essensplan-Eintrag existiert; strukturierte
+  Details (Titel, Mahlzeiten, Anhänge, …) im `extra_state_attributes`,
+  voller Payload im Attribut `raw`.
+- **`diary_today`** ("Tagesbericht heute") – analog zu `mealplan_today`,
+  für den freitextlichen Tagesbericht (Diary) der Erzieher:innen.
+- **`essensplan_text`** ("Essensplan Text") – *seit 0.14.0*: State ist der
+  heutige Menütext selbst (auf 255 Zeichen gekürzt), voller Text im
+  Attribut `full_text` (`truncated: true/false`). Ergänzt `mealplan_today`,
+  ohne dessen State-Vertrag zu ändern (siehe
+  [Breaking Changes](#breaking-changes--migration-hinweise) unten).
+- **`tagesbericht_text`** ("Tagesbericht Text") – *seit 0.14.0*: dasselbe
+  Muster für den Tagesbericht-Inhalt.
+- **`daily_journal`** ("Tagesjournal") – *seit 0.8.0*: State = Anzahl der
+  Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via
+  `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`.
+  Eigenständiges Feature, überschneidet sich nicht mit `diary_today`.
+- **`last_journal_event`** ("Letztes Tagesjournal-Ereignis") – *seit
+  0.11.0*: kurze, lesbare Zusammenfassung des zeitlich neuesten
+  Tagesjournal-Ereignisses (z.B. `Frühstück - gut`,
+  `Wickeln (Stuhlgang) - gut`).
+- **`daily_messages`** ("Tagesmitteilungen") – State = Anzahl der
+  Tagesmitteilungen der Erzieher:innen; seit **0.8.1** zusätzlich das
+  Attribut `messages` mit der vollständigen Liste der einzelnen
+  Mitteilungen (`text`, `timestamp`, `sender`, `source`).
+- **`last_message`** ("Letzte Nachricht") – *seit 0.10.0*: State ist der
+  Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl),
+  voller Text im Attribut `full_text`. Seit **0.15.0** zählt dafür nur
+  noch eine Mitteilung von **heute** – der Sensor setzt sich also täglich
+  automatisch zurück (`unknown`, wenn heute noch keine Nachricht
+  eingetroffen ist); `daily_messages` zählt unverändert weiter alle
+  Nachrichten über alle Tage.
+- **`unread_mail`** ("Ungelesene Nachrichten") – Anzahl ungelesener
+  Nachrichten.
+- **`attendance_status`** ("Anwesenheitsstatus") – Check-in/Check-out-Status
+  des Kindes.
+- **`calendar.*`** – *seit 0.4.0*, siehe [Kalender-Entität](#kalender-entität)
+  unten.
+
+### Entities account-weit / Aggregat
+
+- **Aggregat-Device "Alle Kinder (Übersicht)"** – *seit 0.6.0*: fasst über
+  alle aktuell aktiven Kinder zusammen, auch schon sinnvoll bei nur einem
+  Kind:
+  - `active_children_count` ("Anzahl aktiver Kinder")
+  - `total_daily_messages` ("Gesamt Tagesmitteilungen (alle Kinder)")
+  - `checked_in_children_count` ("Anzahl eingecheckter Kinder")
+
+`mealplan_today`/`diary_today`/`essensplan_text`/`tagesbericht_text` sind
+inhaltlich account-weit identisch (die zugrunde liegende API kennt für
+diese Endpunkte keine Kind-ID), werden aber trotzdem pro Kind als eigene
+Entität auf dessen eigenem Device angelegt – konsistent mit dem übrigen
+Pro-Kind-Muster.
+
+### Kalender-Entität
+
+Seit **0.4.0** gibt es pro Kind eine `calendar.*`-Entität, die echte
+Termine aus `GET /calendar/calendaritems/{start}/{end}` als HA-Kalender-
+ereignisse abbildet: `Activity`, `Invitation`, `Playdate`, `ParentDialog`,
+`InstitutionHoliday` sowie – seit **0.12.0** – `Absence` (z.B. ein
+gemeldeter Abwesenheitstag, Titel `"Abwesend: Frei"` bei
+`AbsenceType: "DayOff"`). `MealPlan`/`Diary` bleiben bewusst Sensoren,
+alle übrigen `ItemType`-Werte werden von der Kalender-Entität ignoriert.
+Ein per API gemeldeter **"Day-Wrapper"**-Bug, durch den die Kalender-API
+nie echte Termine lieferte, wurde in **0.9.0** behoben (siehe
+`CHANGELOG.md`) – mit einer Version vor 0.9.0 war die Kalender-Entität
+praktisch immer leer.
+
+### Mehrkind-Support
+
+Seit **0.5.0** löst der Coordinator alle nicht-archivierten Kinder aus
+`/users/me → Children[]` auf (vorher wurde nur das erste Kind verwendet)
+und legt pro Kind ein eigenes Sensor-Set sowie eine eigene `calendar.*`-
+Entität mit eigenem HA-Device und Kind-Namen an. Das erste/Legacy-Kind
+behält dabei seine bisherigen Entity-/`unique_id`s (kein Breaking Change);
+zusätzliche Kinder bekommen neue Entities mit `{entry_id}_{child_id}_...`.
+Archivierte Kinder werden zuverlässig ausgeschlossen.
 
 ## Installation
 
@@ -53,6 +128,13 @@ Die Daten werden alle 30 Minuten per `DataUpdateCoordinator` abgefragt
 1. Diesen Ordner `custom_components/lkos_kita/` in dein HA-Config-Verzeichnis
    unter `custom_components/` kopieren.
 2. Home Assistant neu starten.
+
+**Mindestanforderung:** Home Assistant Core **≥ 2024.1.0** (siehe
+`hacs.json`). Für das lokale Integrations-Icon/Logo (Brands Proxy API,
+siehe Abschnitt [Icon / Logo](#icon--logo) unten) wird zusätzlich
+Core **≥ 2026.3** benötigt – auf älteren, aber noch unterstützten
+2024.1+-Versionen funktioniert die Integration selbst weiterhin, nur ohne
+lokales Icon.
 
 ## Einrichtung
 
@@ -236,6 +318,24 @@ weiterhin nie vollautomatisch (immer mit explizitem Bestätigungsschritt
 durch die Nutzerin/den Nutzer), siehe die Einschätzung in Abschnitt
 „Einschätzung für eine spätere Implementierung" des Recon-Dokuments.
 
+## Breaking Changes / Migration-Hinweise
+
+Kurzer Überblick für bestehende Automationen/Dashboard-Cards, die auf
+State-Werte dieser Integration prüfen (Details jeweils im `CHANGELOG.md`):
+
+- **`mealplan_today`/`diary_today`**: In **0.13.0** wurde der State kurz auf
+  den tatsächlichen Menü-/Berichtstext umgestellt (Breaking Change). Das
+  wurde in **0.14.0** wieder zurückgenommen – der State ist seitdem wieder
+  der ursprüngliche `verfügbar`/`unknown`-Platzhalter. Wer den Inhalt als
+  State braucht, nutzt stattdessen die seit 0.14.0 neuen Sensoren
+  `essensplan_text`/`tagesbericht_text` (siehe oben) – diese ändern sich
+  nicht mehr rückwirkend.
+- **`last_message`**: Seit **0.15.0** zeigt der Sensor nur noch Nachrichten
+  von **heute** an (vorher: die zeitlich neueste Nachricht über alle Tage
+  hinweg). Eine Automation, die sich auf den alten "zeigt immer die letzte
+  bekannte Nachricht, egal von wann"-State verlässt, bekommt jetzt ggf.
+  `unknown`, wenn an einem Tag noch keine neue Nachricht eingetroffen ist.
+
 ## Entwicklung / Tests
 
 ```bash
@@ -255,12 +355,16 @@ custom_components/lkos_kita/
 ├── __init__.py        # Setup/Unload des Config Entry + Device-Removal-Hook
 ├── api.py             # HTTP-Client für apilkos.nemborn.com
 ├── brand/
-│   └── icon.png        # Lokales Brand-Icon (HA ≥ 2026.3, Brands Proxy API)
+│   ├── icon.png         # Lokales Brand-Icon (HA ≥ 2026.3, Brands Proxy API)
+│   └── logo.png         # Landkreis-Osnabrück-Logo (seit 0.8.2)
+├── calendar.py          # calendar.*-Entität (Termine, seit 0.4.0)
 ├── config_flow.py      # mehrstufiger Login-Flow (Passwort -> OTP)
 ├── const.py            # Domain, URLs, Konfig-Keys
 ├── coordinator.py      # DataUpdateCoordinator (30 Min Poll-Intervall)
 ├── manifest.json
-├── sensor.py            # Essensplan/Diary/Nachrichten-Sensoren
+├── sensor.py            # Essensplan/Diary/Tagesjournal/Nachrichten-Sensoren
+├── services.py          # krankmeldung_dry_run (EXPERIMENTELL, seit 0.16.0)
+├── services.yaml        # Service-Felder/-Beschreibungen für die HA-UI
 ├── strings.json
 └── translations/
     ├── de.json

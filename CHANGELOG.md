@@ -2,6 +2,34 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.16.1] - 2026-12-14
+### Documentation
+- **README.md auf den tatsächlichen Funktionsstand (0.2.0–0.16.0) gebracht**,
+  kein Code geändert. Die README war seit dem initialen 0.1.0 nicht mehr
+  vollständig gepflegt worden; der Abgleich gegen `CHANGELOG.md` und den
+  Code (`sensor.py`/`calendar.py`/`services.py`) ergab folgende Lücken,
+  die jetzt geschlossen sind:
+  - Vollständige, gruppierte Liste aller Entities ("pro Kind" vs.
+    "account-weit/Aggregat"): `calendar.*` (0.4.0), Aggregat-Device
+    "Alle Kinder" (0.6.0), `daily_journal` (0.8.0), `messages`-Attribut
+    bei `daily_messages` (0.8.1), `last_message` inkl. täglichem Reset
+    (0.10.0/0.15.0), `last_journal_event` (0.11.0), `essensplan_text`/
+    `tagesbericht_text` (0.14.0) fehlten bisher komplett in der README.
+  - Neuer Abschnitt zur Kalender-Entität (seit 0.4.0, inkl. Absence/DayOff
+    seit 0.12.0 und Hinweis auf den Day-Wrapper-Bugfix 0.9.0).
+  - Neuer Abschnitt "Mehrkind-Support" (seit 0.5.0).
+  - Neue Mindestanforderungs-Angabe in "Installation" (HA Core ≥ 2024.1.0
+    laut `hacs.json`, ≥ 2026.3 zusätzlich fürs lokale Icon) - vorher
+    nirgends in der README genannt.
+  - Neuer Abschnitt "Breaking Changes / Migration-Hinweise" für die
+    `mealplan_today`/`diary_today`-State-Änderung+Revert (0.13.0/0.14.0)
+    und das `last_message`-Tagesreset-Verhalten (0.15.0).
+  - Architektur-Dateibaum ergänzt um `calendar.py`, `services.py`,
+    `services.yaml` und `brand/logo.png` (fehlten in der alten Übersicht).
+  - Der bestehende Landkreis-Branding-Disclaimer (Abschnitt "Icon / Logo")
+    und der experimentelle Krankmeldungs-Dry-Run-Abschnitt (0.16.0) bleiben
+    inhaltlich unverändert erhalten.
+
 ## [0.16.0] - 2026-12-14
 ### Added
 - **Neuer Service `lkos_kita.krankmeldung_dry_run` — EXPERIMENTELL,
