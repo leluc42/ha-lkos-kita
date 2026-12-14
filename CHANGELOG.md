@@ -2,6 +2,52 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.14.0] - 2026-12-14
+### Changed (Revert)
+- **Revert von 0.13.0: State von `mealplan_today`/`diary_today` ist
+  wieder `verfügbar`/`unknown`**, nicht mehr der heutige Menü-/
+  Berichtstext. Der 0.13.0-Wechsel war ein Breaking Change für
+  Automationen/Dashboard-Cards, die auf den alten `"verfügbar"`-Wert
+  prüfen - die neue Content-Funktionalität bleibt erhalten, ist aber
+  jetzt in zwei neuen, zusätzlichen Sensoren untergebracht (siehe
+  unten), statt den bestehenden Sensor-Vertrag zu brechen.
+  - `mealplan_today`/`diary_today` nutzen wieder `_summarize()` (State
+    = `"verfügbar"` wenn ein Eintrag für heute existiert, sonst
+    `unknown`) - exakt das Verhalten von vor 0.13.0.
+  - `extra_state_attributes` dieser beiden Sensoren verlieren wieder
+    die in 0.13.0 hinzugefügten `full_text`/`truncated`-Attribute; das
+    bestehende `raw`-Attribut (voller Wochenplan-/Diary-Payload) und
+    die strukturierten Felder (`_extract_structured()`) bleiben
+    unverändert erhalten.
+  - `_pick_todays_meal()`/`_pick_diary_text()`/`_truncate_for_state()`
+    bleiben als Funktionen bestehen (jetzt verwendet von den neuen
+    Sensoren unten statt von `mealplan_today`/`diary_today`).
+
+### Added
+- **Zwei neue Sensoren `essensplan_text`/`tagesbericht_text`**
+  ("Essensplan Text"/"Tagesbericht Text") tragen jetzt den Inhalt, den
+  0.13.0 fälschlich in `mealplan_today`/`diary_today` selbst gezeigt
+  hatte - analog zum bestehenden "Letzte Nachricht"
+  (`last_message`)/"Letztes Tagesjournal-Ereignis"
+  (`last_journal_event`)-Muster: eigene Entity-Klassen
+  (`LkosKitaMealplanTextSensor`/`LkosKitaDiaryTextSensor`), gleiches
+  Device wie die Geschwister-Sensoren des jeweiligen Kindes, keine
+  zusätzlichen API-Calls (wiederverwendet denselben
+  `mealplan`/`diary`-Coordinator-Payload).
+  - State = heutiger Menütext (`_pick_todays_meal()`) bzw.
+    Berichtstext (`_pick_diary_text()`), auf 255 Zeichen gekürzt (HA
+    State-Limit); voller Text zusätzlich im Attribut `full_text`
+    (`truncated: true/false`). Kein Eintrag für heute -> State
+    `unknown`, Attribute `{}`.
+  - Account-weiter Inhalt (wie bei `mealplan_today`/`diary_today`
+    selbst), daher für jedes aktive Kind identisch, aber pro Kind als
+    eigene Entität auf dessen eigenem Device angelegt - konsistent mit
+    dem bestehenden Muster.
+  - Tests: alte `verfügbar`/`unknown`-Erwartung für
+    `mealplan_today`/`diary_today` wiederhergestellt; neue Tests für
+    `essensplan_text`/`tagesbericht_text` (Content als State, Kürzung +
+    `full_text`, leer -> `unknown`, Mehrkind-Fall identischer Inhalt).
+
 ## [0.13.0] - 2026-12-14
 ### Changed
 - **Breaking: State von `mealplan_today` (und `diary_today`) zeigt jetzt

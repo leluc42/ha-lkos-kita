@@ -75,6 +75,30 @@ LAST_JOURNAL_EVENT_DESCRIPTION = SensorEntityDescription(
     icon="mdi:clipboard-text-clock",
 )
 
+# Per-child "Essensplan Text"/"Tagesbericht Text" sensors: added in
+# 0.14.0 alongside the revert of mealplan_today/diary_today's state
+# back to the "verfügbar"/"unknown" placeholder (see LkosKitaSensor.
+# native_value). These carry the actual content (today's meal text /
+# the diary report text) that 0.13.0 had briefly put into
+# mealplan_today/diary_today's own state - moved out into their own
+# entities instead of repeating that breaking change. Same per-child
+# device pattern and no-extra-API-call reuse as
+# LAST_MESSAGE_DESCRIPTION/LAST_JOURNAL_EVENT_DESCRIPTION above: the
+# mealplan/diary payload is account-wide (see coordinator.py
+# _fetch_mealplan_and_diary docstring), so its content is identical on
+# every child's sensor, exactly like mealplan_today/diary_today
+# themselves already are.
+MEALPLAN_TEXT_DESCRIPTION = SensorEntityDescription(
+    key="essensplan_text",
+    name="Essensplan Text",
+    icon="mdi:food-fork-drink",
+)
+DIARY_TEXT_DESCRIPTION = SensorEntityDescription(
+    key="tagesbericht_text",
+    name="Tagesbericht Text",
+    icon="mdi:notebook-outline",
+)
+
 # States of Child.State (from /users/me) that count as "present" for icon
 # purposes. "CheckedIn" is the only value live-observed so far; others are
 # presumed from the enum shape (see docs/recon) but not yet confirmed.
@@ -286,16 +310,20 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         if key == "mealplan_today":
             # Account-wide, not per-child (see coordinator.py
             # _fetch_mealplan_and_diary docstring) - identical for every
-            # child's sensor. State is TODAY's meal text (see
-            # _pick_todays_meal), not the old generic "verfügbar"
-            # placeholder - _summarize() is kept only for direct-call
-            # test coverage/backward reference, no longer used here.
-            return _truncate_for_state(_pick_todays_meal(data.get("mealplan")))[0]
+            # child's sensor. REVERTED (0.14.0): state is back to the
+            # original "verfügbar"/"unknown" placeholder (_summarize()) -
+            # 0.13.0 briefly changed this to the today's-meal text
+            # itself, which was a breaking change for any automation/
+            # dashboard checking the old placeholder value. That content
+            # now lives in the dedicated LkosKitaMealplanTextSensor
+            # (key "essensplan_text") below instead, which does not
+            # touch this sensor's state/attributes.
+            return _summarize(data.get("mealplan"))
         if key == "diary_today":
-            # Same reasoning as mealplan_today above: state is the
-            # diary's own title/text (see _pick_diary_text), not a
-            # generic placeholder.
-            return _truncate_for_state(_pick_diary_text(data.get("diary")))[0]
+            # Same reasoning as mealplan_today above - reverted to
+            # _summarize(); see LkosKitaDiaryTextSensor ("tagesbericht_text")
+            # for the actual report text.
+            return _summarize(data.get("diary"))
         if key == "daily_journal":
             # Distinct from diary_today: individual activity-log events
             # over the day (SleepRegistration/HealthStatus calendar
@@ -344,17 +372,12 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         if key in ("mealplan_today", "diary_today"):
             # Structured fields, best-effort - see _extract_structured()
             # docstring. Falls back to {} on anything unexpected, the
-            # state (native_value/_pick_todays_meal/_pick_diary_text) is
-            # unaffected either way.
+            # state (native_value/_summarize) is unaffected either way.
+            # REVERTED (0.14.0): no full_text/truncated here anymore -
+            # that content moved to LkosKitaMealplanTextSensor/
+            # LkosKitaDiaryTextSensor below, this attribute set is back
+            # to its pre-0.13.0 shape.
             attrs.update(_extract_structured(raw))
-            # Same truncate/full_text convention as LkosKitaLastMessageSensor
-            # (see MAX_STATE_LENGTH comment above): the state itself is
-            # capped at HA's 255-char limit, the untruncated text is
-            # always available here too, so nothing is ever lost.
-            text = _pick_todays_meal(raw) if key == "mealplan_today" else _pick_diary_text(raw)
-            if text:
-                attrs["full_text"] = text
-                attrs["truncated"] = len(text) > MAX_STATE_LENGTH
         if key == "daily_messages":
             # Per-message structured list, best-effort - see
             # _extract_messages() docstring. Always a list (possibly
@@ -474,12 +497,70 @@ class LkosKitaLastJournalEventSensor(LkosKitaChildEntityBase):
         return _pick_newest_journal_event([e for e in events if isinstance(e, dict)])
 
 
+class LkosKitaMealplanTextSensor(LkosKitaChildEntityBase):
+    """Per-child sensor whose state is TODAY's mealplan text (content).
+
+    Added in 0.14.0 as the replacement home for the content that
+    0.13.0 had briefly put into mealplan_today's own state (see
+    CHANGELOG) - that change was reverted because it broke any
+    automation/dashboard checking the old "verfügbar" placeholder.
+    This sensor reuses the exact same account-wide ``mealplan`` payload
+    (see coordinator.py _fetch_mealplan_and_diary docstring) - no
+    additional API call - and is created per child (one entity per
+    child's own device), exactly like mealplan_today itself, even
+    though the content is identical for every child.
+
+    State is today's meal text (``_pick_todays_meal()``), truncated to
+    HA's 255-character state limit; the untruncated text is always
+    available as the ``full_text`` attribute. No mealplan entry for
+    today -> state ``None`` (HA: "unknown"), attributes {}.
+    """
+
+    @property
+    def native_value(self) -> Any:
+        data = self.coordinator.data or {}
+        return _truncate_for_state(_pick_todays_meal(data.get("mealplan")))[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data or {}
+        text = _pick_todays_meal(data.get("mealplan"))
+        if not text:
+            return {}
+        return {"full_text": text, "truncated": len(text) > MAX_STATE_LENGTH}
+
+
+class LkosKitaDiaryTextSensor(LkosKitaChildEntityBase):
+    """Per-child sensor whose state is today's Tagesbericht text.
+
+    Same reasoning/pattern as :class:`LkosKitaMealplanTextSensor`
+    above, for the ``diary`` payload (``_pick_diary_text()``) instead
+    of ``mealplan``. No diary entry for today -> state ``None`` (HA:
+    "unknown"), attributes {}.
+    """
+
+    @property
+    def native_value(self) -> Any:
+        data = self.coordinator.data or {}
+        return _truncate_for_state(_pick_diary_text(data.get("diary")))[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data or {}
+        text = _pick_diary_text(data.get("diary"))
+        if not text:
+            return {}
+        return {"full_text": text, "truncated": len(text) > MAX_STATE_LENGTH}
+
+
 # Dedicated single-entity per-child sensors (one entity each, own entity
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
 _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEntityDescription], ...] = (
     (LkosKitaLastMessageSensor, LAST_MESSAGE_DESCRIPTION),
     (LkosKitaLastJournalEventSensor, LAST_JOURNAL_EVENT_DESCRIPTION),
+    (LkosKitaMealplanTextSensor, MEALPLAN_TEXT_DESCRIPTION),
+    (LkosKitaDiaryTextSensor, DIARY_TEXT_DESCRIPTION),
 )
 
 

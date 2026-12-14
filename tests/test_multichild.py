@@ -496,7 +496,19 @@ class TestSensorSetupEntry:
         child = sensor_mod.LkosKitaSensor(
             coordinator, description, "u", "entryA", child=_child(100, "Mia")
         )
-        assert legacy.native_value == child.native_value == "Pizza"
+        # mealplan_today's own state stays the generic placeholder (see
+        # revert in 0.14.0) - identical across children either way.
+        assert legacy.native_value == child.native_value == "verfügbar"
+
+        # The actual content ("Pizza") now lives on the dedicated
+        # essensplan_text sensor instead, also identical across children.
+        text_legacy = sensor_mod.LkosKitaMealplanTextSensor(
+            coordinator, sensor_mod.MEALPLAN_TEXT_DESCRIPTION, "u", "entryA"
+        )
+        text_child = sensor_mod.LkosKitaMealplanTextSensor(
+            coordinator, sensor_mod.MEALPLAN_TEXT_DESCRIPTION, "u", "entryA", child=_child(100, "Mia")
+        )
+        assert text_legacy.native_value == text_child.native_value == "Pizza"
 
 
 class TestCalendarSetupEntry:

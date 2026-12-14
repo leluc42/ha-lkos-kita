@@ -273,7 +273,15 @@ class TestTruncateForState:
 
 
 class TestMealplanTodaySensorState:
-    """Integration: LkosKitaSensor.native_value for mealplan_today/diary_today."""
+    """Integration: LkosKitaSensor.native_value for mealplan_today/diary_today.
+
+    REVERTED in 0.14.0: these two sensors' state is back to the
+    original "verfügbar"/"unknown" placeholder (``_summarize()``) -
+    0.13.0 briefly changed the state to the today's-meal/diary text
+    itself, which was a breaking change for anything checking the old
+    placeholder value. See TestMealplanTextSensor/TestDiaryTextSensor
+    below for the new dedicated sensors that now carry that content.
+    """
 
     def _make_mealplan_sensor(self, mealplan):
         description = sensor.SensorEntityDescription(key="mealplan_today", name="x")
@@ -285,17 +293,11 @@ class TestMealplanTodaySensorState:
         coordinator = _FakeCoordinatorForJournal({"mealplan": None, "diary": diary})
         return sensor.LkosKitaSensor(coordinator, description, "user@example.com", "entryA")
 
-    def test_mealplan_state_is_todays_lunch_text(self, monkeypatch):
-        class _FixedDate(sensor.date):
-            @classmethod
-            def today(cls):
-                return sensor.date(2026, 12, 14)  # Monday
-
-        monkeypatch.setattr(sensor, "date", _FixedDate)
+    def test_mealplan_state_is_verfuegbar_when_present(self):
         s = self._make_mealplan_sensor(
             {"MondayLunch": "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"}
         )
-        assert s.native_value == "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"
+        assert s.native_value == "verfügbar"
 
     def test_mealplan_state_unknown_when_empty(self):
         s = self._make_mealplan_sensor({})
@@ -305,23 +307,9 @@ class TestMealplanTodaySensorState:
         s = self._make_mealplan_sensor(None)
         assert s.native_value is None
 
-    def test_mealplan_long_text_truncated_with_full_text_attribute(self, monkeypatch):
-        class _FixedDate(sensor.date):
-            @classmethod
-            def today(cls):
-                return sensor.date(2026, 12, 14)  # Monday
-
-        monkeypatch.setattr(sensor, "date", _FixedDate)
-        long_text = "Suppe " * 60  # > 255 chars
-        s = self._make_mealplan_sensor({"MondayLunch": long_text})
-        assert len(s.native_value) == 255
-        attrs = s.extra_state_attributes
-        assert attrs["full_text"] == long_text
-        assert attrs["truncated"] is True
-
-    def test_diary_state_is_title(self):
+    def test_diary_state_is_verfuegbar_when_present(self):
         s = self._make_diary_sensor({"Title": "Heute im Kindergarten"})
-        assert s.native_value == "Heute im Kindergarten"
+        assert s.native_value == "verfügbar"
 
     def test_diary_state_unknown_when_empty(self):
         s = self._make_diary_sensor({})
@@ -330,6 +318,14 @@ class TestMealplanTodaySensorState:
     def test_diary_state_unknown_when_no_diary(self):
         s = self._make_diary_sensor(None)
         assert s.native_value is None
+
+    def test_mealplan_attributes_have_no_full_text(self):
+        """Reverted: full_text/truncated no longer live on this sensor."""
+        mealplan = {"MondayLunch": "Suppe " * 60}
+        s = self._make_mealplan_sensor(mealplan)
+        attrs = s.extra_state_attributes
+        assert "full_text" not in attrs
+        assert "truncated" not in attrs
 
     def test_raw_attribute_preserved_unchanged(self, monkeypatch):
         class _FixedDate(sensor.date):
@@ -341,6 +337,82 @@ class TestMealplanTodaySensorState:
         mealplan = {"MondayLunch": "Nudeln", "TuesdayLunch": "Reis"}
         s = self._make_mealplan_sensor(mealplan)
         assert s.extra_state_attributes["raw"] == mealplan
+
+
+class TestMealplanTextSensor:
+    """New in 0.14.0: LkosKitaMealplanTextSensor (key essensplan_text)."""
+
+    def _make_sensor(self, mealplan):
+        coordinator = _FakeCoordinatorForJournal({"mealplan": mealplan, "diary": None})
+        return sensor.LkosKitaMealplanTextSensor(
+            coordinator, sensor.MEALPLAN_TEXT_DESCRIPTION, "user@example.com", "entryA"
+        )
+
+    def test_state_is_todays_lunch_text(self, monkeypatch):
+        class _FixedDate(sensor.date):
+            @classmethod
+            def today(cls):
+                return sensor.date(2026, 12, 14)  # Monday
+
+        monkeypatch.setattr(sensor, "date", _FixedDate)
+        s = self._make_sensor(
+            {"MondayLunch": "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"}
+        )
+        assert s.native_value == "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"
+
+    def test_state_unknown_when_empty(self):
+        s = self._make_sensor({})
+        assert s.native_value is None
+        assert s.extra_state_attributes == {}
+
+    def test_state_unknown_when_no_mealplan(self):
+        s = self._make_sensor(None)
+        assert s.native_value is None
+
+    def test_long_text_truncated_with_full_text_attribute(self, monkeypatch):
+        class _FixedDate(sensor.date):
+            @classmethod
+            def today(cls):
+                return sensor.date(2026, 12, 14)  # Monday
+
+        monkeypatch.setattr(sensor, "date", _FixedDate)
+        long_text = "Suppe " * 60  # > 255 chars
+        s = self._make_sensor({"MondayLunch": long_text})
+        assert len(s.native_value) == 255
+        attrs = s.extra_state_attributes
+        assert attrs["full_text"] == long_text
+        assert attrs["truncated"] is True
+
+
+class TestDiaryTextSensor:
+    """New in 0.14.0: LkosKitaDiaryTextSensor (key tagesbericht_text)."""
+
+    def _make_sensor(self, diary):
+        coordinator = _FakeCoordinatorForJournal({"mealplan": None, "diary": diary})
+        return sensor.LkosKitaDiaryTextSensor(
+            coordinator, sensor.DIARY_TEXT_DESCRIPTION, "user@example.com", "entryA"
+        )
+
+    def test_state_is_title(self):
+        s = self._make_sensor({"Title": "Heute im Kindergarten"})
+        assert s.native_value == "Heute im Kindergarten"
+
+    def test_state_unknown_when_empty(self):
+        s = self._make_sensor({})
+        assert s.native_value is None
+        assert s.extra_state_attributes == {}
+
+    def test_state_unknown_when_no_diary(self):
+        s = self._make_sensor(None)
+        assert s.native_value is None
+
+    def test_long_text_truncated_with_full_text_attribute(self):
+        long_text = "Garten " * 60  # > 255 chars
+        s = self._make_sensor({"Title": long_text})
+        assert len(s.native_value) == 255
+        attrs = s.extra_state_attributes
+        assert attrs["full_text"] == long_text
+        assert attrs["truncated"] is True
 
 
 class _FakeCoordinatorForJournal:
