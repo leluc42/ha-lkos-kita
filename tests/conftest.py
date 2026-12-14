@@ -20,7 +20,17 @@ class ConfigEntryAuthFailed(Exception):
     pass
 
 
+class HomeAssistantError(Exception):
+    pass
+
+
+class ServiceValidationError(HomeAssistantError):
+    pass
+
+
 ha_exceptions.ConfigEntryAuthFailed = ConfigEntryAuthFailed
+ha_exceptions.HomeAssistantError = HomeAssistantError
+ha_exceptions.ServiceValidationError = ServiceValidationError
 sys.modules["homeassistant.exceptions"] = ha_exceptions
 
 ha_config_entries = types.ModuleType("homeassistant.config_entries")
@@ -59,6 +69,63 @@ ha_config_entries.ConfigFlowResult = ConfigFlowResult
 ha_config_entries.ConfigEntry = ConfigEntry
 sys.modules["homeassistant.config_entries"] = ha_config_entries
 
+
+# --- Minimal mocks for services.py's HA imports (services.yaml-backed) ---
+
+ha_components_pn = types.ModuleType("homeassistant.components.persistent_notification")
+
+
+def _pn_async_create(hass, message, title=None, notification_id=None):
+    """Record the notification on hass instead of showing real UI.
+
+    Tests assert against ``hass.notifications`` to verify the dry-run
+    output landed here (and nowhere else - e.g. never via a real HTTP
+    call).
+    """
+    notifications = getattr(hass, "notifications", None)
+    if notifications is None:
+        notifications = []
+        hass.notifications = notifications
+    notifications.append(
+        {"message": message, "title": title, "notification_id": notification_id}
+    )
+
+
+ha_components_pn.async_create = _pn_async_create
+sys.modules["homeassistant.components.persistent_notification"] = ha_components_pn
+
+
+class FakeServiceRegistry:
+    """Minimal stand-in for ``homeassistant.core.ServiceRegistry``."""
+
+    def __init__(self, hass):
+        self._hass = hass
+        self._services: dict[tuple[str, str], tuple] = {}
+
+    def has_service(self, domain, service):
+        return (domain, service) in self._services
+
+    def async_register(self, domain, service, handler, schema=None):
+        self._services[(domain, service)] = (handler, schema)
+
+    async def async_call(self, domain, service, service_data=None, blocking=True):
+        handler, schema = self._services[(domain, service)]
+        data = dict(service_data or {})
+        if schema is not None:
+            data = schema(data)
+        call = ServiceCall(self._hass, domain, service, data)
+        return await handler(call)
+
+
+class ServiceCall:
+    """Minimal stand-in for ``homeassistant.core.ServiceCall``."""
+
+    def __init__(self, hass, domain, service, data=None):
+        self.hass = hass
+        self.domain = domain
+        self.service = service
+        self.data = data or {}
+
 from typing import Any, Generic, TypeVar
 
 ha_update_coordinator = types.ModuleType("homeassistant.helpers.update_coordinator")
@@ -94,19 +161,34 @@ ha_core = types.ModuleType("homeassistant.core")
 
 
 class FakeConfigEntriesManager:
+    def __init__(self):
+        self._entries: dict[str, Any] = {}
+
     def async_update_entry(self, entry, data):
         entry.data = data
 
     async def async_forward_entry_setups(self, entry, platforms):
         pass
 
+    def async_get_entry(self, entry_id):
+        """Minimal stand-in for ``hass.config_entries.async_get_entry``.
+
+        Tests populate ``hass.config_entries._entries[entry_id] = entry``
+        directly (same style as the existing ``FakeEntry``/``FakeCoordinator``
+        test doubles elsewhere in this suite).
+        """
+        return self._entries.get(entry_id)
+
 
 class HomeAssistant:
     def __init__(self):
         self.config_entries = FakeConfigEntriesManager()
+        self.services = FakeServiceRegistry(self)
+        self.data: dict[str, Any] = {}
 
 
 ha_core.HomeAssistant = HomeAssistant
+ha_core.ServiceCall = ServiceCall
 sys.modules["homeassistant.core"] = ha_core
 
 ha_device_registry_for_init = types.ModuleType("homeassistant.helpers.device_registry")
@@ -115,11 +197,37 @@ ha_device_registry_for_init = types.ModuleType("homeassistant.helpers.device_reg
 class DeviceEntry:
     """Minimal stand-in for homeassistant.helpers.device_registry.DeviceEntry."""
 
-    def __init__(self, identifiers):
+    def __init__(self, identifiers, config_entries=None):
         self.identifiers = identifiers
+        self.config_entries = config_entries or set()
+
+
+class FakeDeviceRegistry:
+    """Minimal stand-in for homeassistant.helpers.device_registry.DeviceRegistry.
+
+    Tests populate ``registry.devices[device_id] = DeviceEntry(...)``
+    directly, then set it on the fake hass as ``hass.device_registry =
+    FakeDeviceRegistry()`` before calling ``dr.async_get(hass)``.
+    """
+
+    def __init__(self):
+        self.devices: dict[str, DeviceEntry] = {}
+
+    def async_get(self, device_id):
+        return self.devices.get(device_id)
+
+
+def _dr_async_get(hass):
+    registry = getattr(hass, "device_registry", None)
+    if registry is None:
+        registry = FakeDeviceRegistry()
+        hass.device_registry = registry
+    return registry
 
 
 ha_device_registry_for_init.DeviceEntry = DeviceEntry
+ha_device_registry_for_init.FakeDeviceRegistry = FakeDeviceRegistry
+ha_device_registry_for_init.async_get = _dr_async_get
 sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry_for_init
 
 ha_aiohttp = types.ModuleType("homeassistant.helpers.aiohttp_client")

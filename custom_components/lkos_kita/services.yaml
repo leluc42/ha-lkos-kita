@@ -1,0 +1,56 @@
+krankmeldung_dry_run:
+  name: Krankmeldung (Dry-Run, nichts wird gesendet)
+  description: >-
+    EXPERIMENTELL / DRY-RUN-ONLY: Baut den vollständigen Request für eine
+    neue Krankmeldung (POST /users/{UserId}/absence, AbsenceData-DTO) und
+    zeigt ihn nur als Benachrichtigung an. Es wird KEIN echter HTTP-Request
+    an die echte LKOS-Kita-API gesendet - siehe README, Abschnitt
+    "Experimentelle Krankmeldung (Dry-Run)".
+  fields:
+    device_id:
+      name: Kind
+      description: >-
+        Das Kind (bzw. dessen Gerät in Home Assistant), für das die
+        Krankmeldung vorbereitet werden soll.
+      required: true
+      selector:
+        device:
+          integration: lkos_kita
+    type:
+      name: Typ
+      description: >-
+        "Illness" für eine Krankmeldung, "DayOff" für Urlaub/sonstige
+        Abwesenheit (laut Recon derselbe Endpunkt/dasselbe DTO).
+      required: false
+      default: Illness
+      selector:
+        select:
+          options:
+            - Illness
+            - DayOff
+    first_absent_day:
+      name: Erster Abwesenheitstag
+      description: AbsenceData.FirstAbsentDay
+      required: true
+      selector:
+        date:
+    last_absent_day:
+      name: Letzter Abwesenheitstag
+      description: AbsenceData.LastAbsentDay
+      required: true
+      selector:
+        date:
+    comment:
+      name: Kommentar (optional)
+      description: AbsenceData.Comment - Freitext.
+      required: false
+      selector:
+        text:
+    cause:
+      name: Grund (optional)
+      description: >-
+        AbsenceData.Cause - z.B. eine Krankheitsart, wie im Dropdown der
+        Original-App.
+      required: false
+      selector:
+        text:

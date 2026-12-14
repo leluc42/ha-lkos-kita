@@ -190,6 +190,52 @@ und wird hier ausschließlich zur **Wiedererkennung innerhalb von Home
 Assistant** für Nutzer der inoffiziellen Integration verwendet - siehe den
 Disclaimer oben.
 
+## 🧪 Experimentelle Krankmeldung (Dry-Run)
+
+> ⚠️ **EXPERIMENTELL, DRY-RUN-ONLY — es wird NICHTS an die echte API gesendet.**
+
+Seit Version 0.16.0 gibt es den Service `lkos_kita.krankmeldung_dry_run`. Er
+baut den vollständigen Request, den eine neue Krankmeldung (`POST
+/users/{UserId}/absence`, DTO `AbsenceData`) an die echte LKOS-Kita-API
+auslösen würde — Methode, URL (mit der echten `UserId` des gewählten
+Kindes), Headers (inkl. der gleichen Auth-/Session-Token-Vorbereitung wie
+bei normalen Lesezugriffen) und JSON-Body — und zeigt ihn nur als
+`persistent_notification` an. Der eigentliche Versand
+(`await client._request(...)`/ein echter `aiohttp`-Call) ist in diesem
+Service **absichtlich nicht vorhanden**, nicht nur auskommentiert — es gibt
+aktuell schlicht keinen Code-Pfad, der einen echten Request losschickt.
+
+**Felder:** `device_id` (Kind-Auswahl über einen Geräte-Selektor dieser
+Integration), `type` (`Illness`/`DayOff`), `first_absent_day`,
+`last_absent_day` (beide Datumsfelder), optional `comment`, `cause`.
+
+**Warum nur Dry-Run, und warum das so bleiben muss, bis mehr verifiziert
+ist:** Pfad, Methode, DTO-Felder (`Type`, `UserId`, `FirstAbsentDay`,
+`LastAbsentDay`, `Comment`, `Cause`) und das Datumsformat
+(`yyyy-MM-dd'T'HH:mm:ss`) sind zweifach unabhängig aus der dekompilierten
+APK verifiziert (siehe `lkos-kita-illness-write-recon.md`). **Nicht**
+verifiziert — weil dafür ein echter Netzwerk-Mitschnitt nötig wäre, der
+bisher nicht gemacht wurde:
+
+1. **Auth-Transport**: ob der Server den Session-Token wirklich per Cookie
+   oder per Header erwartet (siehe `api.py`-Moduldocstring, Punkt 1) — ein
+   genereller, nicht Krankmeldungs-spezifischer offener Punkt, der aber
+   bei einem echten Schreib-Call mit echten Konsequenzen (eine echte
+   Krankmeldung bei der Kita) besonders schwer wiegt.
+2. **Response-Shape**: ob/wie der Server die neu vergebene Absence-`Id`
+   zurückgibt (`AbsenceData` hat laut Dekompilierung selbst kein `Id`-Feld).
+3. **Serverseitiges Pflichtfeld-Verhalten** bei fehlendem `Comment`/`Cause`
+   (400 vs. still akzeptiert) — im UI der Original-App nur clientseitig
+   erzwungen, serverseitig nicht geklärt.
+
+Ein echter Sende-Pfad (der tatsächlich `POST`/`PUT`/`DELETE` an
+`/users/{UserId}/absence` bzw. `/absence/{Id}` schickt) sollte **erst nach
+einem echten HAR-/mitmproxy-Mitschnitt** der offiziellen App beim
+Anlegen/Ändern/Löschen einer echten Krankmeldung gebaut werden — und dann
+weiterhin nie vollautomatisch (immer mit explizitem Bestätigungsschritt
+durch die Nutzerin/den Nutzer), siehe die Einschätzung in Abschnitt
+„Einschätzung für eine spätere Implementierung" des Recon-Dokuments.
+
 ## Entwicklung / Tests
 
 ```bash

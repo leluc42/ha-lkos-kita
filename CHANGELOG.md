@@ -2,6 +2,53 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.16.0] - 2026-12-14
+### Added
+- **Neuer Service `lkos_kita.krankmeldung_dry_run` — EXPERIMENTELL,
+  DRY-RUN-ONLY, sendet NICHTS an die echte API.** Erster Baustein für
+  eine künftige schreibende Krankmeldungs-Automatisierung gegen die
+  private LKOS-Kita-API (`POST /users/{UserId}/absence`,
+  `AbsenceData`-DTO), aber bewusst ohne jeden echten Versand-Code-Pfad:
+  - Felder: `device_id` (Kind-Auswahl über einen Geräte-Selektor dieser
+    Integration), `type` (`Illness`/`DayOff`), `first_absent_day`,
+    `last_absent_day`, optional `comment`, `cause`.
+  - Baut den vollständigen Request (Methode, URL mit der echten `UserId`
+    des gewählten Kindes, Headers inkl. derselben
+    Auth-/Session-Token-Vorbereitung wie bei normalen Lesezugriffen,
+    JSON-Body exakt nach `AbsenceData`-Feldschema) über die neue,
+    synchrone, seiteneffektfreie `LkosKitaApiClient.build_request_preview()`
+    (`api.py`) - spiegelt `_request()`s eigene Vorbereitung, ruft aber
+    niemals `aiohttp`/die echte API.
+  - Ergebnis landet als `persistent_notification`
+    (`LKOS Kita – Krankmeldung (DRY RUN, nichts gesendet)`), deutlich als
+    Dry-Run gekennzeichnet, Session-Token im angezeigten Header redacted.
+    Bewusst keine Sensor-Attribut-Variante: ein einmaliges Service-
+    Ergebnis ist kein laufend zu beobachtender Zustand, eine Notification
+    ist die etabliertere HA-Konvention für "Ergebnis einer einzelnen
+    Aktion anzeigen".
+  - Mehrkind-Fall: jedes Kind hat sein eigenes HA-Gerät
+    (legacy/`entry_id`, weitere Kinder `entry_id_{child_id}`); die
+    Sammel-Übersicht (`entry_id_aggregate`) wird explizit abgelehnt
+    (`ServiceValidationError`), da sie kein echtes Kind ist.
+  - Fehlende Pflichtfelder (Schema-Validierung), ungültige Datumsformate,
+    `last_absent_day` vor `first_absent_day`, unbekannte/ungültige
+    `device_id` -> jeweils ein klarer `ServiceValidationError`, nie ein
+    stiller Fehlschlag.
+  - Grund: Die Schreib-Endpunkte (`POST/PUT/DELETE .../absence`) sind nur
+    aus zweifach verifizierter APK-Dekompilierung bekannt
+    (`lkos-kita-illness-write-recon.md`), nie gegen die echte API
+    getestet. Auth-Transport (Cookie vs. Header) und die reale
+    Response-Shape (Rückgabe der neuen Absence-Id) sind NICHT durch einen
+    echten Netzwerk-Mitschnitt verifiziert. Ein echter Sende-Pfad folgt
+    erst nach einem HAR-/mitmproxy-Mitschnitt, siehe README Abschnitt
+    "Experimentelle Krankmeldung (Dry-Run)".
+  - Tests (`tests/test_services.py`, 19 neue Tests): korrekte
+    Payload-Struktur/Feldnamen/Typen, kein echter HTTP-Call (per
+    `aiohttp`-Session-Mock verifiziert, der bei jedem `request()`-Aufruf
+    den Test fehlschlagen lässt), Mehrkind-UserId-Auflösung,
+    Aggregat-Geräte-Ablehnung, alle Fehlerfälle oben, sowie
+    Service-Registrierung idempotent über mehrere Config Entries hinweg.
+
 ## [0.15.0] - 2026-12-14
 ### Changed
 - **"Letzte Nachricht" (`last_message`) setzt sich jetzt taeglich

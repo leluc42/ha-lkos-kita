@@ -255,6 +255,40 @@ class LkosKitaApiClient:
             _LOGGER.debug("x- %s %s network error: %s", method, url, err, exc_info=True)
             raise LkosKitaApiError(f"Network error calling {path}: {err}") from err
 
+    def build_request_preview(
+        self,
+        method: str,
+        path: str,
+        json_body: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Build a full request (URL, method, headers, body) WITHOUT sending it.
+
+        DRY-RUN BUILDING BLOCK - deliberately mirrors ``_request()``'s own
+        preparation (same ``_build_headers()``, same ``f"{BASE_URL}{path}"``
+        URL construction) so the preview is byte-for-byte what a real call
+        would send, but returns a plain dict instead of ever calling
+        ``self._session.request(...)``. No network I/O happens here, no
+        exception handling for HTTP status codes is needed, and the method
+        is synchronous on purpose (no ``await``) to make "this never talks
+        to the network" obvious at the call site.
+
+        Used by ``services.py``'s ``krankmeldung_dry_run`` service (see
+        README section "Experimentelle Krankmeldung (Dry-Run)"). This must
+        NEVER be wired to an actual ``self._session.request(...)`` call
+        without first verifying the real auth transport (cookie vs.
+        header, see module docstring point 1) and response shape against
+        a genuine HAR/mitmproxy capture - the write endpoints themselves
+        are derived from decompiled code only, never exercised live.
+        """
+        return {
+            "method": method.upper(),
+            "url": f"{BASE_URL}{path}",
+            "headers": self._build_headers(),
+            "params": params,
+            "body": json_body,
+        }
+
     # ------------------------------------------------------------------
     # Auth flow (see instance-trust analysis doc for the full 6-step flow)
     # ------------------------------------------------------------------
