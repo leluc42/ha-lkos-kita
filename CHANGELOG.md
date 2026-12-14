@@ -2,6 +2,15 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.16.4] - 2026-12-14
+### Changed
+- README.md rein handwerklich/optisch überarbeitet (keine inhaltlichen
+  Änderungen): Badges (HACS, GitHub-Release, CI-Status, Lizenz) ergänzt,
+  kurze Tagline vor den Disclaimer gesetzt, Inhaltsverzeichnis mit
+  Anker-Links ergänzt (Datei > 150 Zeilen), konsistente H1/H2/H3-Hierarchie,
+  Entity-Listen in Tabellen (Entity | Beschreibung | Seit) überführt,
+  Codeblock-Sprachannotationen vereinheitlicht (` ```bash `, ` ```text `).
+
 ## [0.16.3] - 2026-12-14
 ### Changed
 - CI-Workflow (`.github/workflows/tests.yml`) nachgezogen: läuft die volle

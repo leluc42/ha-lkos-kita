@@ -1,7 +1,14 @@
 # HA LKOS Kita (inoffiziell)
 
 Home-Assistant-Custom-Integration für die Kita-App **"LK Osnabrück Kita"**
-(Betreiber: LK Osnabrück, technische Basis: Assemble/Nemborn).
+(Betreiber: LK Osnabrück, technische Basis: Assemble/Nemborn) – bildet
+Essensplan, Tagesbericht, Tagesjournal, Nachrichten, Anwesenheit und
+Kalendertermine als HA-Entities ab.
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
+[![GitHub Release](https://img.shields.io/github/v/release/leluc42/ha-lkos-kita)](https://github.com/leluc42/ha-lkos-kita/releases)
+[![Tests](https://github.com/leluc42/ha-lkos-kita/actions/workflows/tests.yml/badge.svg)](https://github.com/leluc42/ha-lkos-kita/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > ⚠️ **Rechtlicher Disclaimer**
 >
@@ -22,6 +29,27 @@ Home-Assistant-Custom-Integration für die Kita-App **"LK Osnabrück Kita"**
 > - Der Autor steht in keiner Verbindung zu LK Osnabrück, Assemble oder
 >   Nemborn.
 
+## Inhaltsverzeichnis
+
+- [Was macht die Integration?](#was-macht-die-integration)
+  - [Entities pro Kind](#entities-pro-kind)
+  - [Entities account-weit / Aggregat](#entities-account-weit--aggregat)
+  - [Kalender-Entität](#kalender-entität)
+  - [Mehrkind-Support](#mehrkind-support)
+- [Installation](#installation)
+  - [Über HACS (empfohlen)](#über-hacs-empfohlen)
+  - [Manuell](#manuell)
+- [Einrichtung](#einrichtung)
+- [Was beim ersten echten Setup noch zu verifizieren ist](#was-beim-ersten-echten-setup-noch-zu-verifizieren-ist)
+- [Icon / Logo](#icon--logo)
+- [Experimentelle Krankmeldung (Dry-Run)](#experimentelle-krankmeldung-dry-run)
+- [Breaking Changes / Migration-Hinweise](#breaking-changes--migration-hinweise)
+- [Entwicklung / Tests](#entwicklung--tests)
+- [Architektur](#architektur)
+- [Verwaiste Entities nach dem Archiv-Filter-Fix manuell entfernen](#verwaiste-entities-nach-dem-archiv-filter-fix-05x--aktuell-manuell-entfernen)
+- [Verwaistes Gerät über die HA-UI löschen](#verwaistes-gerät-über-die-ha-ui-löschen)
+- [Lizenz](#lizenz)
+
 ## Was macht die Integration?
 
 Sie meldet sich mit deinen bestehenden App-Zugangsdaten an der privaten API
@@ -36,53 +64,30 @@ Für **jedes** aktive (nicht-archivierte) Kind wird ein eigenes HA-Device
 mit folgenden Entities angelegt (siehe [Mehrkind-Support](#mehrkind-support)
 unten):
 
-- **`mealplan_today`** ("Essensplan heute") – State `verfügbar`/`unknown`
-  je nachdem, ob für heute ein Essensplan-Eintrag existiert; strukturierte
-  Details (Titel, Mahlzeiten, Anhänge, …) im `extra_state_attributes`,
-  voller Payload im Attribut `raw`.
-- **`diary_today`** ("Tagesbericht heute") – analog zu `mealplan_today`,
-  für den freitextlichen Tagesbericht (Diary) der Erzieher:innen.
-- **`essensplan_text`** ("Essensplan Text") – *seit 0.14.0*: State ist der
-  heutige Menütext selbst (auf 255 Zeichen gekürzt), voller Text im
-  Attribut `full_text` (`truncated: true/false`). Ergänzt `mealplan_today`,
-  ohne dessen State-Vertrag zu ändern (siehe
-  [Breaking Changes](#breaking-changes--migration-hinweise) unten).
-- **`tagesbericht_text`** ("Tagesbericht Text") – *seit 0.14.0*: dasselbe
-  Muster für den Tagesbericht-Inhalt.
-- **`daily_journal`** ("Tagesjournal") – *seit 0.8.0*: State = Anzahl der
-  Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via
-  `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`.
-  Eigenständiges Feature, überschneidet sich nicht mit `diary_today`.
-- **`last_journal_event`** ("Letztes Tagesjournal-Ereignis") – *seit
-  0.11.0*: kurze, lesbare Zusammenfassung des zeitlich neuesten
-  Tagesjournal-Ereignisses (z.B. `Frühstück - gut`,
-  `Wickeln (Stuhlgang) - gut`).
-- **`daily_messages`** ("Tagesmitteilungen") – State = Anzahl der
-  Tagesmitteilungen der Erzieher:innen; seit **0.8.1** zusätzlich das
-  Attribut `messages` mit der vollständigen Liste der einzelnen
-  Mitteilungen (`text`, `timestamp`, `sender`, `source`).
-- **`last_message`** ("Letzte Nachricht") – *seit 0.10.0*: State ist der
-  Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl),
-  voller Text im Attribut `full_text`. Seit **0.15.0** zählt dafür nur
-  noch eine Mitteilung von **heute** – der Sensor setzt sich also täglich
-  automatisch zurück (`unknown`, wenn heute noch keine Nachricht
-  eingetroffen ist); `daily_messages` zählt unverändert weiter alle
-  Nachrichten über alle Tage.
-- **`unread_mail`** ("Ungelesene Nachrichten") – Anzahl ungelesener
-  Nachrichten.
-- **`attendance_status`** ("Anwesenheitsstatus") – Check-in/Check-out-Status
-  des Kindes.
-- **`calendar.*`** – *seit 0.4.0*, siehe [Kalender-Entität](#kalender-entität)
-  unten.
+| Entity | Beschreibung | Seit |
+| --- | --- | --- |
+| `mealplan_today` ("Essensplan heute") | State `verfügbar`/`unknown` je nachdem, ob für heute ein Essensplan-Eintrag existiert; strukturierte Details (Titel, Mahlzeiten, Anhänge, …) im `extra_state_attributes`, voller Payload im Attribut `raw`. | – |
+| `diary_today` ("Tagesbericht heute") | Analog zu `mealplan_today`, für den freitextlichen Tagesbericht (Diary) der Erzieher:innen. | – |
+| `essensplan_text` ("Essensplan Text") | State ist der heutige Menütext selbst (auf 255 Zeichen gekürzt), voller Text im Attribut `full_text` (`truncated: true/false`). Ergänzt `mealplan_today`, ohne dessen State-Vertrag zu ändern (siehe [Breaking Changes](#breaking-changes--migration-hinweise)). | 0.14.0 |
+| `tagesbericht_text` ("Tagesbericht Text") | Dasselbe Muster für den Tagesbericht-Inhalt. | 0.14.0 |
+| `daily_journal` ("Tagesjournal") | State = Anzahl der Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`. Eigenständiges Feature, überschneidet sich nicht mit `diary_today`. | 0.8.0 |
+| `last_journal_event` ("Letztes Tagesjournal-Ereignis") | Kurze, lesbare Zusammenfassung des zeitlich neuesten Tagesjournal-Ereignisses (z.B. `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`). | 0.11.0 |
+| `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |
+| `last_message` ("Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.15.0 zählt dafür nur noch eine Mitteilung von **heute** – der Sensor setzt sich also täglich automatisch zurück (`unknown`, wenn heute noch keine Nachricht eingetroffen ist); `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (Tages-Reset seit 0.15.0) |
+| `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
+| `attendance_status` ("Anwesenheitsstatus") | Check-in/Check-out-Status des Kindes. | – |
+| `calendar.*` | Siehe [Kalender-Entität](#kalender-entität) unten. | 0.4.0 |
 
 ### Entities account-weit / Aggregat
 
-- **Aggregat-Device "Alle Kinder (Übersicht)"** – *seit 0.6.0*: fasst über
-  alle aktuell aktiven Kinder zusammen, auch schon sinnvoll bei nur einem
-  Kind:
-  - `active_children_count` ("Anzahl aktiver Kinder")
-  - `total_daily_messages` ("Gesamt Tagesmitteilungen (alle Kinder)")
-  - `checked_in_children_count` ("Anzahl eingecheckter Kinder")
+Das **Aggregat-Device "Alle Kinder (Übersicht)"** fasst über alle aktuell
+aktiven Kinder zusammen, auch schon sinnvoll bei nur einem Kind:
+
+| Entity | Beschreibung | Seit |
+| --- | --- | --- |
+| `active_children_count` ("Anzahl aktiver Kinder") | Anzahl der aktuell aktiven (nicht-archivierten) Kinder im Account. | 0.6.0 |
+| `total_daily_messages` ("Gesamt Tagesmitteilungen (alle Kinder)") | Summe aller Tagesmitteilungen über alle Kinder hinweg. | 0.6.0 |
+| `checked_in_children_count` ("Anzahl eingecheckter Kinder") | Anzahl der Kinder, die aktuell eingecheckt sind. | 0.6.0 |
 
 `mealplan_today`/`diary_today`/`essensplan_text`/`tagesbericht_text` sind
 inhaltlich account-weit identisch (die zugrunde liegende API kennt für
@@ -148,12 +153,14 @@ lokales Icon.
 3. Danach ist die Instanz dauerhaft freigegeben - künftige Neustarts/Reloads
    brauchen keinen erneuten Code.
 
-## ⚠️ Was beim ersten echten Setup noch zu verifizieren ist
+## Was beim ersten echten Setup noch zu verifizieren ist
 
-Diese Integration basiert auf **statischer Code-Analyse** der Android-APK und
-einem einzigen Live-Testlauf, der den Login nicht vollständig durchlaufen
-konnte (siehe `docs/recon/` für die vollständigen Recon-Notizen). Konkret
-offen:
+> ⚠️ Diese Integration basiert auf **statischer Code-Analyse** der Android-APK
+> und einem einzigen Live-Testlauf, der den Login nicht vollständig
+> durchlaufen konnte (siehe `docs/recon/` für die vollständigen
+> Recon-Notizen).
+
+Konkret offen:
 
 1. **Header vs. Cookie für den `SessionToken`** (größte Unsicherheit): Die
    App setzt nie einen expliziten `Authorization`-Header; der Client in
@@ -222,7 +229,7 @@ offen:
 `res/mipmap-xxxhdpi-v4/ic_launcher.webp`, höchste in der APK verfügbare
 Auflösung, nach PNG konvertiert).
 
-**Was seit 0.7.0 technisch wirklich funktioniert:**
+### Was seit 0.7.0 technisch wirklich funktioniert
 
 - Seit **Home Assistant Core 2026.3** gibt es die ["Brands Proxy
   API"](https://contributors.home-assistant.io/blog/2026/02/24/brands-proxy-api/):
@@ -243,9 +250,9 @@ Auflösung, nach PNG konvertiert).
   (`version`) hochgezählt werden (bereits in 0.7.0 geschehen) - sonst wird ein
   evtl. gecachter Integrationsstand ohne das Bild weiterverwendet.
 
-**Warum ein `icon.png` direkt im Integrations-Ordner (vor 0.7.0) NIE
-aufgegriffen wurde - das war kein Bug, sondern erwartetes Verhalten vor
-2026.3:**
+### Warum ein `icon.png` direkt im Integrations-Ordner (vor 0.7.0) nie aufgegriffen wurde
+
+Das war kein Bug, sondern erwartetes Verhalten vor 2026.3:
 
 - Vor der Brands-Proxy-API bezog HA Integrations-Icons ausschließlich aus dem
   zentralen, separat gepflegten
@@ -272,7 +279,7 @@ und wird hier ausschließlich zur **Wiedererkennung innerhalb von Home
 Assistant** für Nutzer der inoffiziellen Integration verwendet - siehe den
 Disclaimer oben.
 
-## 🧪 Experimentelle Krankmeldung (Dry-Run)
+## Experimentelle Krankmeldung (Dry-Run)
 
 > ⚠️ **EXPERIMENTELL, DRY-RUN-ONLY — es wird NICHTS an die echte API gesendet.**
 
@@ -350,7 +357,7 @@ Sie beweisen **nicht**, dass die echten Response-Felder exakt so aussehen.
 
 ## Architektur
 
-```
+```text
 custom_components/lkos_kita/
 ├── __init__.py        # Setup/Unload des Config Entry + Device-Removal-Hook
 ├── api.py             # HTTP-Client für apilkos.nemborn.com
@@ -400,7 +407,7 @@ nicht erreichbares Zusatz-Kind-Device mitreißen. Das Risiko einer
 versehentlichen Löschung echter Daten wiegt schwerer als der Komfort
 einer automatischen Bereinigung - deshalb hier die manuelle Anleitung:
 
-**So entfernst du die verwaisten Entities in der HA-UI:**
+### So entfernst du die verwaisten Entities in der HA-UI
 
 1. **Einstellungen → Geräte & Dienste → Entitäten**
 2. Oben rechts nach **"Nicht verfügbar"** filtern (oder den Integrations-
@@ -436,7 +443,7 @@ Dienste → Geräte → (Gerät) → Löschen** entfernen, wenn HA es als entfer
 anbietet - vorher scheiterte das immer mit "Config entry does not support
 device removal", weil der Hook komplett fehlte.
 
-**Wie die Integration entscheidet, ob ein Gerät entfernt werden darf:**
+### Wie die Integration entscheidet, ob ein Gerät entfernt werden darf
 
 HA ruft den Hook erst auf, wenn der Nutzer den Löschvorgang in der UI bereits
 bestätigt hat. Die Integration selbst prüft dann zusätzlich, sicherheitshalber,
