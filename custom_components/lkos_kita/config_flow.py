@@ -26,7 +26,13 @@ from typing import Any
 import aiohttp
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import (
@@ -40,12 +46,16 @@ from .const import (
     CONF_INSTANCE_GUID,
     CONF_PASSWORD,
     CONF_SESSION_TOKEN,
+    CONF_UPDATE_INTERVAL_MINUTES,
     CONF_USERNAME,
+    DEFAULT_UPDATE_INTERVAL_MINUTES,
     DOMAIN,
     ERR_CANNOT_CONNECT,
     ERR_INVALID_AUTH,
     ERR_INVALID_OTP,
     ERR_UNKNOWN,
+    MAX_UPDATE_INTERVAL_MINUTES,
+    MIN_UPDATE_INTERVAL_MINUTES,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,6 +74,51 @@ STEP_OTP_SCHEMA = vol.Schema(
 )
 
 
+def _options_schema(current_interval: int) -> vol.Schema:
+    """Build the options-flow schema, prefilled with the current interval.
+
+    ``current_interval`` is the poll interval (in minutes) already in
+    effect - either a previously-saved option, or
+    DEFAULT_UPDATE_INTERVAL_MINUTES for a config entry that has never had
+    the option set. Bounds (5-240 min) are enforced here so an out-of-range
+    value can never be submitted via the UI.
+    """
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_UPDATE_INTERVAL_MINUTES, default=current_interval
+            ): vol.All(
+                vol.Coerce(int),
+                vol.Range(min=MIN_UPDATE_INTERVAL_MINUTES, max=MAX_UPDATE_INTERVAL_MINUTES),
+            ),
+        }
+    )
+
+
+class LkosKitaOptionsFlowHandler(OptionsFlow):
+    """Lets the user change the poll interval from the \"Configure\" cog.
+
+    A single step (`init`) showing one numeric field. Saving writes the
+    value into ``config_entry.options`` via ``async_create_entry`` - HA's
+    options-flow manager then fires the ``update_listener`` registered in
+    __init__.py, which reloads the config entry so the new interval takes
+    effect immediately (see coordinator.py for how it is read back).
+    """
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        current_interval = self.config_entry.options.get(
+            CONF_UPDATE_INTERVAL_MINUTES, DEFAULT_UPDATE_INTERVAL_MINUTES
+        )
+        return self.async_show_form(
+            step_id="init", data_schema=_options_schema(current_interval)
+        )
+
+
 class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the multi-step login for the private LKOS Kita API."""
 
@@ -74,6 +129,12 @@ class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN):
         self._password: str | None = None
         self._client: LkosKitaApiClient | None = None
         self._session: aiohttp.ClientSession | None = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> LkosKitaOptionsFlowHandler:
+        """Entry point for the "Configure"/Options cog in the HA UI."""
+        return LkosKitaOptionsFlowHandler()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

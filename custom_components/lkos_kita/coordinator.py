@@ -11,11 +11,32 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
-from .const import CONF_SESSION_TOKEN, DEFAULT_UPDATE_INTERVAL, DOMAIN
+from .const import (
+    CONF_SESSION_TOKEN,
+    CONF_UPDATE_INTERVAL_MINUTES,
+    DEFAULT_UPDATE_INTERVAL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]
+
+
+def _update_interval_from_options(entry: LkosKitaConfigEntry) -> timedelta:
+    """Poll interval from ``entry.options``, falling back to the default.
+
+    Existing config entries created before this option existed have no
+    ``update_interval_minutes`` key in ``options`` at all - ``dict.get``
+    on it then returns ``None`` (NOT the key itself with a None value),
+    so those installations keep polling at DEFAULT_UPDATE_INTERVAL (15
+    min) exactly as before, until the user actively sets the option via
+    the options flow (see config_flow.py).
+    """
+    minutes = entry.options.get(CONF_UPDATE_INTERVAL_MINUTES)
+    if minutes is None:
+        return DEFAULT_UPDATE_INTERVAL
+    return timedelta(minutes=minutes)
 
 
 class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -29,7 +50,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER,
             name=DOMAIN,
             config_entry=entry,
-            update_interval=DEFAULT_UPDATE_INTERVAL,
+            update_interval=_update_interval_from_options(entry),
         )
         self.client = client
         self._user_id: int | None = None

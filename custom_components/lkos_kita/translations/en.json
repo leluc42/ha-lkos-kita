@@ -26,5 +26,16 @@
     "abort": {
       "already_configured": "This account is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Poll interval",
+        "description": "How often (in minutes) should the integration fetch new data from the LK Osnabrück Kita API? Takes effect once saved - existing installations keep the previous default of 15 minutes unchanged.",
+        "data": {
+          "update_interval_minutes": "Poll interval (minutes)"
+        }
+      }
+    }
   }
 }

@@ -38,6 +38,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
 
     entry.runtime_data = coordinator
 
+    # Re-create the coordinator (picking up the new update_interval) whenever
+    # the user saves the options flow (see config_flow.py) - HA calls any
+    # listener registered here on every options change, and
+    # async_reload_entry below tears down + re-runs async_setup_entry, which
+    # re-reads entry.options via coordinator.py's
+    # _update_interval_from_options(). add_update_listener returns an
+    # unsub callback; nothing here currently needs to call it (the listener
+    # lives for the entry's lifetime, same as everything else set up here).
+    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+
     # Hass-wide (not per-entry) services, e.g. the DRY-RUN-only
     # krankmeldung_dry_run service (see services.py) - idempotent so a
     # second account/config entry does not try to double-register it.
@@ -45,6 +55,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def async_reload_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> None:
+    """Reload the config entry after its options change.
+
+    Registered as the update_listener in async_setup_entry above. HA's
+    options-flow manager calls every registered update_listener after
+    async_create_entry() on the options flow saves new data to
+    entry.options - this then triggers the full
+    async_unload_entry -> async_setup_entry cycle so a changed poll
+    interval takes effect immediately instead of only after the next
+    HA restart.
+    """
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> bool:

@@ -26,5 +26,16 @@
     "abort": {
       "already_configured": "Dieses Konto ist bereits konfiguriert."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abfrageintervall",
+        "description": "Wie oft (in Minuten) soll die Integration neue Daten von der LK-Osnabrück-Kita-API abrufen? Gilt erst nach dem Speichern - bestehende Installationen bleiben ohne Änderung beim bisherigen Standardwert von 15 Minuten.",
+        "data": {
+          "update_interval_minutes": "Abfrageintervall (Minuten)"
+        }
+      }
+    }
   }
 }

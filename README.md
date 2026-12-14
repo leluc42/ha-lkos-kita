@@ -153,6 +153,11 @@ lokales Icon.
 3. Danach ist die Instanz dauerhaft freigegeben - künftige Neustarts/Reloads
    brauchen keinen erneuten Code.
 
+Das Abfrageintervall (Standard: 15 Minuten) lässt sich anschließend unter
+**Einstellungen → Geräte & Dienste → LK Osnabrück Kita → Konfigurieren**
+zwischen 5 und 240 Minuten anpassen; bestehende Installationen bleiben ohne
+weiteres Zutun beim bisherigen 15-Minuten-Standard.
+
 ## Was beim ersten echten Setup noch zu verifizieren ist
 
 > ⚠️ Diese Integration basiert auf **statischer Code-Analyse** der Android-APK

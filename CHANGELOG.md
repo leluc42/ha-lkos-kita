@@ -2,6 +2,23 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.17.0] - 2026-12-14
+### Added
+- Options Flow: das Poll-/Abfrageintervall ist jetzt über die normale HA-UI
+  (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita → Konfigurieren**)
+  einstellbar, statt nur per Code-Änderung an der fest einkompilierten
+  Konstante `DEFAULT_UPDATE_INTERVAL` in `const.py`. Zahlenfeld zwischen 5
+  und 240 Minuten (Validierung via `vol.Range`), Default 15 Minuten.
+  `coordinator.py` liest den Wert aus `config_entry.options` mit Fallback
+  auf `DEFAULT_UPDATE_INTERVAL`, wenn die Option (noch) nicht gesetzt ist -
+  bestehende Installationen bleiben dadurch ohne jegliches Zutun beim
+  bisherigen 15-Minuten-Standard. `__init__.py` registriert einen
+  `update_listener` (`async_reload_entry`), der den Config Entry bei einer
+  Options-Änderung automatisch neu lädt, damit ein neues Intervall sofort
+  (ohne HA-Neustart) wirkt. Übersetzungen (`strings.json`,
+  `translations/de.json`, `translations/en.json`) für das neue
+  Options-Formular ergänzt.
+
 ## [0.16.4] - 2026-12-14
 ### Changed
 - README.md rein handwerklich/optisch überarbeitet (keine inhaltlichen

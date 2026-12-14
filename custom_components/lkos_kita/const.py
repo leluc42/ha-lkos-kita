@@ -34,7 +34,15 @@ CONF_INSTANCE_GUID = "instance_guid"
 CONF_SESSION_TOKEN = "session_token"
 
 # --- Options ---
+# Fallback used until a config entry has no update-interval option set yet
+# (new installs default to this via the options-flow schema's own default;
+# existing installs without the option simply keep polling at this rate -
+# see coordinator.py).
 DEFAULT_UPDATE_INTERVAL = timedelta(minutes=15)
+DEFAULT_UPDATE_INTERVAL_MINUTES = 15
+CONF_UPDATE_INTERVAL_MINUTES = "update_interval_minutes"
+MIN_UPDATE_INTERVAL_MINUTES = 5
+MAX_UPDATE_INTERVAL_MINUTES = 240
 
 # --- Config flow step ids ---
 STEP_USER = "user"

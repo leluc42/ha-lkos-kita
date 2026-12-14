@@ -51,22 +51,70 @@ class ConfigFlow:
         pass
 
     def async_show_form(self, step_id, data_schema, errors=None):
-        return ConfigFlowResult({"type": "form", "step_id": step_id, "errors": errors or {}})
+        return ConfigFlowResult(
+            {
+                "type": "form",
+                "step_id": step_id,
+                "data_schema": data_schema,
+                "errors": errors or {},
+            }
+        )
 
     def async_create_entry(self, title, data):
         return ConfigFlowResult({"type": "create_entry", "title": title, "data": data})
 
 
 class ConfigEntry:
-    def __init__(self, data, entry_id="test_entry"):
+    def __init__(self, data, entry_id="test_entry", options=None):
         self.data = data
         self.entry_id = entry_id
         self.runtime_data = None
+        self.options = options or {}
+        self._on_unload: list = []
+        self._update_listeners: list = []
+
+    def async_on_unload(self, func):
+        self._on_unload.append(func)
+        return func
+
+    def add_update_listener(self, listener):
+        self._update_listeners.append(listener)
+
+        def _unsub():
+            if listener in self._update_listeners:
+                self._update_listeners.remove(listener)
+
+        return _unsub
+
+
+class OptionsFlow:
+    """Minimal stand-in for homeassistant.config_entries.OptionsFlow.
+
+    Real HA injects ``config_entry`` onto the instance before calling any
+    step (see config_entries.py's OptionsFlowManager); tests do the same
+    (``handler.config_entry = entry``) before calling async_step_init.
+    """
+
+    config_entry: "ConfigEntry"
+
+    def async_show_form(self, step_id, data_schema, errors=None):
+        return ConfigFlowResult(
+            {
+                "type": "form",
+                "step_id": step_id,
+                "data_schema": data_schema,
+                "errors": errors or {},
+            }
+        )
+
+    def async_create_entry(self, title="", data=None):
+        return ConfigFlowResult({"type": "create_entry", "title": title, "data": data})
 
 
 ha_config_entries.ConfigFlow = ConfigFlow
 ha_config_entries.ConfigFlowResult = ConfigFlowResult
 ha_config_entries.ConfigEntry = ConfigEntry
+ha_config_entries.OptionsFlow = OptionsFlow
 sys.modules["homeassistant.config_entries"] = ha_config_entries
 
 
@@ -179,6 +227,16 @@ class FakeConfigEntriesManager:
         """
         return self._entries.get(entry_id)
 
+    async def async_reload(self, entry_id):
+        """Minimal stand-in for ``hass.config_entries.async_reload``.
+
+        Real HA unloads then re-runs ``async_setup_entry`` for the entry.
+        Tests assert against this call happening (e.g. via a stub/mock
+        assigned over this method) rather than a full reload cycle, since
+        the fake harness here has no platform-forwarding to tear down.
+        """
+        return None
+
 
 class HomeAssistant:
     def __init__(self):
@@ -189,6 +247,14 @@ class HomeAssistant:
 
 ha_core.HomeAssistant = HomeAssistant
 ha_core.ServiceCall = ServiceCall
+
+
+def callback(func):
+    """No-op stand-in for homeassistant.core.callback."""
+    return func
+
+
+ha_core.callback = callback
 sys.modules["homeassistant.core"] = ha_core
 
 ha_device_registry_for_init = types.ModuleType("homeassistant.helpers.device_registry")
