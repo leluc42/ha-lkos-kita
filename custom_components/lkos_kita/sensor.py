@@ -390,7 +390,7 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
 
 
 class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
-    """Per-child sensor whose state is the TEXT of the newest message.
+    """Per-child sensor whose state is the TEXT of today's newest message.
 
     Deliberately a separate entity class next to (not instead of) the
     existing ``daily_messages`` counter sensor: that one keeps its state
@@ -399,11 +399,23 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
     (``daily_messages``) - no additional API call - and exposes the
     newest single message instead.
 
+    Resets daily (0.15.0): only a message whose timestamp falls on
+    TODAY (``date.today()``) is ever considered - an older message
+    (even just from yesterday) must NOT keep showing as "the last
+    message" once a new day has started. Filtering happens on every
+    access (``_newest_message()``), which HA re-evaluates on every
+    coordinator poll (every 15 minutes, see coordinator.py
+    DEFAULT_UPDATE_INTERVAL) - so this naturally re-assesses across
+    midnight with no extra timer/listener needed. A message with no
+    parseable timestamp can never be confirmed as "today's", so it is
+    excluded rather than guessed to be current.
+
     State is the message text, truncated to HA's 255-character state
     limit; the untruncated text is always available as the ``full_text``
-    attribute, so nothing is ever lost. With no messages at all (empty
-    list, missing key, malformed payload) the state is ``None`` -> HA
-    shows ``unknown`` - and the attributes are empty.
+    attribute, so nothing is ever lost. With no message from today at
+    all (empty list, missing key, malformed payload, or only
+    older/undated messages) the state is ``None`` -> HA shows
+    ``unknown`` - and the attributes are empty.
     """
 
     @property
@@ -441,7 +453,8 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
     def _newest_message(self) -> dict[str, Any] | None:
         data = self.coordinator.data or {}
         raw = self._child_payload(data, "daily_messages")
-        return _pick_newest_message(_extract_messages(raw))
+        todays_messages = _filter_messages_for_today(_extract_messages(raw))
+        return _pick_newest_message(todays_messages)
 
 
 class LkosKitaLastJournalEventSensor(LkosKitaChildEntityBase):
@@ -1004,6 +1017,38 @@ def _parse_timestamp(value: Any) -> datetime | None:
     if parsed.tzinfo is not None:
         parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
     return parsed
+
+
+def _message_date(message: dict[str, Any]) -> date | None:
+    """Calendar date (no time) of a message's parsed ``timestamp``.
+
+    Returns ``None`` when the timestamp is missing/unparseable - used
+    by :func:`_filter_messages_for_today` to decide whether a message
+    can be confirmed as "today's" at all (see that docstring).
+    """
+    parsed = _parse_timestamp(message.get("timestamp"))
+    return parsed.date() if parsed is not None else None
+
+
+def _filter_messages_for_today(
+    messages: list[dict[str, Any]], today: date | None = None
+) -> list[dict[str, Any]]:
+    """Keep only messages whose timestamp falls on ``today``.
+
+    Used by :class:`LkosKitaLastMessageSensor` (0.15.0) so the "Letzte
+    Nachricht" sensor resets daily: an older message (e.g. from
+    yesterday) must never keep showing as the newest one once a new
+    day has started. ``today`` defaults to ``date.today()`` and is
+    overridable for deterministic tests, matching the convention used
+    by ``_pick_todays_meal()``.
+
+    A message with no parseable timestamp is dropped - there is no way
+    to confirm it is from today, so (unlike ``_pick_newest_message()``'s
+    own undated-fallback-to-first-entry behavior, which this function
+    runs BEFORE) it must not be guessed to be current.
+    """
+    reference = today or date.today()
+    return [message for message in messages if _message_date(message) == reference]
 
 
 def _pick_newest_message(messages: list[dict[str, Any]]) -> dict[str, Any] | None:

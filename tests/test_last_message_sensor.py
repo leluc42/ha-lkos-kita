@@ -10,6 +10,14 @@ the chronologically newest single message:
   ``messages`` attribute entries) + full_text/truncated
 - no messages -> state None (HA: "unknown"), attributes {}
 
+Daily reset (0.15.0): only a message whose timestamp falls on TODAY
+counts - an older message (even just from yesterday) must not keep
+showing as "the last message" once a new day has started. Most tests
+below therefore freeze "today" via monkeypatching ``sensor.date`` (same
+convention as ``_pick_todays_meal()``'s tests) to match their fixture
+timestamps; :class:`TestLastMessageSensorDailyReset` covers the reset
+behavior itself.
+
 The real dailymessages payload has never been inspected with actual
 entries (only state=11 i.e. a count was observed live), so the shapes
 here follow the decompiled DailyMessage model and every code path must
@@ -43,6 +51,17 @@ def _make_sensor(data, child=None):
         "entryA",
         child=child,
     )
+
+
+def _freeze_today(monkeypatch, year, month, day):
+    """Make sensor.date.today() return a fixed date, for deterministic tests."""
+
+    class _FixedDate(sensor.date):
+        @classmethod
+        def today(cls):
+            return sensor.date(year, month, day)
+
+    monkeypatch.setattr(sensor, "date", _FixedDate)
 
 
 class _FakeEntry:
@@ -115,12 +134,40 @@ class TestPickNewestMessage:
         assert sensor._pick_newest_message(messages)["text"] == "spaeter in der liste"
 
 
+class TestFilterMessagesForToday:
+    """_filter_messages_for_today() - the 0.15.0 daily-reset filter."""
+
+    def test_keeps_only_messages_dated_today(self):
+        messages = [
+            {"text": "gestern", "timestamp": "2026-12-08T10:00:00"},
+            {"text": "heute", "timestamp": "2026-12-09T07:00:00"},
+        ]
+        result = sensor._filter_messages_for_today(messages, today=sensor.date(2026, 12, 9))
+        assert [m["text"] for m in result] == ["heute"]
+
+    def test_undated_message_is_dropped_not_guessed_current(self):
+        messages = [{"text": "ohne datum"}]
+        result = sensor._filter_messages_for_today(messages, today=sensor.date(2026, 12, 9))
+        assert result == []
+
+    def test_date_only_timestamp_matches(self):
+        messages = [{"text": "heute", "timestamp": "2026-12-09"}]
+        result = sensor._filter_messages_for_today(messages, today=sensor.date(2026, 12, 9))
+        assert [m["text"] for m in result] == ["heute"]
+
+    def test_defaults_to_real_today_when_not_overridden(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        messages = [{"text": "heute", "timestamp": "2026-12-09T07:00:00"}]
+        assert sensor._filter_messages_for_today(messages) == messages
+
+
 class TestLastMessageSensorState:
-    def test_multiple_messages_newest_wins(self):
+    def test_multiple_messages_newest_wins(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         raw = [
-            _msg("2026-12-07T09:00:00", "Alte Mitteilung", user_id=1),
+            _msg("2026-12-09T09:00:00", "Fruehere Mitteilung heute", user_id=1),
             _msg("2026-12-09T11:45:00", "Bitte Gummistiefel mitbringen", user_id=2),
-            _msg("2026-12-08T12:00:00", "Mittlere Mitteilung", user_id=3),
+            _msg("2026-12-09T10:00:00", "Mittlere Mitteilung heute", user_id=3),
         ]
         s = _make_sensor({"daily_messages": raw})
         assert s.native_value == "Bitte Gummistiefel mitbringen"
@@ -131,7 +178,8 @@ class TestLastMessageSensorState:
         assert attrs["full_text"] == "Bitte Gummistiefel mitbringen"
         assert attrs["truncated"] is False
 
-    def test_single_message(self):
+    def test_single_message(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         s = _make_sensor({"daily_messages": [_msg("2026-12-09T08:00:00", "Hallo")]})
         assert s.native_value == "Hallo"
 
@@ -146,22 +194,28 @@ class TestLastMessageSensorState:
             assert s.native_value is None
             assert s.extra_state_attributes == {}
 
-    def test_entries_without_usable_text_yield_unknown(self):
+    def test_entries_without_usable_text_yield_unknown(self, monkeypatch):
         # Mirrors DailyMessageFragment.removeEmptyDailyMessages(): an
         # empty Message yields no "text" key at all -> unknown state,
         # but the other fields are still exposed as attributes.
+        _freeze_today(monkeypatch, 2026, 12, 9)
         s = _make_sensor({"daily_messages": [{"Message": "", "UserId": 5, "Date": "2026-12-09"}]})
         assert s.native_value is None
         assert s.extra_state_attributes == {"timestamp": "2026-12-09", "sender": "5"}
 
-    def test_read_flag_passed_through_when_present(self):
+    def test_read_flag_passed_through_when_present(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         raw = [_msg("2026-12-09T08:00:00", "Gelesen?")]
         raw[0]["IsRead"] = False
         s = _make_sensor({"daily_messages": raw})
         assert s.extra_state_attributes["read"] is False
 
     def test_counter_sensor_remains_unchanged(self):
-        """The pre-existing daily_messages sensor must keep state=count."""
+        """The pre-existing daily_messages sensor must keep state=count.
+
+        Unaffected by the 0.15.0 daily-reset filter, which only applies
+        to LkosKitaLastMessageSensor - no monkeypatch needed here.
+        """
         raw = [_msg("2026-12-07T09:00:00", "A"), _msg("2026-12-09T09:00:00", "B")]
         coordinator = _FakeCoordinator({"daily_messages": raw})
         counter = sensor.LkosKitaSensor(
@@ -175,7 +229,8 @@ class TestLastMessageSensorState:
 
 
 class TestLastMessageSensorTruncation:
-    def test_long_text_truncated_to_255_with_full_text_attribute(self):
+    def test_long_text_truncated_to_255_with_full_text_attribute(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         long_text = "A" * 400
         s = _make_sensor({"daily_messages": [_msg("2026-12-09T08:00:00", long_text)]})
         state = s.native_value
@@ -186,15 +241,70 @@ class TestLastMessageSensorTruncation:
         assert len(attrs["full_text"]) == 400
         assert attrs["truncated"] is True
 
-    def test_exactly_255_chars_is_not_flagged_truncated(self):
+    def test_exactly_255_chars_is_not_flagged_truncated(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         text = "B" * 255
         s = _make_sensor({"daily_messages": [_msg("2026-12-09T08:00:00", text)]})
         assert s.native_value == text
         assert s.extra_state_attributes["truncated"] is False
 
-    def test_state_never_exceeds_ha_limit(self):
+    def test_state_never_exceeds_ha_limit(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         s = _make_sensor({"daily_messages": [_msg("2026-12-09T08:00:00", "x" * 5000)]})
         assert len(s.native_value) <= sensor.MAX_STATE_LENGTH
+
+
+class TestLastMessageSensorDailyReset:
+    """0.15.0: only a message dated TODAY may ever become the state."""
+
+    def test_message_from_today_is_shown(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        s = _make_sensor({"daily_messages": [_msg("2026-12-09T08:00:00", "Heutige Nachricht")]})
+        assert s.native_value == "Heutige Nachricht"
+
+    def test_message_only_from_yesterday_is_unknown(self, monkeypatch):
+        """An older message must NOT keep showing once the day has changed."""
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        s = _make_sensor({"daily_messages": [_msg("2026-12-08T20:00:00", "Gestrige Nachricht")]})
+        assert s.native_value is None
+        assert s.extra_state_attributes == {}
+
+    def test_message_from_several_days_ago_is_unknown(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        s = _make_sensor({"daily_messages": [_msg("2026-12-01T08:00:00", "Alte Nachricht")]})
+        assert s.native_value is None
+
+    def test_multiple_messages_today_newest_wins(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        raw = [
+            _msg("2026-12-09T07:00:00", "Fruehe Nachricht heute"),
+            _msg("2026-12-09T18:00:00", "Spaete Nachricht heute"),
+            _msg("2026-12-09T12:00:00", "Mittagsnachricht heute"),
+        ]
+        s = _make_sensor({"daily_messages": raw})
+        assert s.native_value == "Spaete Nachricht heute"
+
+    def test_todays_message_wins_over_older_ones_even_if_older_is_later_in_list(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        raw = [
+            _msg("2026-12-05T23:59:00", "Alte Nachricht, spaet in der Liste"),
+            _msg("2026-12-09T06:00:00", "Heutige Nachricht, frueh in der Liste"),
+        ]
+        s = _make_sensor({"daily_messages": raw})
+        assert s.native_value == "Heutige Nachricht, frueh in der Liste"
+
+    def test_re_evaluates_across_midnight_on_next_coordinator_poll(self, monkeypatch):
+        """No dedicated timer needed: re-reading native_value after the
+        mocked 'today' changes (simulating the next coordinator poll
+        crossing midnight) re-filters and drops yesterday's message."""
+        raw = [_msg("2026-12-09T08:00:00", "Nachricht von gestern aus Sicht von morgen")]
+        s = _make_sensor({"daily_messages": raw})
+
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        assert s.native_value == "Nachricht von gestern aus Sicht von morgen"
+
+        _freeze_today(monkeypatch, 2026, 12, 10)
+        assert s.native_value is None
 
 
 class TestLastMessageSensorMultiChild:
@@ -250,7 +360,8 @@ class TestLastMessageSensorMultiChild:
         }
 
     @pytest.mark.asyncio
-    async def test_each_child_sensor_shows_its_own_newest_message(self):
+    async def test_each_child_sensor_shows_its_own_newest_todays_message(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         entry = _FakeEntry()
         entry.runtime_data = _FakeCoordinator(self._data(), self._children())
         collected = []
@@ -258,10 +369,13 @@ class TestLastMessageSensorMultiChild:
         last = [e for e in collected if isinstance(e, sensor.LkosKitaLastMessageSensor)]
         by_child = {("legacy" if e._child is None else e._child["id"]): e for e in last}
         assert by_child["legacy"].native_value == "Nachricht fuer Max"
+        # Mia's older (2026-12-05) message must be filtered out by the
+        # daily reset; only her today (2026-12-09) message counts.
         assert by_child[100].native_value == "Neue Nachricht fuer Mia"
         assert by_child[100].extra_state_attributes["timestamp"] == "2026-12-09T19:00:00"
 
-    def test_additional_child_reads_nested_payload_only(self):
+    def test_additional_child_reads_nested_payload_only(self, monkeypatch):
+        _freeze_today(monkeypatch, 2026, 12, 9)
         child = {"id": 100, "institution_id": None, "name": "Mia"}
         s = _make_sensor(self._data(), child=child)
         assert s.native_value == "Neue Nachricht fuer Mia"
@@ -269,6 +383,22 @@ class TestLastMessageSensorMultiChild:
         # flat payload.
         s_missing = _make_sensor({"daily_messages": [_msg("2026-12-09T08:00:00", "flat")]}, child=child)
         assert s_missing.native_value is None
+
+    def test_one_child_only_has_an_older_message_other_has_todays(self, monkeypatch):
+        """Mehrkind-Fall of the daily reset: each child's own state must
+        reflect only ITS OWN today-ness, independent of siblings."""
+        _freeze_today(monkeypatch, 2026, 12, 9)
+        data = {
+            "daily_messages": [_msg("2026-12-01T08:00:00", "Alte Nachricht fuer Max")],
+            "children": {
+                "99": {"daily_messages": [_msg("2026-12-01T08:00:00", "Alte Nachricht fuer Max")]},
+                "100": {"daily_messages": [_msg("2026-12-09T08:00:00", "Neue Nachricht fuer Mia")]},
+            },
+        }
+        legacy = _make_sensor(data)
+        mia = _make_sensor(data, child={"id": 100, "institution_id": None, "name": "Mia"})
+        assert legacy.native_value is None
+        assert mia.native_value == "Neue Nachricht fuer Mia"
 
     @pytest.mark.asyncio
     async def test_zero_children_creates_no_last_message_sensor(self):

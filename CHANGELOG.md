@@ -2,6 +2,45 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.15.0] - 2026-12-14
+### Changed
+- **"Letzte Nachricht" (`last_message`) setzt sich jetzt taeglich
+  zurueck**: nur eine Nachricht, deren Timestamp auf den HEUTIGEN Tag
+  faellt, darf noch als State erscheinen. Vorher wurde die zeitlich
+  neueste `dailymessage` ueber ALLE Tage hinweg gezeigt - eine Nachricht
+  von vor ein paar Tagen blieb faelschlich als "letzte Nachricht"
+  stehen, auch wenn an einem neuen Tag noch keine neue Nachricht
+  eingetroffen war.
+  - Neue Funktionen `_message_date()`/`_filter_messages_for_today()`:
+    Filterung anhand `date.today()` (ueberschreibbar fuer Tests, wie
+    bei `_pick_todays_meal()`), angewendet in
+    `LkosKitaLastMessageSensor._newest_message()` VOR der
+    Neueste-Nachricht-Auswahl (`_pick_newest_message()`). Eine
+    Nachricht ohne auswertbaren Timestamp kann nicht als "heutig"
+    bestaetigt werden und wird daher ausgeschlossen (nicht geraten).
+  - Kein zusaetzlicher Mitternachts-Timer/Listener noetig: der
+    Coordinator pollt ohnehin alle 15 Minuten
+    (`DEFAULT_UPDATE_INTERVAL`), was `native_value` bei jedem Poll neu
+    auswertet und damit automatisch ueber Mitternacht hinweg
+    korrigiert.
+  - Keine Nachricht von heute -> State `unknown` (vorher: die letzte
+    bekannte Nachricht, egal von wann). Die bestehende
+    `daily_messages`-Zaehler-Sensor-Logik ist unveraendert (zaehlt
+    weiterhin ALLE Nachrichten, nicht nur die von heute).
+  - `last_journal_event` wurde geprueft, aber NICHT angepasst: seine
+    Datenquelle (`journal`, aus `extract_journal_events()`) basiert auf
+    `calendar_items`, die der Coordinator ausschliesslich fuer den
+    Zeitraum `get_calendar_items(today, today)` abruft (siehe
+    `coordinator.py::_fetch_mealplan_and_diary`) - es kann technisch
+    gar keine Ereignisse von einem anderen Tag als heute enthalten,
+    das Problem existiert dort also nicht.
+  - Tests: Nachricht von heute wird angezeigt, Nachricht nur von
+    gestern/vor mehreren Tagen -> `unknown` trotz Vorhandensein, mehrere
+    Nachrichten von heute -> neueste gewinnt, Mehrkind-Fall (jedes Kind
+    wertet seine eigene Today-Zugehoerigkeit unabhaengig von
+    Geschwistern aus), sowie ein Test, der das Verhalten ueber einen
+    simulierten Tageswechsel hinweg (naechster Coordinator-Poll) prueft.
+
 ## [0.14.0] - 2026-12-14
 ### Changed (Revert)
 - **Revert von 0.13.0: State von `mealplan_today`/`diary_today` ist
