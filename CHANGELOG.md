@@ -2,6 +2,17 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.16.3] - 2026-12-14
+### Changed
+- CI-Workflow (`.github/workflows/tests.yml`) nachgezogen: läuft die volle
+  pytest-Suite bei jedem Push/PR auf `main` (`actions/checkout@v4`,
+  `actions/setup-python@v5`, minimale `permissions: contents: read`, keine
+  Secrets nötig). War bereits in Vorbereitung (siehe 0.11.1-Eintrag), scheiterte
+  am Push bis das gespeicherte GitHub-Token um den `workflow`-Scope erweitert
+  wurde (OAuth-App-Token, Scope-Änderung erforderte Neu-Autorisierung über
+  Settings → Applications → Authorized OAuth Apps, nicht über die
+  "Personal access tokens"-Seite).
+
 ## [0.16.2] - 2026-12-14
 ### Fixed
 - **Kalender-Entität `calendar.lkos_kita_*` zeigte Absence-/InstitutionHoliday-
