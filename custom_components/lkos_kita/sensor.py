@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
@@ -286,10 +286,16 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         if key == "mealplan_today":
             # Account-wide, not per-child (see coordinator.py
             # _fetch_mealplan_and_diary docstring) - identical for every
-            # child's sensor.
-            return _summarize(data.get("mealplan"))
+            # child's sensor. State is TODAY's meal text (see
+            # _pick_todays_meal), not the old generic "verfügbar"
+            # placeholder - _summarize() is kept only for direct-call
+            # test coverage/backward reference, no longer used here.
+            return _truncate_for_state(_pick_todays_meal(data.get("mealplan")))[0]
         if key == "diary_today":
-            return _summarize(data.get("diary"))
+            # Same reasoning as mealplan_today above: state is the
+            # diary's own title/text (see _pick_diary_text), not a
+            # generic placeholder.
+            return _truncate_for_state(_pick_diary_text(data.get("diary")))[0]
         if key == "daily_journal":
             # Distinct from diary_today: individual activity-log events
             # over the day (SleepRegistration/HealthStatus calendar
@@ -338,8 +344,17 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         if key in ("mealplan_today", "diary_today"):
             # Structured fields, best-effort - see _extract_structured()
             # docstring. Falls back to {} on anything unexpected, the
-            # state (native_value/_summarize) is unaffected either way.
+            # state (native_value/_pick_todays_meal/_pick_diary_text) is
+            # unaffected either way.
             attrs.update(_extract_structured(raw))
+            # Same truncate/full_text convention as LkosKitaLastMessageSensor
+            # (see MAX_STATE_LENGTH comment above): the state itself is
+            # capped at HA's 255-char limit, the untruncated text is
+            # always available here too, so nothing is ever lost.
+            text = _pick_todays_meal(raw) if key == "mealplan_today" else _pick_diary_text(raw)
+            if text:
+                attrs["full_text"] = text
+                attrs["truncated"] = len(text) > MAX_STATE_LENGTH
         if key == "daily_messages":
             # Per-message structured list, best-effort - see
             # _extract_messages() docstring. Always a list (possibly
@@ -542,8 +557,86 @@ class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
         return None
 
 
+# Weekday field-name prefixes used by the mealplan payload (index 0 =
+# Monday, matching date.weekday()), and the meal-field priority order
+# for today's state - see _pick_todays_meal() docstring.
+_WEEKDAY_FIELD_NAMES = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+_MEALPLAN_MEAL_ORDER = ("Lunch", "Breakfast", "Dinner", "Afternoon")
+
+
+def _pick_todays_meal(payload: Any, today: date | None = None) -> str | None:
+    """Today's meal text from a full-week mealplan payload, defensively.
+
+    Live-verified shape (since the 0.9.0 Day-wrapper fix): the mealplan
+    payload is a single dict covering the WHOLE week, with per-day,
+    per-meal keys such as ``MondayLunch``/``TuesdayLunch``/.../
+    ``MondayBreakfast``/``MondayDinner``/``MondayAfternoon`` (each a
+    free-text string or ``None``) - not a single-day calendar item. This
+    picks today's weekday (``date.today().weekday()``, overridable via
+    ``today`` for deterministic tests) and returns the first non-null
+    field in the fallback order Lunch -> Breakfast -> Dinner ->
+    Afternoon. Returns ``None`` (-> HA state ``unknown``) if the payload
+    isn't a dict, or today's weekday has no non-null meal at all - never
+    raises.
+    """
+    if not isinstance(payload, dict):
+        return None
+    day_name = _WEEKDAY_FIELD_NAMES[(today or date.today()).weekday()]
+    for meal in _MEALPLAN_MEAL_ORDER:
+        value = payload.get(f"{day_name}{meal}")
+        if value:
+            return str(value)
+    return None
+
+
+def _pick_diary_text(payload: Any) -> str | None:
+    """Today's diary text: title or first text field, defensively.
+
+    Unlike mealplan, the diary payload is a single-day item (see api.py
+    get_diary() docstring) - no per-weekday fields. Prefers the item's
+    own ``Title`` field (``_TITLE_FIELDS``), falling back to the first
+    populated body-text field (``_TEXT_FIELDS``, e.g. ``Content``/
+    ``Text``/``Teaser``/...) when there is no title. Returns ``None``
+    (-> HA state ``unknown``) for anything that isn't a dict, or a dict
+    with neither - never raises.
+    """
+    if not isinstance(payload, dict):
+        return None
+    title = _first_str(payload, _TITLE_FIELDS)
+    if title:
+        return title
+    return _first_str(payload, _TEXT_FIELDS)
+
+
+def _truncate_for_state(text: str | None) -> tuple[str | None, bool]:
+    """Apply HA's 255-char state limit; report whether it truncated.
+
+    Same convention as LkosKitaLastMessageSensor (see MAX_STATE_LENGTH
+    comment above): returns ``(None, False)`` for ``None`` input, and
+    otherwise ``(text[:255], True-if-longer-than-255)``.
+    """
+    if text is None:
+        return None, False
+    return text[:MAX_STATE_LENGTH], len(text) > MAX_STATE_LENGTH
+
+
 def _summarize(payload: Any) -> str | None:
     """Best-effort short text summary of a mealplan/diary payload.
+
+    NOTE: kept for backward-compatible direct-call test coverage only -
+    LkosKitaSensor.native_value for mealplan_today/diary_today now uses
+    _pick_todays_meal()/_pick_diary_text() instead (see those
+    docstrings), because this generic fallback ("verfügbar" for any
+    truthy dict with no recognized text field) is exactly the unhelpful
+    placeholder state those were introduced to replace.
 
     Response shapes are NOT verified against a live backend (see api.py
     module docstring) - this stays defensive and never raises.

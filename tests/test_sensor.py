@@ -10,6 +10,7 @@ minimal shape, and completely unknown/garbage shapes - and assert the
 extraction never raises and always degrades gracefully.
 """
 import sys
+from datetime import date
 
 import pytest
 
@@ -175,6 +176,171 @@ class TestSummarizeStillWorks:
 
     def test_summarize_list(self):
         assert sensor._summarize([1, 2]) == "2 Einträge"
+
+
+class TestPickTodaysMeal:
+    """_pick_todays_meal() - mealplan_today's weekday-field state logic."""
+
+    def test_lunch_wins_when_present(self):
+        payload = {
+            "MondayLunch": "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus",
+            "MondayBreakfast": "Müsli",
+        }
+        assert (
+            sensor._pick_todays_meal(payload, today=date(2026, 12, 14))  # a Monday
+            == "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"
+        )
+
+    def test_correct_weekday_field_selected(self):
+        payload = {"MondayLunch": "Montag", "TuesdayLunch": "Dienstag"}
+        assert sensor._pick_todays_meal(payload, today=date(2026, 12, 15)) == "Dienstag"  # Tuesday
+
+    def test_fallback_order_breakfast_then_dinner_then_afternoon(self):
+        monday = date(2026, 12, 14)
+        assert (
+            sensor._pick_todays_meal({"MondayBreakfast": "Müsli"}, today=monday) == "Müsli"
+        )
+        assert (
+            sensor._pick_todays_meal({"MondayDinner": "Brot"}, today=monday) == "Brot"
+        )
+        assert (
+            sensor._pick_todays_meal({"MondayAfternoon": "Obst"}, today=monday) == "Obst"
+        )
+        # Lunch still wins over all of them when present.
+        assert (
+            sensor._pick_todays_meal(
+                {
+                    "MondayBreakfast": "Müsli",
+                    "MondayLunch": "Nudeln",
+                    "MondayDinner": "Brot",
+                    "MondayAfternoon": "Obst",
+                },
+                today=monday,
+            )
+            == "Nudeln"
+        )
+
+    def test_all_meals_null_yields_none(self):
+        payload = {
+            "MondayBreakfast": None,
+            "MondayLunch": None,
+            "MondayDinner": None,
+            "MondayAfternoon": None,
+            "TuesdayLunch": "Nudeln",  # a different day must not leak in
+        }
+        assert sensor._pick_todays_meal(payload, today=date(2026, 12, 14)) is None
+
+    def test_non_dict_payload_yields_none(self):
+        for payload in (None, "text", [1, 2], 123):
+            assert sensor._pick_todays_meal(payload, today=date(2026, 12, 14)) is None
+
+
+class TestPickDiaryText:
+    """_pick_diary_text() - diary_today's title-or-text state logic."""
+
+    def test_title_preferred_when_present(self):
+        payload = {"Title": "Tagesbericht", "Content": "Wir waren im Garten."}
+        assert sensor._pick_diary_text(payload) == "Tagesbericht"
+
+    def test_falls_back_to_text_field_without_title(self):
+        payload = {"Content": "Wir waren im Garten."}
+        assert sensor._pick_diary_text(payload) == "Wir waren im Garten."
+
+    def test_empty_dict_yields_none(self):
+        assert sensor._pick_diary_text({}) is None
+
+    def test_non_dict_payload_yields_none(self):
+        for payload in (None, "text", [1, 2], 123):
+            assert sensor._pick_diary_text(payload) is None
+
+
+class TestTruncateForState:
+    def test_none_passthrough(self):
+        assert sensor._truncate_for_state(None) == (None, False)
+
+    def test_short_text_not_truncated(self):
+        assert sensor._truncate_for_state("kurz") == ("kurz", False)
+
+    def test_long_text_truncated_to_255(self):
+        long_text = "A" * 400
+        state, truncated = sensor._truncate_for_state(long_text)
+        assert len(state) == 255
+        assert truncated is True
+
+    def test_exactly_255_chars_not_flagged_truncated(self):
+        text = "B" * 255
+        assert sensor._truncate_for_state(text) == (text, False)
+
+
+class TestMealplanTodaySensorState:
+    """Integration: LkosKitaSensor.native_value for mealplan_today/diary_today."""
+
+    def _make_mealplan_sensor(self, mealplan):
+        description = sensor.SensorEntityDescription(key="mealplan_today", name="x")
+        coordinator = _FakeCoordinatorForJournal({"mealplan": mealplan, "diary": None})
+        return sensor.LkosKitaSensor(coordinator, description, "user@example.com", "entryA")
+
+    def _make_diary_sensor(self, diary):
+        description = sensor.SensorEntityDescription(key="diary_today", name="x")
+        coordinator = _FakeCoordinatorForJournal({"mealplan": None, "diary": diary})
+        return sensor.LkosKitaSensor(coordinator, description, "user@example.com", "entryA")
+
+    def test_mealplan_state_is_todays_lunch_text(self, monkeypatch):
+        class _FixedDate(sensor.date):
+            @classmethod
+            def today(cls):
+                return sensor.date(2026, 12, 14)  # Monday
+
+        monkeypatch.setattr(sensor, "date", _FixedDate)
+        s = self._make_mealplan_sensor(
+            {"MondayLunch": "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"}
+        )
+        assert s.native_value == "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"
+
+    def test_mealplan_state_unknown_when_empty(self):
+        s = self._make_mealplan_sensor({})
+        assert s.native_value is None
+
+    def test_mealplan_state_unknown_when_no_mealplan(self):
+        s = self._make_mealplan_sensor(None)
+        assert s.native_value is None
+
+    def test_mealplan_long_text_truncated_with_full_text_attribute(self, monkeypatch):
+        class _FixedDate(sensor.date):
+            @classmethod
+            def today(cls):
+                return sensor.date(2026, 12, 14)  # Monday
+
+        monkeypatch.setattr(sensor, "date", _FixedDate)
+        long_text = "Suppe " * 60  # > 255 chars
+        s = self._make_mealplan_sensor({"MondayLunch": long_text})
+        assert len(s.native_value) == 255
+        attrs = s.extra_state_attributes
+        assert attrs["full_text"] == long_text
+        assert attrs["truncated"] is True
+
+    def test_diary_state_is_title(self):
+        s = self._make_diary_sensor({"Title": "Heute im Kindergarten"})
+        assert s.native_value == "Heute im Kindergarten"
+
+    def test_diary_state_unknown_when_empty(self):
+        s = self._make_diary_sensor({})
+        assert s.native_value is None
+
+    def test_diary_state_unknown_when_no_diary(self):
+        s = self._make_diary_sensor(None)
+        assert s.native_value is None
+
+    def test_raw_attribute_preserved_unchanged(self, monkeypatch):
+        class _FixedDate(sensor.date):
+            @classmethod
+            def today(cls):
+                return sensor.date(2026, 12, 14)  # Monday
+
+        monkeypatch.setattr(sensor, "date", _FixedDate)
+        mealplan = {"MondayLunch": "Nudeln", "TuesdayLunch": "Reis"}
+        s = self._make_mealplan_sensor(mealplan)
+        assert s.extra_state_attributes["raw"] == mealplan
 
 
 class _FakeCoordinatorForJournal:

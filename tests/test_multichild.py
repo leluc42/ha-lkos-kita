@@ -486,8 +486,11 @@ class TestSensorSetupEntry:
 
     def test_mealplan_diary_identical_across_children(self):
         """mealplan/diary are account-wide - same value for every child."""
+        from datetime import date
+
+        today_field = f"{sensor_mod._WEEKDAY_FIELD_NAMES[date.today().weekday()]}Lunch"
         coordinator = FakeCoordinatorForEntities([_child(99, "Max"), _child(100, "Mia")])
-        coordinator.data = {"mealplan": {"Text": "Pizza"}, "diary": None, "children": {}}
+        coordinator.data = {"mealplan": {today_field: "Pizza"}, "diary": None, "children": {}}
         description = sensor_mod.SensorEntityDescription(key="mealplan_today", name="x")
         legacy = sensor_mod.LkosKitaSensor(coordinator, description, "u", "entryA")
         child = sensor_mod.LkosKitaSensor(

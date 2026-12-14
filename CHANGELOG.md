@@ -2,6 +2,48 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.13.0] - 2026-12-14
+### Changed
+- **Breaking: State von `mealplan_today` (und `diary_today`) zeigt jetzt
+  Inhalt statt `verfügbar`** - Automationen die auf den alten
+  State-Wert (`"verfügbar"`) prüfen, müssen angepasst werden.
+  - `mealplan_today` ("Essensplan heute"): die Backend-Antwort ist ein
+    einziges Objekt für die GANZE Woche mit Tag+Mahlzeit-Feldern
+    (`MondayLunch`/`TuesdayLunch`/.../`MondayBreakfast`/
+    `MondayDinner`/`MondayAfternoon`, live verifiziert - seit dem
+    Day-Wrapper-Fix 0.9.0 bereits korrekt im `raw`-Attribut enthalten,
+    nur der State nutzte es bisher nicht). Der State ist jetzt der
+    heutige Menütext, neue Funktion `_pick_todays_meal()`: Wochentag aus
+    `date.today().weekday()`, Fallback-Reihenfolge Lunch -> Breakfast ->
+    Dinner -> Afternoon (erstes nicht-null Feld gewinnt). Sind an diesem
+    Wochentag alle vier Felder `null`, bleibt der State `unknown`.
+  - `diary_today` ("Tagesbericht heute"): dasselbe Problem lag hier
+    bisher verdeckt vor - die alte `_summarize()`-Logik prüfte beim
+    State nur `Text`/`Description`/`Message` (nicht `Content`/`Title`),
+    während `extra_state_attributes` (`_extract_structured()`) bereits
+    `Content` korrekt auslas. Ein Diary-Payload mit `Content`-Feld hätte
+    also im Attribut Text gezeigt, im State aber den generischen
+    `"verfügbar"`-Platzhalter. Neue Funktion `_pick_diary_text()`:
+    State = `Title`, sonst erstes gefundenes Textfeld
+    (`Content`/`Text`/`Teaser`/...), sonst `unknown`.
+  - **255-Zeichen-Limit**: HA begrenzt den State hart auf 255 Zeichen
+    (neue Hilfsfunktion `_truncate_for_state()`, gleiche Konvention wie
+    beim `last_message`-Sensor, 0.10.0). Ein längerer Menü-/Diary-Text
+    wird gekürzt im State gezeigt; der volle Text bleibt zusätzlich
+    unverändert im neuen Attribut `full_text` erhalten
+    (`truncated: true/false` zeigt an, ob gekürzt wurde).
+  - Das bestehende `raw`-Attribut (voller Wochenplan-/Diary-Payload)
+    bleibt unverändert zusätzlich erhalten.
+  - `_summarize()` (die alte State-Logik) bleibt als Funktion bestehen
+    (eigene Tests, `TestSummarizeStillWorks`), wird aber von
+    `mealplan_today`/`diary_today` nicht mehr aufgerufen.
+  - Bestehende Tests, die `"verfügbar"` als erwarteten State prüften,
+    wurden auf den neuen Inhalt umgestellt (beabsichtigte
+    Verhaltensänderung, kein Regressions-Fix); neue Tests decken
+    Wochentags-Auswahl, Fallback-Reihenfolge, Kürzung+`full_text`,
+    leerer Plan -> `unknown`, und den Mehrkind-Fall (account-weiter
+    Essensplan identisch für jedes Kind) ab.
+
 ## [0.12.0] - 2026-12-14
 ### Added
 - **Absence/DayOff-Kalendertermine**: `ItemType: "Absence"` wird jetzt
