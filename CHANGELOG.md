@@ -2,6 +2,12 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.17.1] - 2026-12-14
+### Fixed
+- README-Architektur-Dateibaum nannte noch "30 Min Poll-Intervall" (Stand vor
+  dem 15-Min-Fix aus v0.3.0, nie nachgezogen) - jetzt korrekt als
+  "konfigurierbar, Standard 15 Min" beschrieben.
+
 ## [0.17.0] - 2026-12-14
 ### Added
 - Options Flow: das Poll-/Abfrageintervall ist jetzt über die normale HA-UI

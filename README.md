@@ -372,7 +372,7 @@ custom_components/lkos_kita/
 ├── calendar.py          # calendar.*-Entität (Termine, seit 0.4.0)
 ├── config_flow.py      # mehrstufiger Login-Flow (Passwort -> OTP)
 ├── const.py            # Domain, URLs, Konfig-Keys
-├── coordinator.py      # DataUpdateCoordinator (30 Min Poll-Intervall)
+├── coordinator.py      # DataUpdateCoordinator (Poll-Intervall konfigurierbar, Standard 15 Min)
 ├── manifest.json
 ├── sensor.py            # Essensplan/Diary/Tagesjournal/Nachrichten-Sensoren
 ├── services.py          # krankmeldung_dry_run (EXPERIMENTELL, seit 0.16.0)
