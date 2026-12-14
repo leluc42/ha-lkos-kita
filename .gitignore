@@ -10,3 +10,11 @@ venv/
 .idea/
 *.log
 .DS_Store
+
+# uv lockfile: pyproject.toml has no [project] dependency table in this
+# repo (test deps are pinned in requirements_test.txt instead), so the
+# lockfile `uv` generates here carries no real dependency/reproducibility
+# info (just the Python version requirement) - treat it as local tool
+# noise, not a committed artifact. Revisit if pyproject.toml ever gains
+# real managed dependencies.
+uv.lock

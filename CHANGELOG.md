@@ -30,6 +30,21 @@ Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
     echten Absence-Eintrag (`AbsenceType: "DayOff"`) ergaenzt; die
     zugehoerige Day-Wrapper-Regressionstest-Erwartung wurde von "0
     Events" auf "1 Event (die neue Absence)" angepasst.
+### Changed
+- **`uv.lock` in `.gitignore` aufgenommen (bewusst NICHT committed)**:
+  `pyproject.toml` hat kein `[project]`-Dependency-Table in diesem Repo
+  (Test-Dependencies werden stattdessen in `requirements_test.txt`
+  gepinnt), daher enthaelt das von `uv` erzeugte Lockfile keine echte
+  Dependency-/Reproduzierbarkeitsinformation (nur die
+  Python-Versionsanforderung) - es wird als lokales Tool-Artefakt
+  behandelt, nicht als Teil des Repo-Zustands.
+- **CI-Workflow vorbereitet, aber noch NICHT gepusht**:
+  `.github/workflows/tests.yml` (volle pytest-Suite bei jedem Push/PR
+  auf `main`) ist lokal fertig und committet
+  (Branch `backup-ci-workflow-unpushed`), konnte aber wegen fehlendem
+  `workflow`-OAuth-Scope des gespeicherten Tokens nicht nach
+  `origin/main` gepusht werden - siehe Bericht fuer die konkrete
+  Fehlermeldung und den Loesungsweg.
 
 ## [0.11.1] - 2026-12-14
 ### Fixed
