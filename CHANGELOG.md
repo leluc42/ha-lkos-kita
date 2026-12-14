@@ -2,6 +2,31 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.1] - 2026-12-14
+### Fixed
+- **e2e-Test-Regression behoben (`tests/test_e2e_flow.py`, 3 von 220 Tests
+  rot seit 0.9.0)**: entgegen der ursprünglichen Vermutung lag die
+  Ursache NICHT an einer veralteten flachen Mock-Struktur für
+  Kalender-Items (`flatten_calendar_items()` verarbeitet eine flache
+  Liste seit jeher korrekt unverändert durch). Der tatsächliche
+  Root-Cause: die Mock-URL für `/calendar/calendaritems/{start}/{end}`
+  war auf das zum Schreibzeitpunkt aktuelle Datum (`2026-12-09`)
+  HARTCODIERT, während die Produktivlogik (`coordinator.py`) immer
+  `date.today()` verwendet. Sobald die Systemuhr weiterlief, passte die
+  gemockte URL nicht mehr zur tatsächlich aufgerufenen URL -
+  `aioresponses` warf daraufhin einen Verbindungsfehler statt den
+  vorbereiteten Response zu liefern. `_safe_call()` behandelt einen
+  solchen Netzwerkfehler als nicht-fatalen Endpoint-Fehler (nicht als
+  `LkosKitaAuthError`), wodurch weder `mealplan`/`diary` befüllt noch
+  ein Re-Login/`ConfigEntryAuthFailed` bei abgelaufenem Token ausgelöst
+  wurde. Fix: die Mock-URL wird jetzt dynamisch aus `date.today()`
+  gebaut (`CALENDAR_ITEMS_URL`). Zusätzlich wurde die Mock-Payload für
+  Kalender-Items testweise auf die echte Day-Wrapper-Form
+  (`{"Day": ..., "CalendarItems": [...]}`) umgestellt, damit die Tests
+  auch diese reale API-Form abdecken statt nur einer flachen Liste.
+  Kein Produktivcode geändert - `flatten_calendar_items()` und Co.
+  waren bereits korrekt.
+
 ## [0.11.0] - 2026-12-13
 ### Added
 - **Neuer Sensor „Letztes Tagesjournal-Ereignis" pro Kind

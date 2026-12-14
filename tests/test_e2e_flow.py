@@ -1,6 +1,8 @@
 """End-to-end test: successful config_flow -> coordinator refresh with same token."""
 from __future__ import annotations
 
+from datetime import date
+
 import aiohttp
 import pytest
 from aioresponses import aioresponses
@@ -27,12 +29,37 @@ ME_PAYLOAD = {
     "Children": [{"Id": 99, "Name": "Testkind", "State": "CheckedIn"}],
 }
 
-# /calendar/calendaritems/{start}/{end} payload: the mealplan/diary detail
-# calls now use these item ids, not the raw date - see
-# coordinator.py::_fetch_mealplan_and_diary / api.py::get_mealplan/get_diary.
+# The coordinator always requests today's date (date.today().isoformat()),
+# so the mocked calendar-items URL below must track the real "today" instead
+# of a value hardcoded at the time these tests were written - otherwise the
+# mock silently stops matching the moment the wall-clock date moves on, and
+# aioresponses raises a connection error for the un-mocked URL instead of
+# returning the intended payload/status (this, not the Day-wrapper shape,
+# was the actual cause of the 3 e2e failures: the hardcoded "2026-12-09"
+# URL never matched calls made on later dates, so get_calendar_items always
+# hit a connection error - a non-auth LkosKitaApiError - which _safe_call
+# treats as a non-fatal per-endpoint failure, never surfacing as the
+# LkosKitaAuthError needed to trigger reauth or populate mealplan/diary).
+TODAY = date.today().isoformat()
+CALENDAR_ITEMS_URL = f"https://apilkos.nemborn.com/calendar/calendaritems/{TODAY}/{TODAY}"
+
+# /calendar/calendaritems/{start}/{end} payload: the real API returns a list
+# of per-day "Day wrapper" dicts with the actual items nested under
+# "CalendarItems" (see api.py::flatten_calendar_items) - NOT a flat item
+# list. The mealplan/diary detail calls use these items' own "Id", not the
+# raw date - see coordinator.py::_fetch_mealplan_and_diary /
+# api.py::get_mealplan/get_diary.
 CALENDAR_ITEMS_PAYLOAD = [
-    {"Id": "mealplan-item-1", "ItemType": "MealPlan"},
-    {"Id": "diary-item-1", "ItemType": "Diary"},
+    {
+        "Day": f"{TODAY}T00:00:00",
+        "CalendarItems": [
+            {"Id": "mealplan-item-1", "ItemType": "MealPlan"},
+            {"Id": "diary-item-1", "ItemType": "Diary"},
+        ],
+        "DayIcon": None,
+        "DayIconColor": None,
+        "DayDarkTextColor": False,
+    }
 ]
 
 
@@ -94,7 +121,7 @@ async def test_full_flow_config_to_coordinator_refresh():
             # without auth error.
             for _ in range(2):
                 m.get(
-                    "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
+                    CALENDAR_ITEMS_URL,
                     status=200,
                     payload=CALENDAR_ITEMS_PAYLOAD,
                 )
@@ -219,7 +246,7 @@ async def test_coordinator_refresh_reauth_on_expired_session():
 
             # First call (get_calendar_items) -> 401 (session expired)
             m.get(
-                "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
+                CALENDAR_ITEMS_URL,
                 status=401,
                 payload={"error": "unauthorized"},
             )
@@ -230,7 +257,7 @@ async def test_coordinator_refresh_reauth_on_expired_session():
                 payload={"SessionToken": "new-refreshed-token"},
             )
             m.get(
-                "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
+                CALENDAR_ITEMS_URL,
                 status=200,
                 payload=CALENDAR_ITEMS_PAYLOAD,
             )
@@ -297,7 +324,7 @@ async def test_coordinator_refresh_reauth_fails_raises_configentryauthfailed():
 
             # First batch: 401 on the first real data call (get_calendar_items)
             m.get(
-                "https://apilkos.nemborn.com/calendar/calendaritems/2026-12-09/2026-12-09",
+                CALENDAR_ITEMS_URL,
                 status=401,
                 payload={"error": "unauthorized"},
             )
