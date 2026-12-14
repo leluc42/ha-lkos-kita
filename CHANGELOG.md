@@ -2,6 +2,35 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.12.0] - 2026-12-14
+### Added
+- **Absence/DayOff-Kalendertermine**: `ItemType: "Absence"` wird jetzt
+  als echter Kalendertermin behandelt (`calendar.py::EVENT_ITEM_TYPES`),
+  z.B. ein gemeldeter Abwesenheitstag ("Moritz hat frei"). Vorher wurden
+  Absence-Eintraege bewusst nicht angezeigt - das Feld `AbsenceType`
+  (z.B. `"DayOff"`) war in realen Live-Daten bereits bekannt
+  (`tests/fixtures/real_calendar_sample_2026-12-09.json`), wurde aber
+  nicht konsumiert.
+  - **Titel aus echten Feldern**: `"Abwesend: " + <uebersetzter
+    AbsenceType>`, z.B. `"Abwesend: Frei"` fuer `AbsenceType: "DayOff"`.
+    Neue Mapping-Tabelle `_ABSENCE_TYPE_LABELS` (aktuell nur
+    `"DayOff" -> "Frei"`). Ein unbekannter/noch nicht gemappter
+    `AbsenceType` wird NICHT versteckt, sondern roh im Titel angezeigt
+    (`"Abwesend: <RawValue>"`) - Fail-open, wie der Rest dieses Moduls.
+    Fehlt `AbsenceType` ganz, lautet der Titel schlicht `"Abwesend"`.
+  - **Zeitraum** aus `StartDate`/`EndDate` wie bei den anderen
+    Termintypen (gleiche `_parse_dt`/1h-Fallback-Logik).
+  - **Pro-Kind-Filterung** ueber `Recipients` funktioniert unveraendert
+    mit (`_event_matches_child`) - ein Absence-Eintrag fuer ein Kind
+    taucht nicht im Kalender eines Geschwisterkinds auf.
+  - Neue Tests in `tests/test_calendar.py`: Absence wird als
+    CalendarEvent erkannt, bekanntes (`DayOff`) vs. unbekanntes
+    AbsenceType-Mapping, Mehrkind-Fall mit Recipients-Filterung. Die
+    reale Fixture `real_calendar_sample_2026-12-09.json` wurde um einen
+    echten Absence-Eintrag (`AbsenceType: "DayOff"`) ergaenzt; die
+    zugehoerige Day-Wrapper-Regressionstest-Erwartung wurde von "0
+    Events" auf "1 Event (die neue Absence)" angepasst.
+
 ## [0.11.1] - 2026-12-14
 ### Fixed
 - **e2e-Test-Regression behoben (`tests/test_e2e_flow.py`, 3 von 220 Tests

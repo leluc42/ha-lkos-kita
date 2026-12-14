@@ -107,6 +107,24 @@
         "ItemSubType": "Other"
       },
       {
+        "Id": 1700099,
+        "AbsenceTypeId": 1,
+        "AbsenceType": "DayOff",
+        "StartDate": "2026-12-09T00:00:00",
+        "EndDate": "2026-12-09T23:59:59",
+        "Recipients": [
+          {
+            "Id": 982956,
+            "Name": "Moritz Winter",
+            "ProfileImageUrl": "https://apilkos.nemborn.com/images/1015236",
+            "ProfilePortraitObjectId": 0,
+            "HideFromOverview": false
+          }
+        ],
+        "ItemType": "Absence",
+        "ItemSubType": "Other"
+      },
+      {
         "Id": "fdf68111-c0f3-f111-9cdf-845503db6343",
         "ChildId": 982956,
         "StatusType": "DiaperChange",

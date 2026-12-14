@@ -153,6 +153,52 @@ class TestItemToCalendarEventRecognizedTypes:
         assert event.summary == "Kita geschlossen"
         assert event.description == "Betriebsferien"
 
+    def test_absence_known_type_dayoff(self):
+        """Known AbsenceType ('DayOff') is translated to a German label."""
+        item = {
+            "Id": 1700001,
+            "ItemType": "Absence",
+            "ItemSubType": "Other",
+            "AbsenceTypeId": 1,
+            "AbsenceType": "DayOff",
+            "StartDate": "2026-12-14T00:00:00",
+            "EndDate": "2026-12-14T23:59:59",
+            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.summary == "Abwesend: Frei"
+        assert event.description == "AbsenceType: DayOff"
+        assert event.uid == 1700001
+        assert event.start == datetime.fromisoformat("2026-12-14T00:00:00")
+        assert event.end == datetime.fromisoformat("2026-12-14T23:59:59")
+
+    def test_absence_unknown_type_falls_back_to_raw_value(self):
+        """An AbsenceType not in the mapping table is shown verbatim,
+        never hidden or replaced with a generic placeholder."""
+        item = {
+            "Id": 1700002,
+            "ItemType": "Absence",
+            "AbsenceType": "SomeFutureAbsenceTypeNotYetMapped",
+            "StartDate": "2026-12-20T00:00:00",
+            "EndDate": "2026-12-20T23:59:59",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.summary == "Abwesend: SomeFutureAbsenceTypeNotYetMapped"
+        # Unknown type: no mapping was applied, so no redundant description.
+        assert event.description is None
+
+    def test_absence_without_absence_type_falls_back_to_generic_label(self):
+        item = {
+            "Id": 1700003,
+            "ItemType": "Absence",
+            "StartDate": "2026-12-21T00:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.summary == "Abwesend"
+
 
 class TestItemToCalendarEventFilteredOut:
     """ItemTypes that must NOT become calendar events."""
@@ -165,7 +211,6 @@ class TestItemToCalendarEventFilteredOut:
             "SleepRegistration",
             "CheckinStatus",
             "HealthStatus",
-            "Absence",
             "DailyMessage",
             "SectionHeader",
             "WorkHours",
@@ -267,16 +312,16 @@ class TestLkosKitaCalendarAsyncGetEvents:
         assert events == []
 
     @pytest.mark.asyncio
-    async def test_real_day_wrapper_fixture_yields_zero_events_for_that_day(self):
+    async def test_real_day_wrapper_fixture_yields_only_the_absence_event(self):
         """Regression test for the Day-wrapper bug: the live fixture for
-        2026-12-09 has 6 CalendarItems, none of them an EVENT_ITEM_TYPES
-        member (Diary/CheckinStatus/HealthStatus only) - so 0 events is
-        the CORRECT result for this specific day. The bug produced the
-        same "0 events" result but for the wrong reason (ItemType was
-        always None because of the unresolved wrapper, not because no
-        item matched); this test only proves the day-wrapper is now
-        actually being unwrapped and iterated (see the next test for a
-        day that DOES contain a real appointment)."""
+        2026-12-09 has 6 non-appointment CalendarItems (Diary/
+        CheckinStatus/HealthStatus, none in EVENT_ITEM_TYPES) plus one
+        real Absence entry (AbsenceType 'DayOff', added once 'Absence'
+        became a recognized event type) - so exactly 1 event is the
+        CORRECT result for this fixture. This proves the day-wrapper is
+        actually being unwrapped and iterated (before the Day-wrapper
+        fix, ItemType was always None on every item regardless of type,
+        so even the Absence entry would have produced 0 events)."""
         with open(_FIXTURE_DIR / "real_calendar_sample_2026-12-09.json", encoding="utf-8") as fh:
             raw = json.load(fh)
         coordinator = make_coordinator(items=raw)
@@ -284,7 +329,9 @@ class TestLkosKitaCalendarAsyncGetEvents:
         events = await entity.async_get_events(
             coordinator.hass, datetime(2026, 12, 9), datetime(2026, 12, 10)
         )
-        assert events == []
+        assert len(events) == 1
+        assert events[0].summary == "Abwesend: Frei"
+        assert events[0].uid == 1700099
 
     @pytest.mark.asyncio
     async def test_day_wrapper_with_institution_holiday_produces_real_event(self):
@@ -320,6 +367,50 @@ class TestLkosKitaCalendarAsyncGetEvents:
         assert len(events) == 1
         assert events[0].summary == "Kita geschlossen"
         assert events[0].description == "Winterferien"
+
+    @pytest.mark.asyncio
+    async def test_absence_multichild_filtered_by_recipient(self):
+        """An Absence item for one child must not show up on a sibling's
+        calendar entity (per-child filtering via Recipients, same
+        mechanism as the existing _event_matches_child() tests)."""
+        items = [
+            {
+                "Id": 1700010,
+                "ItemType": "Absence",
+                "AbsenceType": "DayOff",
+                "StartDate": "2026-12-14T00:00:00",
+                "EndDate": "2026-12-14T23:59:59",
+                "Recipients": [{"Id": 1, "Name": "Max"}],
+            },
+            {
+                "Id": 1700011,
+                "ItemType": "Absence",
+                "AbsenceType": "DayOff",
+                "StartDate": "2026-12-15T00:00:00",
+                "EndDate": "2026-12-15T23:59:59",
+                "Recipients": [{"Id": 2, "Name": "Mia"}],
+            },
+        ]
+        coordinator = make_coordinator(items=items)
+
+        entity_max = calendar_mod.LkosKitaCalendar(
+            coordinator, "parent@example.com", "entry1", child={"id": 1, "name": "Max"}
+        )
+        entity_mia = calendar_mod.LkosKitaCalendar(
+            coordinator, "parent@example.com", "entry1", child={"id": 2, "name": "Mia"}
+        )
+
+        events_max = await entity_max.async_get_events(
+            coordinator.hass, datetime(2026, 12, 1), datetime(2026, 12, 31)
+        )
+        events_mia = await entity_mia.async_get_events(
+            coordinator.hass, datetime(2026, 12, 1), datetime(2026, 12, 31)
+        )
+
+        assert [e.uid for e in events_max] == [1700010]
+        assert [e.uid for e in events_mia] == [1700011]
+        assert events_max[0].summary == "Abwesend: Frei"
+        assert events_mia[0].summary == "Abwesend: Frei"
 
     @pytest.mark.asyncio
     async def test_event_property_defaults_to_none_before_update(self):

@@ -27,10 +27,18 @@ report/status snapshot:
   conference slot.
 - ``InstitutionHoliday`` (InstitutionHolidayCalendarItem:
   ``AdditionalInformation``) - a Kita closure/holiday period.
+- ``Absence`` - a child's planned absence (e.g. a parent-reported day
+  off). CONFIRMED against real live traffic (see
+  ``tests/fixtures/real_calendar_sample_2026-12-09.json`` /
+  ``AbsenceCalendarItem`` shape): ``AbsenceType`` (e.g. ``"DayOff"``),
+  ``AbsenceTypeId``, ``StartDate``/``EndDate``, ``Recipients``, ``Id``,
+  ``ItemSubType``. Unlike the item types above (reconstructed from the
+  decompiled APK only, never seen live), this one has verified
+  real-world field names.
 
 Deliberately NOT included (status/report items, not appointments, or
 already covered by sensor.py): ``Diary``, ``MealPlan`` (sensor.py),
-``SleepRegistration``, ``CheckinStatus``, ``HealthStatus``, ``Absence``,
+``SleepRegistration``, ``CheckinStatus``, ``HealthStatus``,
 ``DailyMessage``, ``SectionHeader`` (pure UI grouping, no own data),
 ``WorkHours`` (no dedicated model class found), ``Generic`` (dynamic/
 untyped shape, no confirmed fields), ``Unknown``. Any ``ItemType`` not in
@@ -59,7 +67,23 @@ from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 # See module docstring for the per-ItemType reasoning.
-EVENT_ITEM_TYPES = {"Activity", "Invitation", "Playdate", "ParentDialog", "InstitutionHoliday"}
+EVENT_ITEM_TYPES = {
+    "Activity",
+    "Invitation",
+    "Playdate",
+    "ParentDialog",
+    "InstitutionHoliday",
+    "Absence",
+}
+
+# AbsenceType -> German display label, for known values seen in real live
+# traffic or documented in the decompiled AbsenceType enum. Unknown values
+# fall back to the raw AbsenceType string itself (see _item_title) rather
+# than a generic placeholder, so a not-yet-mapped absence reason is still
+# shown verbatim instead of being hidden or mislabeled.
+_ABSENCE_TYPE_LABELS = {
+    "DayOff": "Frei",
+}
 
 
 def _item_title(item: dict[str, Any], item_type: str) -> str:
@@ -77,6 +101,12 @@ def _item_title(item: dict[str, Any], item_type: str) -> str:
         return "Spieltermin"
     if item_type == "InstitutionHoliday":
         return "Kita geschlossen"
+    if item_type == "Absence":
+        raw_absence_type = item.get("AbsenceType") or item.get("absenceType")
+        if raw_absence_type:
+            label = _ABSENCE_TYPE_LABELS.get(str(raw_absence_type), str(raw_absence_type))
+            return f"Abwesend: {label}"
+        return "Abwesend"
     return item_type
 
 
@@ -90,6 +120,12 @@ def _item_description(item: dict[str, Any], item_type: str) -> str | None:
         info = item.get("AdditionalInformation") or item.get("additionalInformation")
         if info:
             return str(info)
+    if item_type == "Absence":
+        raw_absence_type = item.get("AbsenceType") or item.get("absenceType")
+        if raw_absence_type and str(raw_absence_type) in _ABSENCE_TYPE_LABELS:
+            # Known value: title already shows the translated label, so
+            # the description carries the raw AbsenceType for reference.
+            return f"AbsenceType: {raw_absence_type}"
     return None
 
 
