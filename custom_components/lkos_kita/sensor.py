@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_USERNAME, DOMAIN
+from .bulletin import summarize_bulletin
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -101,6 +102,15 @@ DIARY_TEXT_DESCRIPTION = SensorEntityDescription(
     key="tagesbericht_text",
     name="Tagesbericht Text",
     icon="mdi:notebook-outline",
+)
+
+# Per-child Bulletin ("Posts") sensor, own entity class
+# (LkosKitaBulletinSensor): state = number of unread items.
+BULLETIN_DESCRIPTION = SensorEntityDescription(
+    key="bulletin",
+    name="Bulletin",
+    icon="mdi:bulletin-board",
+    translation_key="bulletin",
 )
 
 # States of Child.State (from /users/me) that count as "present" for icon
@@ -571,6 +581,36 @@ class LkosKitaDiaryTextSensor(LkosKitaChildEntityBase):
         return {"full_text": text, "truncated": len(text) > MAX_STATE_LENGTH}
 
 
+class LkosKitaBulletinSensor(LkosKitaChildEntityBase):
+    """Per-child Bulletin ("Posts") sensor: state = number of unread items.
+
+    Reads the per-child ``bulletin`` payload the coordinator fetched
+    fail-open (GET /users/{parent}/bulletin?limitToUser={child}, see
+    coordinator ``_fetch_bulletin``). State is always a plain number (HA's
+    255-character state limit is never at risk); all text lives in the
+    attributes ``latest_title``/``latest_type``/``latest_published`` and
+    ``items`` (newest 5: type, title, teaser max 200 chars, published,
+    read). Failed fetch or unexpected payload -> state ``None``
+    ("unknown") and no attributes; an empty list -> 0.
+    """
+
+    def _summary(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        return summarize_bulletin(self._child_payload(data, "bulletin"))
+
+    @property
+    def native_value(self) -> Any:
+        summary = self._summary()
+        return None if summary is None else summary["unread"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        if summary is None:
+            return {}
+        return {key: value for key, value in summary.items() if key != "unread"}
+
+
 # Dedicated single-entity per-child sensors (one entity each, own entity
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
@@ -579,6 +619,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaLastJournalEventSensor, LAST_JOURNAL_EVENT_DESCRIPTION),
     (LkosKitaMealplanTextSensor, MEALPLAN_TEXT_DESCRIPTION),
     (LkosKitaDiaryTextSensor, DIARY_TEXT_DESCRIPTION),
+    (LkosKitaBulletinSensor, BULLETIN_DESCRIPTION),
 )
 
 

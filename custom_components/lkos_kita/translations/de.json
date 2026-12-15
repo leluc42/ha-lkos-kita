@@ -101,6 +101,9 @@
           "BusCheckOut": "Im Bus ausgecheckt",
           "ReturningFromTrip": "Rückkehr vom Ausflug"
         }
+      },
+      "bulletin": {
+        "name": "Bulletin (ungelesen)"
       }
     }
   }

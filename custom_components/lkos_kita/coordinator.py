@@ -209,7 +209,9 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 child_id, child["institution_id"], today
             )
             journal = self.client.extract_journal_events(calendar_items, child_id)
+            bulletin = await self._fetch_bulletin(child_id)
             result[str(child_id)] = {
+                "bulletin": bulletin,
                 "name": child["name"],
                 "daily_messages": daily_messages,
                 "attendance_state": attendance_state,
@@ -217,6 +219,23 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "journal": journal,
             }
         return result
+
+    async def _fetch_bulletin(self, child_id: int) -> Any:
+        """GET /users/{parent}/bulletin?limitToUser={child}, strictly fail-open.
+
+        Any problem (HTTP error incl. 401/403/404, network, missing user
+        id, anything unexpected) yields ``None`` and never propagates: the
+        bulletin is an optional extra and must not affect the other
+        sensors or trigger a re-logon/auth failure of the whole update.
+        """
+        try:
+            user_id = self._user_id
+            if user_id is None:
+                return None
+            return await self.client.get_bulletin(user_id, child_id=child_id)
+        except Exception as err:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("Bulletin fetch failed (non-fatal): %r", err)
+            return None
 
     async def _fetch_attendance_detail(
         self, child_id: int, institution_id, today: str
@@ -306,6 +325,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "attendance_state": legacy_data.get("attendance_state"),
             "attendance_detail": legacy_data.get("attendance_detail"),
             "journal": legacy_data.get("journal"),
+            "bulletin": legacy_data.get("bulletin"),
             "fetched_date": today,
             "children": children_data,
         }

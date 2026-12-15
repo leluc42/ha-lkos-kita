@@ -606,6 +606,21 @@ class LkosKitaApiClient:
         """
         return await self._request("GET", f"/users/{child_id}/dailymessages")
 
+    async def get_bulletin(
+        self, user_id: int, child_id: int | None = None, skip: int = 0, take: int = 10
+    ) -> Any:
+        """GET /users/{userId}/bulletin?skip=..&take=..[&limitToUser={childId}].
+
+        Static-only finding (APK recon, ``VolleyFeedHandles.getBulletinItems``,
+        NOT live-confirmed): ``userId`` is the logged-in PARENT's id (as
+        from /users/me), ``limitToUser`` the child id (omitted when there is
+        none). The app pages with take=10. Response: JSON array of feed items.
+        """
+        path = f"/users/{user_id}/bulletin?skip={skip}&take={take}"
+        if child_id is not None:
+            path += f"&limitToUser={child_id}"
+        return await self._request("GET", path)
+
     async def get_attendance_weeks(self, child_id: int, institution_id: int) -> Any:
         """GET /users/{childId}/schedule/attendanceWeeks/{institutionId}.
 

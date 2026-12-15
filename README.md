@@ -77,6 +77,7 @@ unten):
 | `last_message` ("Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.15.0 zählt dafür nur noch eine Mitteilung von **heute** – der Sensor setzt sich also täglich automatisch zurück (`unknown`, wenn heute noch keine Nachricht eingetroffen ist); `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (Tages-Reset seit 0.15.0) |
 | `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
 | `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
+| `bulletin` ("Bulletin") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (die 5 neuesten mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 |
 | `calendar.*` | Siehe [Kalender-Entität](#kalender-entität) unten. | 0.4.0 |
 
 ### Entities account-weit / Aggregat

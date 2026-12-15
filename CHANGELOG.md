@@ -2,6 +2,20 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.26.0] - 2026-12-15
+### Added
+- Neuer Sensor pro Kind: `bulletin` ("Bulletin"). State = Anzahl
+  ungelesener Bulletin-Beiträge (Abruf `GET /users/<Eltern-ID>/bulletin`
+  mit `limitToUser=<Kind-ID>`, die 10 neuesten Beiträge). Attribute:
+  `latest_title`, `latest_type`, `latest_published` und `items` (die 5
+  neuesten mit Typ, Titel, auf 200 Zeichen gekürztem Teaser,
+  Veröffentlichungsdatum und gelesen-Flag). Der Abruf ist fail-open: bei
+  Fehler, leerer oder unerwarteter Antwort zeigt der Sensor `unknown`
+  bzw. 0, alle anderen Sensoren bleiben unberührt. Veröffentlichungsdaten
+  der API (ohne Zeitzone) werden auf die HA-Zeitzone lokalisiert. Der
+  Endpunkt ist bisher nur aus der APK-Analyse abgeleitet und nicht live
+  bestätigt.
+
 ## [0.25.0] - 2026-12-15
 ### Changed
 - Anwesenheitsstatus (`attendance_status`): die Zustandswerte werden jetzt
