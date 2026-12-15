@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.18.1] - 2026-12-15
+### Fixed
+- Krankmeldungs-Grund-Dropdown (`select.<kind>_krankmeldung_grund`) listete
+  "Fieber, unbekannte Ursache" (ein einzelner Original-App-Wert mit Komma im
+  Text) fälschlich als zwei getrennte Optionen "Fieber" und
+  "unbekannte Ursache" auf (16 statt 17 Eintraege). Zusammengefuehrt zu
+  `"Fieber, unbekannte Ursache"`, wieder alle 16 Original-Werte korrekt.
+
 ## [0.18.0] - 2026-12-15
 ### Added
 - Krankmeldung (Dry-Run) ist jetzt auch komplett über die

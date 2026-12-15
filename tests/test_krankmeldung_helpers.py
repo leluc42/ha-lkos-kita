@@ -85,7 +85,7 @@ class TestDefaults:
         entity = select_mod.LkosKitaKrankmeldungGrundSelect(hass, "entryA", "user", legacy_child_name="Max")
         assert entity.current_option == KRANKMELDUNG_DEFAULT_CAUSE == "Durchfall"
         assert list(entity.options) == list(KRANKMELDUNG_CAUSE_OPTIONS)
-        assert len(entity.options) == 17
+        assert len(entity.options) == 16
 
     def test_von_and_bis_date_default_to_today(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
@@ -133,8 +133,8 @@ class TestStateChanges:
     async def test_select_option_changes_grund(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         entity = select_mod.LkosKitaKrankmeldungGrundSelect(hass, "entryA", "user", legacy_child_name="Max")
-        await entity.async_select_option("Fieber")
-        assert entity.current_option == "Fieber"
+        await entity.async_select_option("Fieber, unbekannte Ursache")
+        assert entity.current_option == "Fieber, unbekannte Ursache"
 
     @pytest.mark.asyncio
     async def test_set_value_changes_von_date(self):
@@ -236,7 +236,7 @@ class TestButtonPress:
         typ, grund, von, bis, kommentar, button = self._setup_full_child(hass, "entryA", [_child(99, "Max")])
 
         await typ.async_select_option("DayOff")
-        await grund.async_select_option("Fieber")
+        await grund.async_select_option("Fieber, unbekannte Ursache")
         await von.async_set_value(date(2026, 12, 20))
         await bis.async_set_value(date(2026, 12, 22))
         await kommentar.async_set_value("Starkes Fieber, 39.5")
@@ -255,7 +255,7 @@ class TestButtonPress:
 
         body = captured["preview"]["body"]
         assert body["Type"] == "DayOff"
-        assert body["Cause"] == "Fieber"
+        assert body["Cause"] == "Fieber, unbekannte Ursache"
         assert body["FirstAbsentDay"] == "2026-12-20T00:00:00"
         assert body["LastAbsentDay"] == "2026-12-22T00:00:00"
         assert body["Comment"] == "Starkes Fieber, 39.5"
