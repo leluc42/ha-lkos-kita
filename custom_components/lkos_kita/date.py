@@ -7,7 +7,7 @@ fresh would.
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.components.date import DateEntity, DateEntityDescription
@@ -58,6 +58,10 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
     _attr_icon = "mdi:calendar-start"
 
     _helper_kind: str
+    # Days added to today() for this field's default - 0 for von (today),
+    # 1 for bis (today+1, so untouched defaults form a sane one-day range
+    # instead of an identical von==bis span real absences rarely are).
+    _default_offset_days: int = 0
 
     def __init__(
         self,
@@ -72,7 +76,7 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
-        self._attr_native_value = date.today()
+        self._attr_native_value = date.today() + timedelta(days=self._default_offset_days)
         self._entry_id = entry_id
         self._device_identifier = device_identifier
         register_krankmeldung_helper(hass, entry_id, device_identifier, self._helper_kind, self)
@@ -100,7 +104,8 @@ class LkosKitaKrankmeldungVonDate(_LkosKitaKrankmeldungDateBase):
 
 
 class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):
-    """date.<kind>_krankmeldung_bis."""
+    """date.<kind>_krankmeldung_bis. Defaults to today+1 (a one-day absence)."""
 
     entity_description = BIS_DESCRIPTION
     _helper_kind = HELPER_BIS
+    _default_offset_days = 1

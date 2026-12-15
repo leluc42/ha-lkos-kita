@@ -2,6 +2,34 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.23.0] - 2026-12-15
+### Changed
+- Defaults der Krankmeldung-Helfer-Entities sinnvoller gesetzt:
+  `date.<kind>_krankmeldung_bis` startet jetzt bei heute+1 Tag statt heute
+  (so bilden untouched Defaults direkt eine gültige Ein-Tag-Spanne,
+  `von` bleibt unverändert bei heute); `select.<kind>_krankmeldung_typ`
+  startet bei "DayOff" (Urlaub/Frei) statt "Illness" (Krankheit) - nur
+  der Entity-Default in `select.py`/`const.py`, der eigene
+  `SERVICE_SCHEMA`-Default von `services.py`s
+  `lkos_kita.krankmeldung_dry_run`-Service bleibt bewusst unverändert bei
+  "Illness", beide Bedienwege dürfen unterschiedliche Defaults haben;
+  `select.<kind>_krankmeldung_grund` startet jetzt ohne Auswahl (`None`)
+  statt vorausgewähltem "Durchfall" - ein Krankheitsgrund soll eine
+  bewusste Auswahl sein, kein Zufallstreffer.
+### Added
+- Drei neue Validierungen in `services.py`s gemeinsamer Dry-Run-Logik
+  (`_async_perform_krankmeldung_dry_run`), die dadurch für **beide**
+  Bedienwege (Button und `lkos_kita.krankmeldung_dry_run`-Service)
+  identisch greifen: (1) bei Abwesenheitstyp "Illness" (Krankheit) muss
+  jetzt ein Grund gesetzt sein, sonst `ServiceValidationError` ("Bei
+  Krankheit muss ein Grund ausgewaehlt werden."); bei "DayOff" bleibt der
+  Grund weiterhin ignoriert. (2) "Abwesend bis" darf nicht vor "Abwesend
+  von" liegen (bestehende Prüfung, jetzt mit klarerer deutscher Meldung).
+  (3) "Abwesend von" darf nicht mehr als 7 Tage in der Vergangenheit
+  liegen (`KRANKMELDUNG_MAX_PAST_DAYS` in `const.py`), sonst
+  `ServiceValidationError` - verhindert versehentlich falsch eingegebene
+  Jahre/Monate.
+
 ## [0.22.0] - 2026-12-15
 ### Changed
 - Die eingekreisten Ziffern-Präfixe (①-⑥, Unicode-Zeichen) aus 0.21.0 bei

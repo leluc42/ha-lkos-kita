@@ -6,7 +6,7 @@ services.py's async_krankmeldung_dry_run_for_identifier and entity.py's
 helper registry. No real HTTP call must ever happen here either.
 """
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -74,25 +74,28 @@ def _make_hass_with_entry(entry_id, children):
 
 
 class TestDefaults:
-    def test_typ_select_defaults_to_illness(self):
+    def test_typ_select_defaults_to_dayoff(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         entity = select_mod.LkosKitaKrankmeldungTypSelect(hass, "entryA", "user", legacy_child_name="Max")
-        assert entity.current_option == "Illness" == KRANKMELDUNG_DEFAULT_TYPE
+        assert entity.current_option == "DayOff" == KRANKMELDUNG_DEFAULT_TYPE
         assert list(entity.options) == list(KRANKMELDUNG_TYPE_OPTIONS)
 
-    def test_grund_select_defaults_to_first_cause(self):
+    def test_grund_select_defaults_to_none(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         entity = select_mod.LkosKitaKrankmeldungGrundSelect(hass, "entryA", "user", legacy_child_name="Max")
-        assert entity.current_option == KRANKMELDUNG_DEFAULT_CAUSE == "Durchfall"
+        assert entity.current_option is None
         assert list(entity.options) == list(KRANKMELDUNG_CAUSE_OPTIONS)
         assert len(entity.options) == 16
 
-    def test_von_and_bis_date_default_to_today(self):
+    def test_von_date_defaults_to_today(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         von = date_mod.LkosKitaKrankmeldungVonDate(hass, "entryA", "user", legacy_child_name="Max")
-        bis = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
         assert von.native_value == date.today()
-        assert bis.native_value == date.today()
+
+    def test_bis_date_defaults_to_tomorrow(self):
+        hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
+        bis = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
+        assert bis.native_value == date.today() + timedelta(days=1)
 
     def test_kommentar_text_defaults_to_empty(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
@@ -178,7 +181,7 @@ class TestRestore:
         entity = select_mod.LkosKitaKrankmeldungGrundSelect(hass, "entryA", "user", legacy_child_name="Max")
         entity._mock_last_state = State("Keine-Gueltige-Option")
         await entity.async_added_to_hass()
-        assert entity.current_option == KRANKMELDUNG_DEFAULT_CAUSE
+        assert entity.current_option is None
 
     @pytest.mark.asyncio
     async def test_date_restores_valid_value(self):
@@ -194,7 +197,7 @@ class TestRestore:
         entity = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
         entity._mock_last_state = State("not-a-date")
         await entity.async_added_to_hass()
-        assert entity.native_value == date.today()
+        assert entity.native_value == date.today() + timedelta(days=1)
 
     @pytest.mark.asyncio
     async def test_kommentar_restores_text(self):
@@ -276,7 +279,61 @@ class TestButtonPress:
         await button.async_press()
 
         notification = hass.notifications[0]
-        assert "Illness" in notification["message"] or True  # Type default is Illness
+        # Seit 0.23.0: der untouched Default-Typ ist "DayOff" (Grund-Select
+        # ist standardmaessig leer, siehe select.py), nicht mehr "Illness".
+        assert "DayOff" in notification["message"]
+        assert len(hass.notifications) == 1
+
+    @pytest.mark.asyncio
+    async def test_press_illness_without_grund_raises_validation_error(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
+        typ, grund, von, bis, kommentar, button = self._setup_full_child(
+            hass, "entryA", [_child(99, "Max")]
+        )
+        await typ.async_select_option("Illness")
+        # grund bleibt auf dem Default None - keine Auswahl getroffen.
+
+        with pytest.raises(ServiceValidationError):
+            await button.async_press()
+        assert getattr(hass, "notifications", []) == []
+
+    @pytest.mark.asyncio
+    async def test_press_illness_with_grund_succeeds(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
+        typ, grund, von, bis, kommentar, button = self._setup_full_child(
+            hass, "entryA", [_child(99, "Max")]
+        )
+        await typ.async_select_option("Illness")
+        await grund.async_select_option("Erkältung")
+
+        await button.async_press()
+        assert len(hass.notifications) == 1
+
+    @pytest.mark.asyncio
+    async def test_press_von_too_far_in_past_raises_validation_error(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
+        typ, grund, von, bis, kommentar, button = self._setup_full_child(
+            hass, "entryA", [_child(99, "Max")]
+        )
+        too_old = date.today() - timedelta(days=8)
+        await von.async_set_value(too_old)
+        await bis.async_set_value(too_old + timedelta(days=1))
+
+        with pytest.raises(ServiceValidationError):
+            await button.async_press()
+        assert getattr(hass, "notifications", []) == []
+
+    @pytest.mark.asyncio
+    async def test_press_von_within_allowed_past_window_succeeds(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
+        typ, grund, von, bis, kommentar, button = self._setup_full_child(
+            hass, "entryA", [_child(99, "Max")]
+        )
+        edge = date.today() - timedelta(days=7)
+        await von.async_set_value(edge)
+        await bis.async_set_value(edge + timedelta(days=1))
+
+        await button.async_press()
         assert len(hass.notifications) == 1
 
     @pytest.mark.asyncio

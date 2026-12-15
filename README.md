@@ -344,24 +344,33 @@ beide senden garantiert nichts an die echte API:
    ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
-   - `date` **Abwesend von** / **Abwesend bis** (Standard: heute)
+   - `date` **Abwesend von** (Standard: heute) / **Abwesend bis**
+     (Standard: heute+1 Tag)
    - `select` **Abwesenheitstyp** (vormals "Krankmeldung Typ";
-     Illness/DayOff, Standard Illness; `entity_id`/`unique_id` unverändert:
-     `select.<kind>_krankmeldung_typ`; die beiden Optionswerte werden in der
-     HA-UI übersetzt angezeigt - "Krankheit"/"Urlaub/Frei" - ohne dass sich
-     der zugrunde liegende API-Wert ändert)
+     Illness/DayOff, Standard seit 0.23.0 **DayOff**; `entity_id`/
+     `unique_id` unverändert: `select.<kind>_krankmeldung_typ`; die beiden
+     Optionswerte werden in der HA-UI übersetzt angezeigt -
+     "Krankheit"/"Urlaub/Frei" - ohne dass sich der zugrunde liegende
+     API-Wert ändert)
    - `text` **Abwesenheitskommentar** (vormals "Krankmeldung Kommentar";
      optional, Standard leer; `entity_id`/`unique_id` unverändert:
      `text.<kind>_krankmeldung_kommentar`)
    - `select` **Krankheit** (vormals "Krankmeldung Grund"; die
      Krankheitsart-Liste der Original-App, exakte Reihenfolge, feste
-     Optionen ohne Freitext; `entity_id`/`unique_id` unverändert:
+     Optionen ohne Freitext; Standard seit 0.23.0 **keine Auswahl**
+     (leer); `entity_id`/`unique_id` unverändert:
      `select.<kind>_krankmeldung_grund`)
    - `button` **Abwesenheit melden** (vormals "Krankmeldung Dry-Run
      senden") — liest beim Drücken die aktuellen Werte der fünf
      Helfer-Entities aus und ruft intern exakt dieselbe Dry-Run-Logik wie
      der Service oben auf. **Hinweis:** Bei "DayOff" wird der Grund-Wert
-     ignoriert.
+     ignoriert; bei "Illness" ist seit 0.23.0 ein gesetzter Grund
+     **Pflicht** - ohne Grund bricht der Button-Press (und der Service-
+     Aufruf) mit einer klaren Fehlermeldung ab, statt stillschweigend mit
+     leerem Grund weiterzumachen. Ebenso geprüft: "Abwesend bis" darf
+     nicht vor "Abwesend von" liegen, und "Abwesend von" darf nicht mehr
+     als 7 Tage in der Vergangenheit liegen (beides wieder mit klarer
+     Fehlermeldung statt stillschweigend falschem Request).
 
    Alle fünf Helfer-Entities überleben einen HA-Neustart (RestoreEntity) -
    einmal ausgefüllt, muss nach einem Neustart nichts neu eingetippt

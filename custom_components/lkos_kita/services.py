@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
-from datetime import date
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -35,7 +35,7 @@ from homeassistant.components.persistent_notification import async_create as _no
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import async_get as _dr_async_get
 
-from .const import DOMAIN, HEADER_METADATA
+from .const import DOMAIN, HEADER_METADATA, KRANKMELDUNG_MAX_PAST_DAYS
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
@@ -289,10 +289,27 @@ async def _async_perform_krankmeldung_dry_run(
     CURRENT values (see entity.py's helper registry) and passes them in
     here unchanged, so pressing it replays exactly the same logic/DTO
     shape the service already builds, never a second implementation.
+
+    All three validations below (bis>=von, von not too far in the past,
+    Illness requires a Grund) therefore apply identically to BOTH
+    operating paths - neither can bypass the other.
     """
     if last_day < first_day:
         raise ServiceValidationError(
-            "last_absent_day darf nicht vor first_absent_day liegen."
+            "Abwesend bis darf nicht vor Abwesend von liegen."
+        )
+
+    oldest_allowed = date.today() - timedelta(days=KRANKMELDUNG_MAX_PAST_DAYS)
+    if first_day < oldest_allowed:
+        raise ServiceValidationError(
+            "Abwesend von liegt zu weit in der Vergangenheit (mehr als "
+            f"{KRANKMELDUNG_MAX_PAST_DAYS} Tage vor heute) - bitte Datum "
+            "pruefen."
+        )
+
+    if absence_type == "Illness" and not cause:
+        raise ServiceValidationError(
+            "Bei Krankheit muss ein Grund ausgewaehlt werden."
         )
 
     payload = _build_absence_payload(

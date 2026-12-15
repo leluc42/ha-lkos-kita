@@ -7,6 +7,7 @@ lkos-kita-illness-write-recon.md). These tests verify the service builds
 the correct AbsenceData payload/URL and NEVER performs a real HTTP call.
 """
 import sys
+from datetime import date, timedelta
 
 import pytest
 
@@ -87,6 +88,10 @@ def _valid_data(**overrides):
     }
     data.update(overrides)
     return data
+
+
+def _recent_iso(days_ago: int) -> str:
+    return (date.today() - timedelta(days=days_ago)).isoformat()
 
 
 # ---------------------------------------------------------------------
@@ -335,11 +340,82 @@ class TestKrankmeldungDryRunErrors:
         assert getattr(hass, "notifications", []) == []
 
     @pytest.mark.asyncio
+    async def test_illness_without_cause_raises_validation_error(self):
+        hass, client, entry = _make_hass_with_entry(
+            "entryA", [_child(99, "Max")], "entryA"
+        )
+        data = _valid_data(type="Illness")
+        del data["cause"]
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN, data
+            )
+        assert getattr(hass, "notifications", []) == []
+
+    @pytest.mark.asyncio
+    async def test_illness_with_empty_cause_raises_validation_error(self):
+        hass, client, entry = _make_hass_with_entry(
+            "entryA", [_child(99, "Max")], "entryA"
+        )
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_KRANKMELDUNG_DRY_RUN,
+                _valid_data(type="Illness", cause=""),
+            )
+        assert getattr(hass, "notifications", []) == []
+
+    @pytest.mark.asyncio
+    async def test_dayoff_without_cause_is_accepted(self):
+        hass, client, entry = _make_hass_with_entry(
+            "entryA", [_child(99, "Max")], "entryA"
+        )
+        data = _valid_data(type="DayOff")
+        del data["cause"]
+        await hass.services.async_call(
+            DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN, data
+        )
+        assert len(hass.notifications) == 1
+
+    @pytest.mark.asyncio
+    async def test_first_absent_day_too_far_in_past_raises_validation_error(self):
+        hass, client, entry = _make_hass_with_entry(
+            "entryA", [_child(99, "Max")], "entryA"
+        )
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_KRANKMELDUNG_DRY_RUN,
+                _valid_data(
+                    first_absent_day=_recent_iso(8),
+                    last_absent_day=_recent_iso(7),
+                ),
+            )
+        assert getattr(hass, "notifications", []) == []
+
+    @pytest.mark.asyncio
+    async def test_first_absent_day_at_past_window_edge_is_accepted(self):
+        hass, client, entry = _make_hass_with_entry(
+            "entryA", [_child(99, "Max")], "entryA"
+        )
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_KRANKMELDUNG_DRY_RUN,
+            _valid_data(
+                first_absent_day=_recent_iso(7),
+                last_absent_day=_recent_iso(6),
+            ),
+        )
+        assert len(hass.notifications) == 1
+
+    @pytest.mark.asyncio
     async def test_optional_comment_and_cause_can_be_omitted(self, monkeypatch):
         hass, client, entry = _make_hass_with_entry(
             "entryA", [_child(99, "Max")], "entryA"
         )
-        data = _valid_data()
+        # DayOff ignores/does not require cause (unlike Illness, see
+        # TestKrankmeldungDryRunErrors.test_illness_without_cause_*).
+        data = _valid_data(type="DayOff")
         del data["comment"]
         del data["cause"]
 

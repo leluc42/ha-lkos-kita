@@ -63,7 +63,16 @@ PLATFORMS = ["sensor", "calendar", "select", "date", "text", "button"]
 # values share one endpoint/DTO per the recon, so offering "DayOff" too
 # is not an arbitrary addition.
 KRANKMELDUNG_TYPE_OPTIONS = ("Illness", "DayOff")
-KRANKMELDUNG_DEFAULT_TYPE = "Illness"
+# Default for the select.py ENTITY only (what a freshly-added device shows
+# before anyone touches it). "DayOff" (Urlaub/Frei) is the safer default
+# here because it needs no Grund/Cause at all, unlike "Illness" which now
+# requires one (see services.py's Illness-without-Grund validation) - so a
+# never-touched button press does not immediately fail for picking Illness
+# by default. This is intentionally INDEPENDENT of services.py's own
+# SERVICE_SCHEMA default ("Illness", for the separate
+# lkos_kita.krankmeldung_dry_run service call path) - the two UIs are
+# allowed to default differently, do not "fix" one from the other.
+KRANKMELDUNG_DEFAULT_TYPE = "DayOff"
 
 # AbsenceData.Cause dropdown values, jadx-verified from the official app's
 # R.array.illnesses (German localization), EXACT order as shown there -
@@ -87,3 +96,11 @@ KRANKMELDUNG_CAUSE_OPTIONS = (
     "Augenentzündung",
 )
 KRANKMELDUNG_DEFAULT_CAUSE = KRANKMELDUNG_CAUSE_OPTIONS[0]
+
+# Krankmeldungen are meant to be reported close to when the absence
+# actually happens; a "von"/first_absent_day further in the past than
+# this is almost certainly a fat-fingered year/month rather than a real
+# backdated report, so it is rejected instead of silently accepted. One
+# week covers a typical "I forgot to report Monday's illness until
+# Friday" case without allowing arbitrarily old dates through.
+KRANKMELDUNG_MAX_PAST_DAYS = 7

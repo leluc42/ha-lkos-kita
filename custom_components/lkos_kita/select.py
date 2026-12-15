@@ -18,7 +18,6 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .const import (
     CONF_USERNAME,
     KRANKMELDUNG_CAUSE_OPTIONS,
-    KRANKMELDUNG_DEFAULT_CAUSE,
     KRANKMELDUNG_DEFAULT_TYPE,
     KRANKMELDUNG_TYPE_OPTIONS,
 )
@@ -102,7 +101,11 @@ class _LkosKitaKrankmeldungSelectBase(RestoreEntity, SelectEntity):
 
 
 class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
-    """select.<kind>_krankmeldung_typ - Illness/DayOff, default Illness."""
+    """select.<kind>_krankmeldung_typ - Illness/DayOff, default DayOff.
+
+    See const.py KRANKMELDUNG_DEFAULT_TYPE for why this entity-only
+    default differs from services.py's own service-call default.
+    """
 
     entity_description = TYP_DESCRIPTION
     _attr_translation_key = "krankmeldung_typ"
@@ -119,6 +122,11 @@ class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
 
     Fixed options only (no free text), exactly mirroring the official
     app's dropdown (see const.py KRANKMELDUNG_CAUSE_OPTIONS docstring).
+    Defaults to no selection (``current_option is None``) rather than
+    pre-picking one of the 17 causes - a cause should be a deliberate
+    choice, never an accidental leftover default. services.py enforces
+    that one IS chosen whenever Typ=Illness (see its Illness-without-
+    Grund ServiceValidationError).
     """
 
     entity_description = GRUND_DESCRIPTION
@@ -127,4 +135,4 @@ class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self._attr_current_option = KRANKMELDUNG_DEFAULT_CAUSE
+        self._attr_current_option = None
