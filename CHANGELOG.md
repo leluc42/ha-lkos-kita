@@ -2,6 +2,13 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.20.1] - 2026-12-15
+### Fixed
+- Veralteter Test (`test_press_uses_current_edited_values_not_defaults`)
+  erwartete noch das Vor-0.19.0-Verhalten (Cause wird bei DayOff
+  übernommen). Assertion auf `Cause is None` korrigiert, passend zur
+  bewussten DayOff-Logik aus 0.19.0 - kein Produktivcode geändert.
+
 ## [0.20.0] - 2026-12-15
 ### Changed
 - Krankmeldung-Helfer-Entities umbenannt (nur Anzeigename, `entity_id`/

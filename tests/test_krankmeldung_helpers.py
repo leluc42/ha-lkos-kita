@@ -255,7 +255,10 @@ class TestButtonPress:
 
         body = captured["preview"]["body"]
         assert body["Type"] == "DayOff"
-        assert body["Cause"] == "Fieber, unbekannte Ursache"
+        # Seit 0.19.0: bei DayOff wird cause bewusst ignoriert (siehe
+        # services.py), unabhängig davon, was im Grund-Dropdown noch
+        # ausgewählt ist - ein Krankheitsgrund ist bei Urlaub nicht sinnvoll.
+        assert body["Cause"] is None
         assert body["FirstAbsentDay"] == "2026-12-20T00:00:00"
         assert body["LastAbsentDay"] == "2026-12-22T00:00:00"
         assert body["Comment"] == "Starkes Fieber, 39.5"
