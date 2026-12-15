@@ -2,6 +2,18 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.24.0] - 2026-12-15
+### Changed
+- Kalender-Anzeige für Abwesenheiten (`calendar.*`) komplett eingedeutscht:
+  `AbsenceType "Illness"` erschien bisher wörtlich englisch im Titel
+  ("Abwesend: Illness") statt übersetzt zu werden - jetzt "Abwesend:
+  Krankheit". Bei einer Krankheit wird zusätzlich der Grund (Cause, falls
+  von der API im Absence-Item mitgeliefert) direkt im Titel ergänzt, z.B.
+  "Abwesend: Krankheit (Durchfall)". Ein vorhandener Kommentar (Comment)
+  wird zusätzlich in der Beschreibung angezeigt ("Kommentar: ..."). Fehlen
+  Cause/Comment, bleibt der Titel schlicht "Abwesend: Krankheit" statt
+  ein "(None)" anzuhängen.
+
 ## [0.23.1] - 2026-12-15
 ### Fixed
 - **Kritisch, live-bestätigt:** Der Kalender (`calendar.*`) zeigte 0

@@ -173,6 +173,41 @@ class TestItemToCalendarEventRecognizedTypes:
         assert event.start == datetime.fromisoformat("2026-12-14T00:00:00").replace(tzinfo=timezone.utc)
         assert event.end == datetime.fromisoformat("2026-12-14T23:59:59").replace(tzinfo=timezone.utc)
 
+    def test_absence_illness_shown_fully_german_with_cause_and_comment(self):
+        """Regression: 'Illness' used to fall through to the raw English
+        value ('Abwesend: Illness'). Now translated to 'Krankheit', with
+        the cause (Grund) appended to the title when present, and any
+        Comment carried into the description alongside the raw type."""
+        item = {
+            "Id": 1700003,
+            "ItemType": "Absence",
+            "ItemSubType": "Other",
+            "AbsenceTypeId": 2,
+            "AbsenceType": "Illness",
+            "Cause": "Durchfall",
+            "Comment": "Starkes Fieber, bitte Rückruf",
+            "StartDate": "2026-12-16T00:00:00",
+            "EndDate": "2026-12-17T00:00:00",
+            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.summary == "Abwesend: Krankheit (Durchfall)"
+        assert event.description == "AbsenceType: Illness\nKommentar: Starkes Fieber, bitte Rückruf"
+
+    def test_absence_illness_without_cause_shows_plain_label(self):
+        """No Cause field present -> title stays plain, no '(None)'."""
+        item = {
+            "Id": 1700004,
+            "ItemType": "Absence",
+            "AbsenceType": "Illness",
+            "StartDate": "2026-12-16T00:00:00",
+            "EndDate": "2026-12-17T00:00:00",
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.summary == "Abwesend: Krankheit"
+
     def test_naive_start_date_gets_localized_not_rejected(self):
         """Regression (0.23.0): the real API returns naive ISO datetime
         strings (no offset/'Z') for InstitutionHoliday/Absence items.

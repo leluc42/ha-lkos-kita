@@ -84,6 +84,7 @@ EVENT_ITEM_TYPES = {
 # shown verbatim instead of being hidden or mislabeled.
 _ABSENCE_TYPE_LABELS = {
     "DayOff": "Frei",
+    "Illness": "Krankheit",
 }
 
 
@@ -106,6 +107,9 @@ def _item_title(item: dict[str, Any], item_type: str) -> str:
         raw_absence_type = item.get("AbsenceType") or item.get("absenceType")
         if raw_absence_type:
             label = _ABSENCE_TYPE_LABELS.get(str(raw_absence_type), str(raw_absence_type))
+            cause = item.get("Cause") or item.get("cause")
+            if str(raw_absence_type) == "Illness" and cause:
+                return f"Abwesend: {label} ({cause})"
             return f"Abwesend: {label}"
         return "Abwesend"
     return item_type
@@ -123,10 +127,16 @@ def _item_description(item: dict[str, Any], item_type: str) -> str | None:
             return str(info)
     if item_type == "Absence":
         raw_absence_type = item.get("AbsenceType") or item.get("absenceType")
+        parts: list[str] = []
         if raw_absence_type and str(raw_absence_type) in _ABSENCE_TYPE_LABELS:
             # Known value: title already shows the translated label, so
             # the description carries the raw AbsenceType for reference.
-            return f"AbsenceType: {raw_absence_type}"
+            parts.append(f"AbsenceType: {raw_absence_type}")
+        comment = item.get("Comment") or item.get("comment")
+        if comment:
+            parts.append(f"Kommentar: {comment}")
+        if parts:
+            return "\n".join(parts)
     return None
 
 
