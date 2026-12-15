@@ -59,6 +59,14 @@ Anwesenheit und Kalendertermine als HA-Entities ab. Die Daten werden alle
 30 Minuten per `DataUpdateCoordinator` abgefragt (cloud_polling, kein
 Push/FCM-Empfang, siehe Recon).
 
+> **Hinweis zum Bild unten:** Da die echte API-Instanz private Kinddaten
+> enthält, ist dies eine **nachgebaute Illustration** (kein Live-Screenshot)
+> der Geräteseite in Home Assistant, im Original-Look der HA-UI nachgestellt,
+> mit erfundenen Beispielwerten. Sie zeigt den tatsächlichen Entity-Umfang
+> inkl. der Krankmeldung-Dry-Run-Bedienelemente (siehe unten).
+>
+> ![Mockup der HA-Geräteseite mit Sensoren und Krankmeldung-Dry-Run-Bedienelementen](docs/screenshot-device-page.png)
+
 ### Entities pro Kind
 
 Für **jedes** aktive (nicht-archivierte) Kind wird ein eigenes HA-Device

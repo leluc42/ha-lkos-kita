@@ -2,6 +2,24 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.19.1] - 2026-12-15
+### Added
+- README: nachgebautes Mockup-Bild der HA-Geräteseite ergänzt (zeigt Sensoren
+  und die Krankmeldung-Dry-Run-Bedienelemente im Original-HA-Look), da ein
+  echter Live-Screenshot private Kinddaten offenlegen würde - klar als
+  Illustration mit erfundenen Beispielwerten gekennzeichnet.
+
+## [0.19.0] - 2026-12-15
+### Added
+- UI-Labels und Dropdown-Werte der Krankmeldung-Helfer-Entities (Typ, Grund,
+  Von, Bis, Kommentar, alle 16 Cause-Werte) ins Deutsche übersetzt
+  (`strings.json`, `translations/de.json`).
+### Changed
+- Bei `type == "DayOff"` (Urlaub/Frei) wird der `cause`/Grund-Wert jetzt
+  immer als leer an die Dry-Run-Logik übergeben, unabhängig davon, was im
+  Grund-Dropdown noch angezeigt wird - ein Grund ist bei Urlaub fachlich
+  nicht sinnvoll. README entsprechend ergänzt.
+
 ## [0.18.2] - 2026-12-15
 ### Fixed
 - **Kritische Regression: Integration liess sich nach v0.18.0 gar nicht mehr
