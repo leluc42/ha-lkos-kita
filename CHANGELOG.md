@@ -2,6 +2,13 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.19.2] - 2026-12-15
+### Removed
+- Mockup-Screenshot der Geräteseite (0.19.1) wieder entfernt - auf
+  Nutzerwunsch ("passen nicht"), da die nachgebaute Illustration dem
+  tatsächlichen HA-Look/Layout nicht ausreichend entsprach. Echte
+  Screenshots folgen stattdessen, sobald ein echter Login verfügbar ist.
+
 ## [0.19.1] - 2026-12-15
 ### Added
 - README: nachgebautes Mockup-Bild der HA-Geräteseite ergänzt (zeigt Sensoren
