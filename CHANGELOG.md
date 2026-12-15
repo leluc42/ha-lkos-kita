@@ -2,6 +2,21 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.18.2] - 2026-12-15
+### Fixed
+- **Kritische Regression: Integration liess sich nach v0.18.0 gar nicht mehr
+  laden** ("Error setting up entry ... for lkos_kita"). Ursache:
+  `button.py` erbte als `class LkosKitaKrankmeldungDryRunButton(RestoreEntity,
+  ButtonEntity)` - diese Reihenfolge erzeugt einen Python-MRO-Konflikt
+  (`TypeError: Cannot create a consistent method resolution order (MRO) for
+  bases RestoreEntity, ButtonEntity`), der beim Import der `button`-Plattform
+  auftrat und das Laden des gesamten Config Entry abbrach. Die Mock-Testsuite
+  hatte das nicht erkannt, da sie ohne das echte `homeassistant`-Paket läuft.
+  Fix: Vererbungsreihenfolge auf `class ...(ButtonEntity, RestoreEntity)`
+  getauscht (lokal gegen eine echte `homeassistant`-Installation verifiziert,
+  nicht nur gegen die Mocks). `select.py`/`date.py`/`text.py` waren von
+  diesem MRO-Konflikt nicht betroffen (beide Reihenfolgen dort unproblematisch).
+
 ## [0.18.1] - 2026-12-15
 ### Fixed
 - Krankmeldungs-Grund-Dropdown (`select.<kind>_krankmeldung_grund`) listete

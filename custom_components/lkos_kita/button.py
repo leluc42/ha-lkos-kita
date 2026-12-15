@@ -63,7 +63,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class LkosKitaKrankmeldungDryRunButton(RestoreEntity, ButtonEntity):
+class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity):
     """button.<kind>_krankmeldung_dry_run_senden.
 
     Mixes in RestoreEntity too (per project convention for every new
