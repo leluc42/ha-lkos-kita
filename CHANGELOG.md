@@ -2,6 +2,27 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.22.0] - 2026-12-15
+### Changed
+- Die eingekreisten Ziffern-Präfixe (①-⑥, Unicode-Zeichen) aus 0.21.0 bei
+  allen sechs Krankmeldung-Helfer-Entities (`date` von/bis, `select` Typ/
+  Grund, `text` Kommentar, `button` senden) wieder entfernt - in
+  `date.py`/`select.py`/`text.py`/`button.py` sowie `strings.json` und
+  beiden Übersetzungen (`de.json`/`en.json`). Die Anzeigenamen selbst
+  ("Abwesend von/bis", "Abwesenheitstyp", "Abwesenheitskommentar",
+  "Krankheit", "Abwesenheit melden") bleiben unverändert, nur ohne
+  Präfix-Zeichen. `entity_id`/`unique_id` unberührt.
+### Added
+- `select.<kind>_krankmeldung_typ` übersetzt jetzt auch die angezeigten
+  Dropdown-Werte "Illness"/"DayOff" ins Deutsche ("Krankheit"/
+  "Urlaub/Frei"), über ein neues `_attr_translation_key` auf der
+  Select-Entity plus passende `state`-Einträge in `strings.json`/
+  `translations/de.json` (und spiegelbildlich in `translations/en.json`:
+  "Illness"/"Day off"). Die zugrunde liegenden Options-Werte in
+  `const.py` (`KRANKMELDUNG_TYPE_OPTIONS`) sowie der technische
+  Entity-State bleiben unverändert "Illness"/"DayOff" - nur die Anzeige im
+  HA-Dropdown ist jetzt lokalisiert.
+
 ## [0.21.0] - 2026-12-15
 ### Changed
 - Allen sechs Krankmeldung-Helfer-Entities (`date` von/bis, `select` Typ/

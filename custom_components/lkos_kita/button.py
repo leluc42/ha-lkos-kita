@@ -36,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 
 SEND_DESCRIPTION = ButtonEntityDescription(
     key="krankmeldung_dry_run_senden",
-    name="⑥ Abwesenheit melden",
+    name="Abwesenheit melden",
     icon="mdi:send-clock-outline",
 )
 

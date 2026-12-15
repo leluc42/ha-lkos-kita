@@ -21,7 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 
 KOMMENTAR_DESCRIPTION = TextEntityDescription(
     key="krankmeldung_kommentar",
-    name="④ Abwesenheitskommentar",
+    name="Abwesenheitskommentar",
     icon="mdi:comment-text-outline",
 )
 

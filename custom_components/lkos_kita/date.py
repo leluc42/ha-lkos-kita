@@ -21,8 +21,8 @@ from .entity import HELPER_BIS, HELPER_VON, register_krankmeldung_helper, resolv
 
 _LOGGER = logging.getLogger(__name__)
 
-VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="① Abwesend von")
-BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="② Abwesend bis")
+VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Abwesend von")
+BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Abwesend bis")
 
 
 async def async_setup_entry(

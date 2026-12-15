@@ -29,12 +29,12 @@ _LOGGER = logging.getLogger(__name__)
 
 TYP_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_typ",
-    name="③ Abwesenheitstyp",
+    name="Abwesenheitstyp",
     icon="mdi:calendar-alert",
 )
 GRUND_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_grund",
-    name="⑤ Krankheit",
+    name="Krankheit",
     icon="mdi:clipboard-pulse-outline",
 )
 
@@ -105,6 +105,7 @@ class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
     """select.<kind>_krankmeldung_typ - Illness/DayOff, default Illness."""
 
     entity_description = TYP_DESCRIPTION
+    _attr_translation_key = "krankmeldung_typ"
     _attr_options = list(KRANKMELDUNG_TYPE_OPTIONS)
     _helper_kind = HELPER_TYP
 
