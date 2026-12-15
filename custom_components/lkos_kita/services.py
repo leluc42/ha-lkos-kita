@@ -209,7 +209,7 @@ def _build_absence_payload(
         "FirstAbsentDay": f"{first_day.isoformat()}T00:00:00",
         "LastAbsentDay": f"{last_day.isoformat()}T00:00:00",
         "Comment": comment or None,
-        "Cause": cause or None,
+        "Cause": cause if absence_type == "Illness" else None,
     }
 
 

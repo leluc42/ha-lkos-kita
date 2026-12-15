@@ -351,7 +351,8 @@ beide senden garantiert nichts an die echte API:
    - `text` **Krankmeldung Kommentar** (optional, Standard leer)
    - `button` **Krankmeldung Dry-Run senden** — liest beim Drücken die
      aktuellen Werte der fünf Helfer-Entities aus und ruft intern exakt
-     dieselbe Dry-Run-Logik wie der Service oben auf.
+     dieselbe Dry-Run-Logik wie der Service oben auf. **Hinweis:** Bei "DayOff" 
+     wird der Grund-Wert ignoriert.
 
    Alle fünf Helfer-Entities überleben einen HA-Neustart (RestoreEntity) -
    einmal ausgefüllt, muss nach einem Neustart nichts neu eingetippt

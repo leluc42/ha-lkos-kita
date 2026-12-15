@@ -41,10 +41,32 @@
   "entity": {
     "select": {
       "krankmeldung_typ": {
-        "name": "Krankmeldung Typ"
+        "name": "Krankmeldung Typ",
+        "state": {
+          "Illness": "Krankheit",
+          "DayOff": "Urlaub/Frei"
+        }
       },
       "krankmeldung_grund": {
-        "name": "Krankmeldung Grund"
+        "name": "Krankmeldung Grund",
+        "state": {
+          "Durchfall": "Durchfall",
+          "Erbrechen": "Erbrechen",
+          "Durchfall + Erbrechen": "Durchfall + Erbrechen",
+          "Eiterflechte": "Eiterflechte",
+          "Erkältung": "Erkältung",
+          "Mittelohrentzündung": "Mittelohrentzündung",
+          "Asthmatische Bronchitis": "Asthmatische Bronchitis",
+          "Lungenentzündung": "Lungenentzündung",
+          "Asthma": "Asthma",
+          "Halsentzündung": "Halsentzündung",
+          "Fieber, unbekannte Ursache": "Fieber, unbekannte Ursache",
+          "Grippe": "Grippe",
+          "Windpocken": "Windpocken",
+          "Sonstiges": "Sonstiges",
+          "Covid-19 Quarantäne": "Covid-19 Quarantäne",
+          "Augenentzündung": "Augenentzündung"
+        }
       }
     },
     "date": {
@@ -62,7 +84,7 @@
     },
     "button": {
       "krankmeldung_dry_run_senden": {
-        "name": "Krankmeldung Dry-Run senden"
+        "name": "Krankmeldung senden"
       }
     }
   }
