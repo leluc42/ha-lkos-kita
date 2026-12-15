@@ -339,7 +339,10 @@ ha_sensor = types.ModuleType("homeassistant.components.sensor")
 
 
 class SensorEntityDescription:
-    def __init__(self, key, name=None, icon=None, native_unit_of_measurement=None):
+    def __init__(
+        self, key, name=None, icon=None, native_unit_of_measurement=None, translation_key=None
+    ):
+        self.translation_key = translation_key
         self.key = key
         self.name = name
         self.icon = icon

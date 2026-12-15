@@ -48,6 +48,10 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         key="attendance_status",
         name="Anwesenheitsstatus",
         icon="mdi:account-check",
+        # State stays the raw Child.State string; HA translates it on
+        # display via entity.sensor.attendance_status.state (not an ENUM
+        # device class on purpose: unknown values must show verbatim).
+        translation_key="attendance_status",
     ),
 )
 
@@ -100,9 +104,10 @@ DIARY_TEXT_DESCRIPTION = SensorEntityDescription(
 )
 
 # States of Child.State (from /users/me) that count as "present" for icon
-# purposes. "CheckedIn" is the only value live-observed so far; others are
-# presumed from the enum shape (see docs/recon) but not yet confirmed.
-_PRESENT_STATES = {"CheckedIn", "checkedin"}
+# purposes. "CheckedIn" is the only value live-observed so far. "Sleeping"
+# is included because the official app treats it like CheckedIn (recon:
+# CheckInFeedView.setStatus, docs/recon/lkos-kita-apk-gaps-recon.md).
+_PRESENT_STATES = {"CheckedIn", "checkedin", "Sleeping"}
 
 # Home Assistant hard-limits an entity STATE to 255 characters (longer
 # values make the state machine reject/truncate the update), while

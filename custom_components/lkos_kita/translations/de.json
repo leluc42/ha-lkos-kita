@@ -86,6 +86,22 @@
       "krankmeldung_dry_run_senden": {
         "name": "Abwesenheit melden"
       }
+    },
+    "sensor": {
+      "attendance_status": {
+        "state": {
+          "Unknown": "Unbekannt",
+          "CheckedIn": "Eingecheckt",
+          "CheckedOut": "Ausgecheckt",
+          "CheckedOutTrip": "Auf Ausflug",
+          "Sleeping": "Schläft",
+          "Vacationing": "Im Urlaub",
+          "Sick": "Krank",
+          "BusCheckIn": "Im Bus eingecheckt",
+          "BusCheckOut": "Im Bus ausgecheckt",
+          "ReturningFromTrip": "Rückkehr vom Ausflug"
+        }
+      }
     }
   }
 }

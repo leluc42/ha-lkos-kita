@@ -76,7 +76,7 @@ unten):
 | `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |
 | `last_message` ("Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.15.0 zählt dafür nur noch eine Mitteilung von **heute** – der Sensor setzt sich also täglich automatisch zurück (`unknown`, wenn heute noch keine Nachricht eingetroffen ist); `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (Tages-Reset seit 0.15.0) |
 | `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
-| `attendance_status` ("Anwesenheitsstatus") | Check-in/Check-out-Status des Kindes. | – |
+| `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
 | `calendar.*` | Siehe [Kalender-Entität](#kalender-entität) unten. | 0.4.0 |
 
 ### Entities account-weit / Aggregat

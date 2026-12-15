@@ -2,6 +2,18 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.25.0] - 2026-12-15
+### Changed
+- Anwesenheitsstatus (`attendance_status`): die Zustandswerte werden jetzt
+  über `translation_key` auf Deutsch angezeigt (z.B. "Eingecheckt",
+  "Ausgecheckt", "Auf Ausflug", "Schläft", "Im Urlaub", "Krank"). Abgedeckt
+  sind alle Werte der App (`StatusType` und `CheckInStatusType`). Der
+  State selbst bleibt der Rohwert, Entity-ID und unique_id sind unverändert,
+  Automationen mit `CheckedIn` o.ä. laufen weiter. Unbekannte Werte werden
+  unverändert angezeigt.
+- `Sleeping` (schläft) zählt jetzt wie `CheckedIn` als anwesend (Icon und
+  "Anzahl eingecheckter Kinder"), wie in der offiziellen App.
+
 ## [0.24.0] - 2026-12-15
 ### Changed
 - Kalender-Anzeige für Abwesenheiten (`calendar.*`) komplett eingedeutscht:
