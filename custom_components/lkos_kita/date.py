@@ -1,0 +1,106 @@
+"""Date platform: Krankmeldung von/bis, one pair per child.
+
+Same per-child device as select.py/text.py/button.py (see entity.py).
+Defaults to today's date, like opening the official app's date picker
+fresh would.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import date
+from typing import Any
+
+from homeassistant.components.date import DateEntity, DateEntityDescription
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
+
+from .const import CONF_USERNAME
+from .coordinator import LkosKitaConfigEntry
+from .entity import HELPER_BIS, HELPER_VON, register_krankmeldung_helper, resolve_child_device_context
+
+_LOGGER = logging.getLogger(__name__)
+
+VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Krankmeldung von")
+BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Krankmeldung bis")
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: LkosKitaConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Create the von/bis dates for every active child's device."""
+    coordinator = entry.runtime_data
+    username = entry.data[CONF_USERNAME]
+    children = coordinator.children
+
+    entities: list[DateEntity] = []
+    if children:
+        legacy_child_name = children[0].get("name")
+        entities.append(
+            LkosKitaKrankmeldungVonDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+        )
+        entities.append(
+            LkosKitaKrankmeldungBisDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+        )
+        for child in children[1:]:
+            entities.append(LkosKitaKrankmeldungVonDate(hass, entry.entry_id, username, child=child))
+            entities.append(LkosKitaKrankmeldungBisDate(hass, entry.entry_id, username, child=child))
+
+    async_add_entities(entities)
+
+
+class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
+    """Shared plumbing: per-child device_info, helper-registry self-registration, restore."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:calendar-start"
+
+    _helper_kind: str
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        username: str,
+        child: dict[str, Any] | None = None,
+        legacy_child_name: str | None = None,
+    ) -> None:
+        device_identifier, device_info, _child_id = resolve_child_device_context(
+            entry_id, username, child=child, legacy_child_name=legacy_child_name
+        )
+        self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
+        self._attr_device_info = device_info
+        self._attr_native_value = date.today()
+        self._entry_id = entry_id
+        self._device_identifier = device_identifier
+        register_krankmeldung_helper(hass, entry_id, device_identifier, self._helper_kind, self)
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last picked date across a HA restart, if parseable."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state not in (None, "unknown", "unavailable"):
+            try:
+                self._attr_native_value = date.fromisoformat(last_state.state)
+            except ValueError:
+                _LOGGER.debug("Could not restore date value %r", last_state.state)
+
+    async def async_set_value(self, value: date) -> None:
+        self._attr_native_value = value
+        self.async_write_ha_state()
+
+
+class LkosKitaKrankmeldungVonDate(_LkosKitaKrankmeldungDateBase):
+    """date.<kind>_krankmeldung_von."""
+
+    entity_description = VON_DESCRIPTION
+    _helper_kind = HELPER_VON
+
+
+class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):
+    """date.<kind>_krankmeldung_bis."""
+
+    entity_description = BIS_DESCRIPTION
+    _helper_kind = HELPER_BIS

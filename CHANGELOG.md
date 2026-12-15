@@ -2,6 +2,39 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.18.0] - 2026-12-15
+### Added
+- Krankmeldung (Dry-Run) ist jetzt auch komplett über die
+  Integrations-Geräteansicht bedienbar, ohne eigenes Skript/Dashboard.
+  Jedes Kind bekommt auf seinem bestehenden Gerät (gleiche
+  device_info/unique_id-Konvention wie `sensor.py`/`calendar.py`) fünf
+  neue Helfer-Entities plus einen Button:
+  - `select.<kind>_krankmeldung_typ` (Illness/DayOff, Standard Illness)
+  - `select.<kind>_krankmeldung_grund` (die 17 jadx-verifizierten
+    `R.array.illnesses`-Werte der Original-App, exakte Reihenfolge, feste
+    Optionen ohne Freitext)
+  - `date.<kind>_krankmeldung_von` / `date.<kind>_krankmeldung_bis`
+    (Standard: heutiges Datum)
+  - `text.<kind>_krankmeldung_kommentar` (optional, Standard leer)
+  - `button.<kind>_krankmeldung_dry_run_senden` - liest beim Drücken die
+    aktuellen Werte der fünf Helfer-Entities aus und ruft intern exakt
+    dieselbe Dry-Run-Logik wie der bestehende Service
+    `lkos_kita.krankmeldung_dry_run` auf (keine Logik-Duplikation -
+    `services.py` wurde dafür um
+    `async_krankmeldung_dry_run_for_identifier()`/
+    `_async_perform_krankmeldung_dry_run()` erweitert, von beiden Wegen
+    genutzt). Neue Dateien `entity.py` (gemeinsame
+    device_info/unique_id-Herleitung + kleine In-Memory-Registry, damit
+    der Button seine Geschwister-Entities findet), `select.py`, `date.py`,
+    `text.py`, `button.py`; `const.py` registriert die vier neuen
+    Plattformen. Alle fünf Helfer-Entities nutzen `RestoreEntity` und
+    überleben damit einen HA-Neustart, ohne dass Werte neu eingetippt
+    werden müssen. Übersetzungen (`strings.json`,
+    `translations/de.json`, `translations/en.json`) ergänzt. Der
+    bestehende Service/Skript-Weg bleibt unverändert bestehen - siehe
+    README, Abschnitt "Experimentelle Krankmeldung (Dry-Run) → Zwei
+    Bedienwege".
+
 ## [0.17.1] - 2026-12-14
 ### Fixed
 - README-Architektur-Dateibaum nannte noch "30 Min Poll-Intervall" (Stand vor

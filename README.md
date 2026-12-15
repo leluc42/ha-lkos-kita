@@ -43,6 +43,7 @@ Kalendertermine als HA-Entities ab.
 - [Was beim ersten echten Setup noch zu verifizieren ist](#was-beim-ersten-echten-setup-noch-zu-verifizieren-ist)
 - [Icon / Logo](#icon--logo)
 - [Experimentelle Krankmeldung (Dry-Run)](#experimentelle-krankmeldung-dry-run)
+  - [Zwei Bedienwege](#zwei-bedienwege)
 - [Breaking Changes / Migration-Hinweise](#breaking-changes--migration-hinweise)
 - [Entwicklung / Tests](#entwicklung--tests)
 - [Architektur](#architektur)
@@ -329,6 +330,32 @@ Anlegen/Ändern/Löschen einer echten Krankmeldung gebaut werden — und dann
 weiterhin nie vollautomatisch (immer mit explizitem Bestätigungsschritt
 durch die Nutzerin/den Nutzer), siehe die Einschätzung in Abschnitt
 „Einschätzung für eine spätere Implementierung" des Recon-Dokuments.
+
+### Zwei Bedienwege
+
+Seit Version 0.18.0 gibt es für den Dry-Run **zwei gleichwertige
+Bedienwege**, beide landen in derselben `persistent_notification` und
+beide senden garantiert nichts an die echte API:
+
+1. **Service/Skript mit Formular** (bestehend seit 0.16.0): der Service
+   `lkos_kita.krankmeldung_dry_run` oben, z.B. über ein eigenes Skript mit
+   Formular oder direkt über **Entwicklerwerkzeuge → Aktionen**.
+2. **Direkt in der Integrations-Geräteansicht** (neu seit 0.18.0, ganz
+   ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
+   Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
+   Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
+   - `select` **Krankmeldung Typ** (Illness/DayOff, Standard Illness)
+   - `select` **Krankmeldung Grund** (die Krankheitsart-Liste der
+     Original-App, exakte Reihenfolge, feste Optionen ohne Freitext)
+   - `date` **Krankmeldung von** / **Krankmeldung bis** (Standard: heute)
+   - `text` **Krankmeldung Kommentar** (optional, Standard leer)
+   - `button` **Krankmeldung Dry-Run senden** — liest beim Drücken die
+     aktuellen Werte der fünf Helfer-Entities aus und ruft intern exakt
+     dieselbe Dry-Run-Logik wie der Service oben auf.
+
+   Alle fünf Helfer-Entities überleben einen HA-Neustart (RestoreEntity) -
+   einmal ausgefüllt, muss nach einem Neustart nichts neu eingetippt
+   werden.
 
 ## Breaking Changes / Migration-Hinweise
 

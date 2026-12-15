@@ -55,4 +55,36 @@ ERR_INVALID_OTP = "invalid_otp"
 ERR_UNKNOWN = "unknown"
 
 # Platforms provided by this integration.
-PLATFORMS = ["sensor", "calendar"]
+PLATFORMS = ["sensor", "calendar", "select", "date", "text", "button"]
+
+# --- Krankmeldung helper entities (select/date/text/button) ---
+
+# Same restriction services.py's ABSENCE_TYPES already documents: both
+# values share one endpoint/DTO per the recon, so offering "DayOff" too
+# is not an arbitrary addition.
+KRANKMELDUNG_TYPE_OPTIONS = ("Illness", "DayOff")
+KRANKMELDUNG_DEFAULT_TYPE = "Illness"
+
+# AbsenceData.Cause dropdown values, jadx-verified from the official app's
+# R.array.illnesses (German localization), EXACT order as shown there -
+# do not alphabetize or otherwise reorder this list.
+KRANKMELDUNG_CAUSE_OPTIONS = (
+    "Durchfall",
+    "Erbrechen",
+    "Durchfall + Erbrechen",
+    "Eiterflechte",
+    "Erkältung",
+    "Mittelohrentzündung",
+    "Asthmatische Bronchitis",
+    "Lungenentzündung",
+    "Asthma",
+    "Halsentzündung",
+    "Fieber",
+    "unbekannte Ursache",
+    "Grippe",
+    "Windpocken",
+    "Sonstiges",
+    "Covid-19 Quarantäne",
+    "Augenentzündung",
+)
+KRANKMELDUNG_DEFAULT_CAUSE = KRANKMELDUNG_CAUSE_OPTIONS[0]

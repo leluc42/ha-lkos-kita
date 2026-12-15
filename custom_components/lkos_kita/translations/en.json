@@ -37,5 +37,33 @@
         }
       }
     }
+  },
+  "entity": {
+    "select": {
+      "krankmeldung_typ": {
+        "name": "Sick leave type"
+      },
+      "krankmeldung_grund": {
+        "name": "Sick leave reason"
+      }
+    },
+    "date": {
+      "krankmeldung_von": {
+        "name": "Sick leave from"
+      },
+      "krankmeldung_bis": {
+        "name": "Sick leave to"
+      }
+    },
+    "text": {
+      "krankmeldung_kommentar": {
+        "name": "Sick leave comment"
+      }
+    },
+    "button": {
+      "krankmeldung_dry_run_senden": {
+        "name": "Send sick leave dry run"
+      }
+    }
   }
 }

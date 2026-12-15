@@ -1,0 +1,111 @@
+"""Shared per-child device plumbing for the Krankmeldung helper entities.
+
+The Krankmeldung (sick-leave dry-run) feature needs FIVE small helper
+entities per child - two ``select``, two ``date``, one ``text`` - plus one
+``button`` that reads all five and replays the exact same dry-run logic
+``services.py`` already exposes as the ``lkos_kita.krankmeldung_dry_run``
+service (see that module's docstring). All six must appear on the very
+same HA device as the child's existing sensors (``sensor.py``) and
+calendar (``calendar.py``), so they reuse the identical
+unique_id/device_info convention those modules already use:
+
+- legacy/first child: device identifier is the bare ``entry_id``.
+- any additional active child: device identifier is
+  ``f"{entry_id}_{child['id']}"``.
+
+This module factors that convention out ONCE for the four new platform
+files (select.py/date.py/text.py/button.py) instead of re-deriving it a
+fourth and fifth time - ``sensor.py``/``calendar.py`` are left untouched
+(pre-existing duplication there is out of scope for this feature).
+
+It also provides a tiny in-``hass.data`` registry so the button entity can
+read the CURRENT (possibly restart-restored, possibly just-edited) values
+of its sibling select/date/text entities directly - no device/entity
+registry round-trip, no reliance on the state machine string formatting.
+Each helper entity registers itself under the same ``(entry_id,
+device_identifier)`` key it computes for its own device_info.
+"""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+from homeassistant.helpers.device_registry import DeviceInfo
+
+from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+
+class ChildDeviceContext(NamedTuple):
+    """Everything a per-child Krankmeldung helper entity needs to attach itself."""
+
+    device_identifier: str
+    device_info: DeviceInfo
+    child_id: int | None  # None only for the legacy child with no children resolved yet
+
+
+def resolve_child_device_context(
+    entry_id: str,
+    username: str,
+    child: dict[str, Any] | None = None,
+    legacy_child_name: str | None = None,
+) -> ChildDeviceContext:
+    """Compute (device_identifier, DeviceInfo) exactly like sensor.py/calendar.py.
+
+    ``child=None`` means the legacy/first child (flat ``entry_id`` device,
+    same as every other LkosKitaChildEntityBase subclass); otherwise
+    ``child`` is one of ``coordinator.children[1:]``.
+    """
+    if child is None:
+        device_identifier = entry_id
+        device_name = legacy_child_name or username
+        child_id = None
+    else:
+        device_identifier = f"{entry_id}_{child['id']}"
+        device_name = child.get("name") or str(child["id"])
+        child_id = child["id"]
+
+    device_info = DeviceInfo(
+        identifiers={(DOMAIN, device_identifier)},
+        name=device_name,
+        manufacturer="Assemble/Nemborn (inoffiziell)",
+        model="LK Osnabrück Kita",
+    )
+    return ChildDeviceContext(device_identifier, device_info, child_id)
+
+
+# --- Krankmeldung helper-entity registry (button.py reads this) ---
+
+_REGISTRY_KEY = "krankmeldung_helpers"
+
+# Keys used both as the registry's inner dict keys and as the
+# human-readable field names in error messages.
+HELPER_TYP = "typ"
+HELPER_GRUND = "grund"
+HELPER_VON = "von"
+HELPER_BIS = "bis"
+HELPER_KOMMENTAR = "kommentar"
+
+
+def _registry(hass: "HomeAssistant") -> dict[tuple[str, str], dict[str, Any]]:
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    return domain_data.setdefault(_REGISTRY_KEY, {})
+
+
+def register_krankmeldung_helper(
+    hass: "HomeAssistant",
+    entry_id: str,
+    device_identifier: str,
+    kind: str,
+    entity: Any,
+) -> None:
+    """Register one Krankmeldung helper entity so the button can find it."""
+    _registry(hass).setdefault((entry_id, device_identifier), {})[kind] = entity
+
+
+def get_krankmeldung_helpers(
+    hass: "HomeAssistant", entry_id: str, device_identifier: str
+) -> dict[str, Any]:
+    """Return ``{"typ": entity, "grund": entity, ...}`` for one child's device."""
+    return _registry(hass).get((entry_id, device_identifier), {})

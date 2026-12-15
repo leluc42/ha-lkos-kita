@@ -421,3 +421,132 @@ ha_calendar.CalendarEntity = CalendarEntity
 sys.modules["homeassistant.components.calendar"] = ha_calendar
 
 _calendar = _load("custom_components.lkos_kita.calendar", "calendar.py")
+
+# --- Minimal mocks for the Krankmeldung helper platforms (select/date/text/button) ---
+
+
+class _GenericEntityDescription:
+    """Shared stand-in for Select/Date/Text/ButtonEntityDescription."""
+
+    def __init__(self, key, name=None, icon=None):
+        self.key = key
+        self.name = name
+        self.icon = icon
+
+
+class Entity:
+    """Minimal stand-in for homeassistant.helpers.entity.Entity."""
+
+    hass = None
+    entity_id = None
+
+    def async_write_ha_state(self):
+        """No-op in tests; real HA pushes the new state to the state machine."""
+
+
+ha_restore_state = types.ModuleType("homeassistant.helpers.restore_state")
+
+
+class State:
+    """Minimal stand-in for homeassistant.core.State - just the ``state`` string."""
+
+    def __init__(self, state):
+        self.state = state
+
+
+class RestoreEntity:
+    """Minimal stand-in for homeassistant.helpers.restore_state.RestoreEntity.
+
+    Tests set ``entity._mock_last_state = State("...")`` before calling
+    ``await entity.async_added_to_hass()`` to simulate a HA restart that
+    found a previous state in the recorder/state-cache; leaving it unset
+    (default ``None``) simulates a fresh install with nothing to restore.
+    """
+
+    _mock_last_state: "State | None" = None
+
+    async def async_added_to_hass(self):
+        pass
+
+    async def async_get_last_state(self):
+        return self._mock_last_state
+
+
+ha_restore_state.RestoreEntity = RestoreEntity
+ha_restore_state.State = State
+sys.modules["homeassistant.helpers.restore_state"] = ha_restore_state
+
+ha_select = types.ModuleType("homeassistant.components.select")
+
+
+class SelectEntityDescription(_GenericEntityDescription):
+    pass
+
+
+class SelectEntity(Entity):
+    @property
+    def current_option(self):
+        return getattr(self, "_attr_current_option", None)
+
+    @property
+    def options(self):
+        return getattr(self, "_attr_options", [])
+
+
+ha_select.SelectEntity = SelectEntity
+ha_select.SelectEntityDescription = SelectEntityDescription
+sys.modules["homeassistant.components.select"] = ha_select
+
+ha_date = types.ModuleType("homeassistant.components.date")
+
+
+class DateEntityDescription(_GenericEntityDescription):
+    pass
+
+
+class DateEntity(Entity):
+    @property
+    def native_value(self):
+        return getattr(self, "_attr_native_value", None)
+
+
+ha_date.DateEntity = DateEntity
+ha_date.DateEntityDescription = DateEntityDescription
+sys.modules["homeassistant.components.date"] = ha_date
+
+ha_text = types.ModuleType("homeassistant.components.text")
+
+
+class TextEntityDescription(_GenericEntityDescription):
+    pass
+
+
+class TextEntity(Entity):
+    @property
+    def native_value(self):
+        return getattr(self, "_attr_native_value", None)
+
+
+ha_text.TextEntity = TextEntity
+ha_text.TextEntityDescription = TextEntityDescription
+sys.modules["homeassistant.components.text"] = ha_text
+
+ha_button = types.ModuleType("homeassistant.components.button")
+
+
+class ButtonEntityDescription(_GenericEntityDescription):
+    pass
+
+
+class ButtonEntity(Entity):
+    pass
+
+
+ha_button.ButtonEntity = ButtonEntity
+ha_button.ButtonEntityDescription = ButtonEntityDescription
+sys.modules["homeassistant.components.button"] = ha_button
+
+_select = _load("custom_components.lkos_kita.select", "select.py")
+_date_platform = _load("custom_components.lkos_kita.date", "date.py")
+_text = _load("custom_components.lkos_kita.text", "text.py")
+_button = _load("custom_components.lkos_kita.button", "button.py")

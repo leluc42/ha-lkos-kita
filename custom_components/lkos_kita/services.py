@@ -115,6 +115,48 @@ def _find_domain_identifier(device: Any, entry_id: str) -> str | None:
     return None
 
 
+async def _resolve_target_by_identifier(
+    hass: "HomeAssistant", entry_id: str, identifier: str
+) -> tuple[Any, Any, int, str | None]:
+    """Resolve this integration's own (entry_id, identifier) to a child.
+
+    ``identifier`` is the ``lkos_kita`` device identifier string (bare
+    ``entry_id`` for the legacy child, ``f"{entry_id}_{child_id}"`` for
+    any other active child - see entity.py's
+    ``resolve_child_device_context``), NOT the HA device-registry UUID.
+    Used both by :func:`_resolve_target` below (after it looks that
+    identifier up from a ``device_id``) and directly by the Krankmeldung
+    button entity (button.py), which already knows its own identifier
+    without any device-registry round-trip.
+    """
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None:
+        raise ServiceValidationError(
+            f"Kein geladener Config Entry für entry_id {entry_id}."
+        )
+    coordinator = entry.runtime_data
+    if coordinator is None:
+        raise ServiceValidationError(
+            "Die Integration für dieses Gerät ist (noch) nicht geladen."
+        )
+    child_id = resolve_child_id(entry_id, identifier, coordinator.children)
+    if child_id is None:
+        raise ServiceValidationError(
+            "Dieses Gerät ist kein gültiges Kind für eine Krankmeldung "
+            "(z.B. die Sammel-Übersicht 'Alle Kinder', oder das Kind ist "
+            "aktuell nicht als aktiv bekannt)."
+        )
+    child_name = next(
+        (
+            child.get("name")
+            for child in coordinator.children
+            if child.get("id") == child_id
+        ),
+        None,
+    )
+    return entry, coordinator, child_id, child_name
+
+
 async def _resolve_target(
     hass: "HomeAssistant", device_id: str
 ) -> tuple[Any, Any, int, str | None]:
@@ -138,27 +180,7 @@ async def _resolve_target(
         identifier = _find_domain_identifier(device, entry_id)
         if identifier is None:
             continue
-        coordinator = entry.runtime_data
-        if coordinator is None:
-            raise ServiceValidationError(
-                "Die Integration für dieses Gerät ist (noch) nicht geladen."
-            )
-        child_id = resolve_child_id(entry_id, identifier, coordinator.children)
-        if child_id is None:
-            raise ServiceValidationError(
-                "Dieses Gerät ist kein gültiges Kind für eine Krankmeldung "
-                "(z.B. die Sammel-Übersicht 'Alle Kinder', oder das Kind ist "
-                "aktuell nicht als aktiv bekannt)."
-            )
-        child_name = next(
-            (
-                child.get("name")
-                for child in coordinator.children
-                if child.get("id") == child_id
-            ),
-            None,
-        )
-        return entry, coordinator, child_id, child_name
+        return await _resolve_target_by_identifier(hass, entry_id, identifier)
 
     raise ServiceValidationError(
         f"device_id {device_id} gehört zu keiner geladenen lkos_kita-Integration."
@@ -247,38 +269,34 @@ def _format_notification(preview: dict[str, Any], child_name: str | None, child_
     )
 
 
-async def _async_handle_krankmeldung_dry_run(call: "ServiceCall") -> None:
-    hass = call.hass
-    data = call.data
+async def _async_perform_krankmeldung_dry_run(
+    hass: "HomeAssistant",
+    entry: Any,
+    coordinator: Any,
+    child_id: int,
+    child_name: str | None,
+    absence_type: str,
+    first_day: date,
+    last_day: date,
+    comment: str | None,
+    cause: str | None,
+) -> None:
+    """Shared tail of the Krankmeldung dry run, once the target is resolved.
 
-    try:
-        first_day = date.fromisoformat(data[ATTR_FIRST_ABSENT_DAY])
-    except (KeyError, ValueError) as err:
-        raise ServiceValidationError(
-            f"Ungültiges first_absent_day (erwartet YYYY-MM-DD): {err}"
-        ) from err
-    try:
-        last_day = date.fromisoformat(data[ATTR_LAST_ABSENT_DAY])
-    except (KeyError, ValueError) as err:
-        raise ServiceValidationError(
-            f"Ungültiges last_absent_day (erwartet YYYY-MM-DD): {err}"
-        ) from err
+    Both the ``lkos_kita.krankmeldung_dry_run`` service handler below and
+    the Krankmeldung-Dry-Run-senden button entity (button.py) call this -
+    the button reads its five sibling select/date/text helper entities'
+    CURRENT values (see entity.py's helper registry) and passes them in
+    here unchanged, so pressing it replays exactly the same logic/DTO
+    shape the service already builds, never a second implementation.
+    """
     if last_day < first_day:
         raise ServiceValidationError(
             "last_absent_day darf nicht vor first_absent_day liegen."
         )
 
-    entry, coordinator, child_id, child_name = await _resolve_target(
-        hass, data[ATTR_DEVICE_ID]
-    )
-
     payload = _build_absence_payload(
-        child_id,
-        data.get(ATTR_TYPE, "Illness"),
-        first_day,
-        last_day,
-        data.get(ATTR_COMMENT),
-        data.get(ATTR_CAUSE),
+        child_id, absence_type, first_day, last_day, comment, cause
     )
 
     # DRY RUN: build_request_preview() only ASSEMBLES the request (same
@@ -304,6 +322,78 @@ async def _async_handle_krankmeldung_dry_run(call: "ServiceCall") -> None:
         _format_notification(preview, child_name, child_id),
         title="LKOS Kita – Krankmeldung (DRY RUN, nichts gesendet)",
         notification_id=f"lkos_kita_krankmeldung_dry_run_{entry.entry_id}_{child_id}",
+    )
+
+
+async def async_krankmeldung_dry_run_for_identifier(
+    hass: "HomeAssistant",
+    entry_id: str,
+    device_identifier: str,
+    *,
+    absence_type: str,
+    first_day: date,
+    last_day: date,
+    comment: str | None,
+    cause: str | None,
+) -> None:
+    """Public entry point for button.py - same logic, no device_id lookup.
+
+    The button already knows its own ``(entry_id, device_identifier)``
+    (computed exactly like the service's ``_resolve_target`` would end up
+    resolving to, see entity.py), so this skips the HA device-registry
+    round-trip the service needs and goes straight to
+    ``_resolve_target_by_identifier`` before running the identical dry-run
+    tail (:func:`_async_perform_krankmeldung_dry_run`).
+    """
+    entry, coordinator, child_id, child_name = await _resolve_target_by_identifier(
+        hass, entry_id, device_identifier
+    )
+    await _async_perform_krankmeldung_dry_run(
+        hass,
+        entry,
+        coordinator,
+        child_id,
+        child_name,
+        absence_type,
+        first_day,
+        last_day,
+        comment,
+        cause,
+    )
+
+
+async def _async_handle_krankmeldung_dry_run(call: "ServiceCall") -> None:
+    hass = call.hass
+    data = call.data
+
+    try:
+        first_day = date.fromisoformat(data[ATTR_FIRST_ABSENT_DAY])
+    except (KeyError, ValueError) as err:
+        raise ServiceValidationError(
+            f"Ungültiges first_absent_day (erwartet YYYY-MM-DD): {err}"
+        ) from err
+    try:
+        last_day = date.fromisoformat(data[ATTR_LAST_ABSENT_DAY])
+    except (KeyError, ValueError) as err:
+        raise ServiceValidationError(
+            f"Ungültiges last_absent_day (erwartet YYYY-MM-DD): {err}"
+        ) from err
+
+    entry, coordinator, child_id, child_name = await _resolve_target(
+        hass, data[ATTR_DEVICE_ID]
+    )
+
+    await _async_perform_krankmeldung_dry_run(
+        hass,
+        entry,
+        coordinator,
+        child_id,
+        child_name,
+        data.get(ATTR_TYPE, "Illness"),
+        first_day,
+        last_day,
+        data.get(ATTR_COMMENT),
+        data.get(ATTR_CAUSE),
     )
 
 

@@ -37,5 +37,33 @@
         }
       }
     }
+  },
+  "entity": {
+    "select": {
+      "krankmeldung_typ": {
+        "name": "Krankmeldung Typ"
+      },
+      "krankmeldung_grund": {
+        "name": "Krankmeldung Grund"
+      }
+    },
+    "date": {
+      "krankmeldung_von": {
+        "name": "Krankmeldung von"
+      },
+      "krankmeldung_bis": {
+        "name": "Krankmeldung bis"
+      }
+    },
+    "text": {
+      "krankmeldung_kommentar": {
+        "name": "Krankmeldung Kommentar"
+      }
+    },
+    "button": {
+      "krankmeldung_dry_run_senden": {
+        "name": "Krankmeldung Dry-Run senden"
+      }
+    }
   }
 }
