@@ -2,6 +2,16 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.20.0] - 2026-12-15
+### Changed
+- Krankmeldung-Helfer-Entities umbenannt (nur Anzeigename, `entity_id`/
+  `unique_id` bleiben stabil): `select.<kind>_krankmeldung_typ` heißt jetzt
+  "Abwesenheitstyp" (vormals "Krankmeldung Typ"),
+  `text.<kind>_krankmeldung_kommentar` heißt jetzt "Abwesenheitskommentar"
+  (vormals "Krankmeldung Kommentar"), `select.<kind>_krankmeldung_grund`
+  heißt jetzt "Krankheit" (vormals "Krankmeldung Grund") - `strings.json`
+  und beide Übersetzungen (`de.json`/`en.json`) entsprechend angepasst.
+
 ## [0.19.2] - 2026-12-15
 ### Removed
 - Mockup-Screenshot der Geräteseite (0.19.1) wieder entfernt - auf

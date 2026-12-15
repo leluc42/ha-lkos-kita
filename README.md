@@ -344,11 +344,17 @@ beide senden garantiert nichts an die echte API:
    ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
-   - `select` **Krankmeldung Typ** (Illness/DayOff, Standard Illness)
-   - `select` **Krankmeldung Grund** (die Krankheitsart-Liste der
-     Original-App, exakte Reihenfolge, feste Optionen ohne Freitext)
    - `date` **Krankmeldung von** / **Krankmeldung bis** (Standard: heute)
-   - `text` **Krankmeldung Kommentar** (optional, Standard leer)
+   - `select` **Abwesenheitstyp** (vormals "Krankmeldung Typ";
+     Illness/DayOff, Standard Illness; `entity_id`/`unique_id` unverändert:
+     `select.<kind>_krankmeldung_typ`)
+   - `text` **Abwesenheitskommentar** (vormals "Krankmeldung Kommentar";
+     optional, Standard leer; `entity_id`/`unique_id` unverändert:
+     `text.<kind>_krankmeldung_kommentar`)
+   - `select` **Krankheit** (vormals "Krankmeldung Grund"; die
+     Krankheitsart-Liste der Original-App, exakte Reihenfolge, feste
+     Optionen ohne Freitext; `entity_id`/`unique_id` unverändert:
+     `select.<kind>_krankmeldung_grund`)
    - `button` **Krankmeldung Dry-Run senden** — liest beim Drücken die
      aktuellen Werte der fünf Helfer-Entities aus und ruft intern exakt
      dieselbe Dry-Run-Logik wie der Service oben auf. **Hinweis:** Bei "DayOff" 
