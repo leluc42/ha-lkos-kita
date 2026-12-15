@@ -11,7 +11,7 @@ gracefully instead of raising.
 """
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -76,8 +76,8 @@ class TestItemToCalendarEventRecognizedTypes:
         assert event is not None
         assert event.summary == "Waldtag"
         assert event.uid == "a1"
-        assert event.start == datetime.fromisoformat("2026-12-10T09:00:00")
-        assert event.end == datetime.fromisoformat("2026-12-10T12:00:00")
+        assert event.start == datetime.fromisoformat("2026-12-10T09:00:00").replace(tzinfo=timezone.utc)
+        assert event.end == datetime.fromisoformat("2026-12-10T12:00:00").replace(tzinfo=timezone.utc)
 
     def test_invitation(self):
         item = {
@@ -102,7 +102,7 @@ class TestItemToCalendarEventRecognizedTypes:
         event = calendar_mod.item_to_calendar_event(item)
         assert event.summary == "Spieltermin Mia"
         # No EndDate -> defaults to start + 1h
-        assert event.end == datetime.fromisoformat("2026-12-12T15:00:00")
+        assert event.end == datetime.fromisoformat("2026-12-12T15:00:00").replace(tzinfo=timezone.utc)
 
     def test_playdate_without_title_falls_back_to_host_and_invitees(self):
         item = {
@@ -170,8 +170,30 @@ class TestItemToCalendarEventRecognizedTypes:
         assert event.summary == "Abwesend: Frei"
         assert event.description == "AbsenceType: DayOff"
         assert event.uid == 1700001
-        assert event.start == datetime.fromisoformat("2026-12-14T00:00:00")
-        assert event.end == datetime.fromisoformat("2026-12-14T23:59:59")
+        assert event.start == datetime.fromisoformat("2026-12-14T00:00:00").replace(tzinfo=timezone.utc)
+        assert event.end == datetime.fromisoformat("2026-12-14T23:59:59").replace(tzinfo=timezone.utc)
+
+    def test_naive_start_date_gets_localized_not_rejected(self):
+        """Regression (0.23.0): the real API returns naive ISO datetime
+        strings (no offset/'Z') for InstitutionHoliday/Absence items.
+        Real Home Assistant's CalendarEvent rejects naive datetimes
+        outright - this item must still produce a usable (timezone-aware)
+        event instead of silently returning None, which is exactly what
+        happened live (0 events despite non-empty raw API data) until
+        _parse_dt started localizing naive results."""
+        item = {
+            "Id": 845218,
+            "ItemType": "InstitutionHoliday",
+            "ItemSubType": "Other",
+            "AdditionalInformation": "Winterferien",
+            "StartDate": "2027-01-03T00:00:00",
+            "EndDate": None,
+            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+        }
+        event = calendar_mod.item_to_calendar_event(item)
+        assert event is not None
+        assert event.start.tzinfo is not None
+        assert event.end.tzinfo is not None
 
     def test_absence_unknown_type_falls_back_to_raw_value(self):
         """An AbsenceType not in the mapping table is shown verbatim,

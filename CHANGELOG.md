@@ -2,6 +2,27 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.23.1] - 2026-12-15
+### Fixed
+- **Kritisch, live-bestätigt:** Der Kalender (`calendar.*`) zeigte 0
+  Ereignisse an, obwohl die rohen API-Daten echte Termine enthielten
+  (z.B. Winterferien 23.12.-03.01., eine Abwesenheitsmeldung). Ursache:
+  die API liefert naive ISO-Datumsstrings ohne Zeitzone (z.B.
+  `"2026-12-23T00:00:00"`); Home Assistants echte `CalendarEvent`-
+  Validierung lehnt zeitzonenlose Werte kategorisch ab
+  (`Expected all values to have a timezone`), wurde aber vom
+  `except Exception`-Fallback in `item_to_calendar_event` nur still
+  auf DEBUG-Ebene geloggt und als "kein Event" behandelt - exakt dieselbe
+  Fehlerklasse wie der `button.py`-MRO-Absturz in 0.18.0/0.18.1: der
+  Mock-`CalendarEvent` in der Testsuite erzwang diese Regel nicht, daher
+  blieb die gesamte Suite trotz des Live-Bugs grün. Fix: `_parse_dt` in
+  `calendar.py` versieht jedes zeitzonenlose Ergebnis jetzt mit Home
+  Assistants konfigurierter lokaler Zeitzone (`dt_util.DEFAULT_TIME_ZONE`).
+  Der Mock in `tests/conftest.py` erzwingt die Zeitzone-Pflicht jetzt
+  ebenfalls, damit diese Fehlerklasse künftig in Tests auffällt statt
+  erst live. Neuer Regressionstest
+  (`test_naive_start_date_gets_localized_not_rejected`).
+
 ## [0.23.0] - 2026-12-15
 ### Changed
 - Defaults der Krankmeldung-Helfer-Entities sinnvoller gesetzt:

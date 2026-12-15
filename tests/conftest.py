@@ -3,6 +3,7 @@
 import importlib.util
 import sys
 import types
+from datetime import timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -397,13 +398,24 @@ class CalendarEvent:
     """Minimal stand-in for homeassistant.components.calendar.CalendarEvent.
 
     Mirrors the real dataclass's "end must be after start" validation
-    (see contributors.home-assistant.io calendar-best-practices) so tests
-    exercise the same contract calendar.py relies on.
+    (see contributors.home-assistant.io calendar-best-practices) AND its
+    "all datetimes must be timezone-aware" validation (real
+    ``CalendarEvent.__post_init__`` raises ``HomeAssistantError:
+    Failed to validate CalendarEvent: Expected all values to have a
+    timezone`` for naive datetimes) - the latter check was MISSING here
+    until 0.23.0, which let a real live bug (calendar.py's ``_parse_dt``
+    building naive datetimes from the API's naive ISO strings) pass the
+    entire test suite while silently producing 0 events against live
+    Home Assistant. Both checks now match the real dataclass's contract.
     """
 
     def __init__(self, start, end, summary, description=None, uid=None, location=None):
         if end <= start:
             raise ValueError("CalendarEvent end must be after start")
+        if hasattr(start, "tzinfo") and start.tzinfo is None:
+            raise ValueError("Expected all values to have a timezone")
+        if hasattr(end, "tzinfo") and end.tzinfo is None:
+            raise ValueError("Expected all values to have a timezone")
         self.start = start
         self.end = end
         self.summary = summary
@@ -419,6 +431,11 @@ class CalendarEntity:
 ha_calendar.CalendarEvent = CalendarEvent
 ha_calendar.CalendarEntity = CalendarEntity
 sys.modules["homeassistant.components.calendar"] = ha_calendar
+
+ha_util_dt = types.ModuleType("homeassistant.util.dt")
+ha_util_dt.DEFAULT_TIME_ZONE = timezone.utc
+sys.modules["homeassistant.util"] = types.ModuleType("homeassistant.util")
+sys.modules["homeassistant.util.dt"] = ha_util_dt
 
 _calendar = _load("custom_components.lkos_kita.calendar", "calendar.py")
 

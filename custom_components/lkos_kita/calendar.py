@@ -59,6 +59,7 @@ from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .api import flatten_calendar_items
 from .const import CONF_USERNAME, DOMAIN
@@ -130,18 +131,42 @@ def _item_description(item: dict[str, Any], item_type: str) -> str | None:
 
 
 def _parse_dt(value: Any) -> datetime | None:
-    """Best-effort ISO-datetime parse that never raises."""
+    """Best-effort ISO-datetime parse that never raises.
+
+    ROOT CAUSE FIX (0.23.0): live traffic confirmed the API returns
+    *naive* ISO datetime strings with no UTC offset/``Z`` suffix at all
+    (e.g. ``"2026-12-23T00:00:00"``) for ``StartDate``/``EndDate`` on
+    real ``InstitutionHoliday``/``Absence`` items. Real Home Assistant's
+    ``CalendarEvent.__post_init__`` rejects naive datetimes outright
+    (``HomeAssistantError: Failed to validate CalendarEvent: Expected
+    all values to have a timezone``) - a check the hand-written mock
+    ``CalendarEvent`` stub in ``tests/conftest.py`` did not replicate,
+    so the whole test suite stayed green while every single real event
+    silently failed to build (caught by the blanket ``except Exception``
+    in ``item_to_calendar_event`` and merely DEBUG-logged) - this
+    calendar entity showed 0 events live despite confirmed non-empty
+    raw API data, the exact same "mock too permissive" failure mode as
+    the 0.18.0/0.18.1 ``button.py`` MRO crash. Fixed by localizing any
+    naive result to Home Assistant's configured local timezone
+    (``dt_util.DEFAULT_TIME_ZONE``) via ``replace()`` - the naive string
+    already represents local wall-clock time for that day, so this
+    attaches the correct zone rather than shifting the clock time.
+    """
     if not value:
         return None
     if isinstance(value, datetime):
-        return value
-    try:
-        text = str(value)
-        if text.endswith("Z"):
-            text = text[:-1] + "+00:00"
-        return datetime.fromisoformat(text)
-    except (ValueError, TypeError):
-        return None
+        parsed = value
+    else:
+        try:
+            text = str(value)
+            if text.endswith("Z"):
+                text = text[:-1] + "+00:00"
+            parsed = datetime.fromisoformat(text)
+        except (ValueError, TypeError):
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+    return parsed
 
 
 def item_to_calendar_event(item: Any) -> CalendarEvent | None:
