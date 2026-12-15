@@ -344,25 +344,32 @@ beide senden garantiert nichts an die echte API:
    ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
-   - `date` **Krankmeldung von** / **Krankmeldung bis** (Standard: heute)
-   - `select` **Abwesenheitstyp** (vormals "Krankmeldung Typ";
+   - `date` **① Abwesend von** / **② Abwesend bis** (Standard: heute)
+   - `select` **③ Abwesenheitstyp** (vormals "Krankmeldung Typ";
      Illness/DayOff, Standard Illness; `entity_id`/`unique_id` unverändert:
      `select.<kind>_krankmeldung_typ`)
-   - `text` **Abwesenheitskommentar** (vormals "Krankmeldung Kommentar";
+   - `text` **④ Abwesenheitskommentar** (vormals "Krankmeldung Kommentar";
      optional, Standard leer; `entity_id`/`unique_id` unverändert:
      `text.<kind>_krankmeldung_kommentar`)
-   - `select` **Krankheit** (vormals "Krankmeldung Grund"; die
+   - `select` **⑤ Krankheit** (vormals "Krankmeldung Grund"; die
      Krankheitsart-Liste der Original-App, exakte Reihenfolge, feste
      Optionen ohne Freitext; `entity_id`/`unique_id` unverändert:
      `select.<kind>_krankmeldung_grund`)
-   - `button` **Krankmeldung Dry-Run senden** — liest beim Drücken die
-     aktuellen Werte der fünf Helfer-Entities aus und ruft intern exakt
-     dieselbe Dry-Run-Logik wie der Service oben auf. **Hinweis:** Bei "DayOff" 
-     wird der Grund-Wert ignoriert.
+   - `button` **⑥ Abwesenheit melden** (vormals "Krankmeldung Dry-Run
+     senden") — liest beim Drücken die aktuellen Werte der fünf
+     Helfer-Entities aus und ruft intern exakt dieselbe Dry-Run-Logik wie
+     der Service oben auf. **Hinweis:** Bei "DayOff" wird der Grund-Wert
+     ignoriert.
 
    Alle fünf Helfer-Entities überleben einen HA-Neustart (RestoreEntity) -
    einmal ausgefüllt, muss nach einem Neustart nichts neu eingetippt
    werden.
+
+   Die eingekreisten Ziffern-Präfixe (①-⑥, Unicode-Zeichen, keine normalen
+   Ziffern) sind kein Dekor: HA sortiert Entities auf der automatischen
+   Geräteseite innerhalb einer Kategorie zwingend alphabetisch nach
+   Anzeigename, ohne Konfigurationsmöglichkeit. Ohne den Präfix stünden die
+   sechs Helfer in zufälliger alphabetischer statt logischer Reihenfolge.
 
 ## Breaking Changes / Migration-Hinweise
 

@@ -2,6 +2,20 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.21.0] - 2026-12-15
+### Changed
+- Allen sechs Krankmeldung-Helfer-Entities (`date` von/bis, `select` Typ/
+  Grund, `text` Kommentar, `button` senden) einen eingekreisten
+  Ziffern-Präfix (①-⑥, Unicode-Zeichen) im Anzeigenamen vorangestellt und
+  die Namen auf "Abwesend von/bis", "Abwesenheitstyp", "Abwesenheits-
+  kommentar", "Krankheit", "Abwesenheit melden" vereinheitlicht. Grund: HA
+  sortiert Entities auf der automatischen Geräteseite zwingend alphabetisch
+  nach Anzeigename (keine andere Konfiguration möglich) - der Präfix
+  erzwingt die gewünschte logische Reihenfolge. `entity_id`/`unique_id`
+  bleiben unverändert. Englische Übersetzung (`translations/en.json`)
+  ebenfalls mit Präfix und auf Nummer ⑥ zusätzlich umbenannt zu
+  "Report absence" für Konsistenz.
+
 ## [0.20.1] - 2026-12-15
 ### Fixed
 - Veralteter Test (`test_press_uses_current_edited_values_not_defaults`)

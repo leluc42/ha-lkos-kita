@@ -29,12 +29,12 @@ _LOGGER = logging.getLogger(__name__)
 
 TYP_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_typ",
-    name="Abwesenheitstyp",
+    name="③ Abwesenheitstyp",
     icon="mdi:calendar-alert",
 )
 GRUND_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_grund",
-    name="Krankheit",
+    name="⑤ Krankheit",
     icon="mdi:clipboard-pulse-outline",
 )
 
