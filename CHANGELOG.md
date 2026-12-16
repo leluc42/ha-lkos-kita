@@ -2,6 +2,16 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.27.0] - 2026-12-16
+### Changed
+- Nach einer erfolgreich gemeldeten Abwesenheit (Button "Abwesenheit
+  melden") springen alle fünf Eingabefelder auf ihre Ausgangswerte zurück:
+  von = heute, bis = heute + 1, Abwesenheitstyp = Urlaub/Frei,
+  Krankheit (Grund) = leer, Kommentar = leer. Schlägt die Validierung fehl,
+  bleiben die Eingaben zur Korrektur erhalten.
+- "Abwesend von" und "Abwesend bis" werden um 00:00:05 (HA-Zeitzone) immer
+  auf heute bzw. heute + 1 gesetzt, auch wenn ein anderes Datum gewählt war.
+
 ## [0.26.3] - 2026-12-16
 ### Fixed
 - Standardwerte von "Abwesend von"/"Abwesend bis" und der

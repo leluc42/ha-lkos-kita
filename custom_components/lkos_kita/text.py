@@ -82,3 +82,8 @@ class LkosKitaKrankmeldungKommentarText(RestoreEntity, TextEntity):
     async def async_set_value(self, value: str) -> None:
         self._attr_native_value = value
         self.async_write_ha_state()
+
+    async def async_reset_to_default(self) -> None:
+        """Back to empty (after a report)."""
+        self._attr_native_value = ""
+        self.async_write_ha_state()

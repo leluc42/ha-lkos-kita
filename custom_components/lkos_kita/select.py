@@ -99,6 +99,13 @@ class _LkosKitaKrankmeldungSelectBase(RestoreEntity, SelectEntity):
         self._attr_current_option = option
         self.async_write_ha_state()
 
+    _default_option: str | None = None
+
+    async def async_reset_to_default(self) -> None:
+        """Back to the initial value (after a report)."""
+        self._attr_current_option = self._default_option
+        self.async_write_ha_state()
+
 
 class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
     """select.<kind>_krankmeldung_typ - Illness/DayOff, default DayOff.
@@ -111,7 +118,7 @@ class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
     _attr_translation_key = "krankmeldung_typ"
     _attr_options = list(KRANKMELDUNG_TYPE_OPTIONS)
     _helper_kind = HELPER_TYP
-
+    _default_option = KRANKMELDUNG_DEFAULT_TYPE
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._attr_current_option = KRANKMELDUNG_DEFAULT_TYPE

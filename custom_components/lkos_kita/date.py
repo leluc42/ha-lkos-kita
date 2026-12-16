@@ -65,7 +65,7 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
     # instead of an identical von==bis span real absences rarely are).
     _default_offset_days: int = 0
     _restore_last_value: bool = True
-    _user_modified: bool = False
+
     def __init__(
         self,
         hass: HomeAssistant,
@@ -104,13 +104,12 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
                 else:
                     if restored >= self._default_value():
                         self._attr_native_value = restored
-                        self._user_modified = True
 
         @callback
         def _midnight(_now: Any) -> None:
-            if not self._user_modified:
-                self._attr_native_value = self._default_value()
-                self.async_write_ha_state()
+            # Always reset, even a manually picked date (user request).
+            self._attr_native_value = self._default_value()
+            self.async_write_ha_state()
 
         self.async_on_remove(async_track_time_change(self.hass, _midnight, hour=0, minute=0, second=5))
 
@@ -120,9 +119,13 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
         # date.today() could still return yesterday if the process TZ differs.
         return dt_util.now().date() + timedelta(days=self._default_offset_days)
 
+    async def async_reset_to_default(self) -> None:
+        """Back to today / today+1 (after a report and at midnight)."""
+        self._attr_native_value = self._default_value()
+        self.async_write_ha_state()
+
     async def async_set_value(self, value: date) -> None:
         self._attr_native_value = value
-        self._user_modified = True
         self.async_write_ha_state()
 
 

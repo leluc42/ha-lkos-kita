@@ -213,7 +213,7 @@ class TestRestore:
         assert entity.native_value == date.today() + timedelta(days=1)
 
     @pytest.mark.asyncio
-    async def test_untouched_value_rolls_over_at_midnight_but_picked_one_stays(self):
+    async def test_dates_reset_at_midnight_even_if_picked(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         von = date_mod.LkosKitaKrankmeldungVonDate(hass, "entryA", "user", legacy_child_name="Max")
         bis = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
@@ -222,16 +222,15 @@ class TestRestore:
         TIME_CHANGE_REGISTRATIONS.clear()
         await von.async_added_to_hass()
         await bis.async_added_to_hass()
-        # simulate "yesterday's" untouched values, then midnight fires
-        von._attr_native_value = date.today() - timedelta(days=1)
-        bis._attr_native_value = date.today()
-        picked = date.today() + timedelta(days=9)
-        await bis.async_set_value(picked)
+        await von.async_set_value(date.today() - timedelta(days=3))
+        await bis.async_set_value(date.today() + timedelta(days=9))
+        assert len(TIME_CHANGE_REGISTRATIONS) == 2
         for _hass, action, kwargs in TIME_CHANGE_REGISTRATIONS:
             assert kwargs == {"hour": 0, "minute": 0, "second": 5}
             action(None)
         assert von.native_value == date.today()
-        assert bis.native_value == picked
+        assert bis.native_value == date.today() + timedelta(days=1)
+
     @pytest.mark.asyncio
     async def test_date_keeps_default_on_unparseable_restore(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
@@ -310,6 +309,37 @@ class TestButtonPress:
         assert body["UserId"] == 99
         assert len(hass.notifications) == 1
         assert "DRY RUN" in hass.notifications[0]["title"]
+
+    @pytest.mark.asyncio
+    async def test_press_resets_all_helpers_to_defaults_after_success(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
+        typ, grund, von, bis, kommentar, button = self._setup_full_child(hass, "entryA", [_child(99, "Max")])
+        await typ.async_select_option("Illness")
+        await grund.async_select_option("Fieber")
+        await von.async_set_value(date.today() - timedelta(days=2))
+        await bis.async_set_value(date.today() + timedelta(days=6))
+        await kommentar.async_set_value("Husten")
+
+        await button.async_press()
+
+        assert typ.current_option == "DayOff"
+        assert grund.current_option is None
+        assert von.native_value == date.today()
+        assert bis.native_value == date.today() + timedelta(days=1)
+        assert kommentar.native_value == ""
+
+    @pytest.mark.asyncio
+    async def test_failed_validation_keeps_values_for_correction(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
+        typ, grund, von, bis, kommentar, button = self._setup_full_child(hass, "entryA", [_child(99, "Max")])
+        await typ.async_select_option("Illness")  # Illness without Grund -> invalid
+        await kommentar.async_set_value("Husten")
+
+        with pytest.raises(Exception):
+            await button.async_press()
+
+        assert typ.current_option == "Illness"
+        assert kommentar.native_value == "Husten"
 
     @pytest.mark.asyncio
     async def test_press_with_untouched_defaults_sends_defaults(self):

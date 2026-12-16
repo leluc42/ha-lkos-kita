@@ -126,3 +126,8 @@ class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity):
             comment=kommentar_entity.native_value or None,
             cause=grund_entity.current_option,
         )
+
+        # Report went through (validation errors raise above and keep the
+        # values for correction): put all five helpers back to their defaults.
+        for entity in (typ_entity, grund_entity, von_entity, bis_entity, kommentar_entity):
+            await entity.async_reset_to_default()
