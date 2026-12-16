@@ -11,8 +11,9 @@ from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.components.date import DateEntity, DateEntityDescription
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import CONF_USERNAME
@@ -62,7 +63,8 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
     # 1 for bis (today+1, so untouched defaults form a sane one-day range
     # instead of an identical von==bis span real absences rarely are).
     _default_offset_days: int = 0
-
+    _restore_last_value: bool = True
+    _user_modified: bool = False
     def __init__(
         self,
         hass: HomeAssistant,
@@ -76,31 +78,56 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
-        self._attr_native_value = date.today() + timedelta(days=self._default_offset_days)
+        self._attr_native_value = self._default_value()
         self._entry_id = entry_id
         self._device_identifier = device_identifier
         register_krankmeldung_helper(hass, entry_id, device_identifier, self._helper_kind, self)
 
     async def async_added_to_hass(self) -> None:
-        """Restore the last picked date across a HA restart, if parseable."""
+        """Restore the last picked date across a HA restart - bis only.
+
+        ``von`` is always "today" (user request), so it is never restored:
+        a stale restored value from a previous day was the reason it did
+        not show the current day. ``bis`` is restored only if it is not in
+        the past relative to its default. Untouched values roll over to the
+        new day at midnight.
+        """
         await super().async_added_to_hass()
-        last_state = await self.async_get_last_state()
-        if last_state is not None and last_state.state not in (None, "unknown", "unavailable"):
-            try:
-                self._attr_native_value = date.fromisoformat(last_state.state)
-            except ValueError:
-                _LOGGER.debug("Could not restore date value %r", last_state.state)
+        if self._restore_last_value:
+            last_state = await self.async_get_last_state()
+            if last_state is not None and last_state.state not in (None, "unknown", "unavailable"):
+                try:
+                    restored = date.fromisoformat(last_state.state)
+                except ValueError:
+                    _LOGGER.debug("Could not restore date value %r", last_state.state)
+                else:
+                    if restored >= self._default_value():
+                        self._attr_native_value = restored
+                        self._user_modified = True
+
+        @callback
+        def _midnight(_now: Any) -> None:
+            if not self._user_modified:
+                self._attr_native_value = self._default_value()
+                self.async_write_ha_state()
+
+        self.async_on_remove(async_track_time_change(self.hass, _midnight, hour=0, minute=0, second=5))
+
+    def _default_value(self) -> date:
+        return date.today() + timedelta(days=self._default_offset_days)
 
     async def async_set_value(self, value: date) -> None:
         self._attr_native_value = value
+        self._user_modified = True
         self.async_write_ha_state()
 
 
 class LkosKitaKrankmeldungVonDate(_LkosKitaKrankmeldungDateBase):
-    """date.<kind>_krankmeldung_von."""
+    """date.<kind>_krankmeldung_von. Always today; never restored."""
 
     entity_description = VON_DESCRIPTION
     _helper_kind = HELPER_VON
+    _restore_last_value = False
 
 
 class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):

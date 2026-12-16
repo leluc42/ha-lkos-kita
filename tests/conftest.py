@@ -466,6 +466,27 @@ class Entity:
     def async_write_ha_state(self):
         """No-op in tests; real HA pushes the new state to the state machine."""
 
+    def async_on_remove(self, func):
+        """Collect remove-callbacks like the real Entity."""
+        self._on_remove_callbacks = getattr(self, "_on_remove_callbacks", [])
+        self._on_remove_callbacks.append(func)
+
+
+# Stand-in for homeassistant.helpers.event: records registrations so tests
+# can fire the midnight callback manually.
+ha_event = types.ModuleType("homeassistant.helpers.event")
+TIME_CHANGE_REGISTRATIONS: list = []
+
+
+def _async_track_time_change(hass, action, **kwargs):
+    TIME_CHANGE_REGISTRATIONS.append((hass, action, kwargs))
+    return lambda: None
+
+
+ha_event.async_track_time_change = _async_track_time_change
+ha_event.TIME_CHANGE_REGISTRATIONS = TIME_CHANGE_REGISTRATIONS
+sys.modules["homeassistant.helpers.event"] = ha_event
+
 
 ha_restore_state = types.ModuleType("homeassistant.helpers.restore_state")
 

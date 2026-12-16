@@ -184,17 +184,59 @@ class TestRestore:
         assert entity.current_option is None
 
     @pytest.mark.asyncio
-    async def test_date_restores_valid_value(self):
+    async def test_von_never_restores_stale_value(self):
+        """von must always be today, even if a previous day's value was stored."""
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         entity = date_mod.LkosKitaKrankmeldungVonDate(hass, "entryA", "user", legacy_child_name="Max")
+        entity.hass = hass
         entity._mock_last_state = State("2026-11-01")
         await entity.async_added_to_hass()
-        assert entity.native_value == date(2026, 11, 1)
+        assert entity.native_value == date.today()
 
+    @pytest.mark.asyncio
+    async def test_bis_restores_future_value(self):
+        hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
+        entity = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
+        entity.hass = hass
+        future = date.today() + timedelta(days=5)
+        entity._mock_last_state = State(future.isoformat())
+        await entity.async_added_to_hass()
+        assert entity.native_value == future
+
+    @pytest.mark.asyncio
+    async def test_bis_ignores_past_restored_value(self):
+        hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
+        entity = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
+        entity.hass = hass
+        entity._mock_last_state = State("2026-11-01")
+        await entity.async_added_to_hass()
+        assert entity.native_value == date.today() + timedelta(days=1)
+
+    @pytest.mark.asyncio
+    async def test_untouched_value_rolls_over_at_midnight_but_picked_one_stays(self):
+        hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
+        von = date_mod.LkosKitaKrankmeldungVonDate(hass, "entryA", "user", legacy_child_name="Max")
+        bis = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
+        von.hass = bis.hass = hass
+        TIME_CHANGE_REGISTRATIONS = sys.modules["homeassistant.helpers.event"].TIME_CHANGE_REGISTRATIONS
+        TIME_CHANGE_REGISTRATIONS.clear()
+        await von.async_added_to_hass()
+        await bis.async_added_to_hass()
+        # simulate "yesterday's" untouched values, then midnight fires
+        von._attr_native_value = date.today() - timedelta(days=1)
+        bis._attr_native_value = date.today()
+        picked = date.today() + timedelta(days=9)
+        await bis.async_set_value(picked)
+        for _hass, action, kwargs in TIME_CHANGE_REGISTRATIONS:
+            assert kwargs == {"hour": 0, "minute": 0, "second": 5}
+            action(None)
+        assert von.native_value == date.today()
+        assert bis.native_value == picked
     @pytest.mark.asyncio
     async def test_date_keeps_default_on_unparseable_restore(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         entity = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
+        entity.hass = hass
         entity._mock_last_state = State("not-a-date")
         await entity.async_added_to_hass()
         assert entity.native_value == date.today() + timedelta(days=1)

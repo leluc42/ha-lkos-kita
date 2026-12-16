@@ -2,6 +2,16 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.26.1] - 2026-12-15
+### Fixed
+- `date.<kind>_krankmeldung_von` ("Abwesend von") zeigt jetzt immer den
+  aktuellen Tag. Ursache: der zuletzt gespeicherte Wert wurde nach einem
+  HA-Neustart wiederhergestellt und blieb so auf einem alten Tag stehen.
+  "Von" wird nicht mehr wiederhergestellt. Unveränderte Werte ("von" und
+  "bis") springen um Mitternacht auf den neuen Tag. Ein manuell gewähltes
+  "bis"-Datum bleibt erhalten und wird nur wiederhergestellt, wenn es nicht
+  in der Vergangenheit liegt.
+
 ## [0.26.0] - 2026-12-15
 ### Added
 - Neuer Sensor pro Kind: `bulletin` ("Bulletin"). State = Anzahl
