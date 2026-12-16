@@ -131,8 +131,9 @@ class LkosKitaKrankmeldungVonDate(_LkosKitaKrankmeldungDateBase):
 
 
 class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):
-    """date.<kind>_krankmeldung_bis. Defaults to today+1 (a one-day absence)."""
+    """date.<kind>_krankmeldung_bis. Always today+1 (a one-day absence); never restored."""
 
     entity_description = BIS_DESCRIPTION
     _helper_kind = HELPER_BIS
     _default_offset_days = 1
+    _restore_last_value = False

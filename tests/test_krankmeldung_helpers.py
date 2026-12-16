@@ -194,14 +194,14 @@ class TestRestore:
         assert entity.native_value == date.today()
 
     @pytest.mark.asyncio
-    async def test_bis_restores_future_value(self):
+    async def test_bis_never_restores_stored_value(self):
+        """bis is always today+1 after a restart, even if a different date was stored."""
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])
         entity = date_mod.LkosKitaKrankmeldungBisDate(hass, "entryA", "user", legacy_child_name="Max")
         entity.hass = hass
-        future = date.today() + timedelta(days=5)
-        entity._mock_last_state = State(future.isoformat())
+        entity._mock_last_state = State((date.today() + timedelta(days=5)).isoformat())
         await entity.async_added_to_hass()
-        assert entity.native_value == future
+        assert entity.native_value == date.today() + timedelta(days=1)
 
     @pytest.mark.asyncio
     async def test_bis_ignores_past_restored_value(self):

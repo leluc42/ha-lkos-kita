@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.26.2] - 2026-12-16
+### Fixed
+- `date.<kind>_krankmeldung_bis` ("Abwesend bis") ist nach einem
+  HA-Neustart immer der aktuelle Tag + 1 und wird wie "von" nicht mehr
+  wiederhergestellt. Unveränderte Werte springen weiterhin um Mitternacht
+  auf den neuen Tag, ein im laufenden Betrieb gewähltes Datum bleibt bis
+  zum nächsten Neustart bestehen.
+
 ## [0.26.1] - 2026-12-15
 ### Fixed
 - `date.<kind>_krankmeldung_von` ("Abwesend von") zeigt jetzt immer den
