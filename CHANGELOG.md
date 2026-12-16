@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.26.3] - 2026-12-16
+### Fixed
+- Standardwerte von "Abwesend von"/"Abwesend bis" und der
+  Mitternachts-Wechsel nutzen jetzt die in Home Assistant eingestellte
+  Zeitzone (`dt_util.now()`) statt der Systemzeit des Containers. Sonst
+  hätte der Wechsel um 00:00:05 bei abweichender Container-Zeitzone noch den
+  Vortag geliefert.
+
 ## [0.26.2] - 2026-12-16
 ### Fixed
 - `date.<kind>_krankmeldung_bis` ("Abwesend bis") ist nach einem

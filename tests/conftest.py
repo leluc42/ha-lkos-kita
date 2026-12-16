@@ -3,7 +3,7 @@
 import importlib.util
 import sys
 import types
-from datetime import timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -332,6 +332,8 @@ sys.modules["custom_components.lkos_kita"] = sub_pkg
 # sensor.py) and calendar.py both import it.
 ha_util_dt = types.ModuleType("homeassistant.util.dt")
 ha_util_dt.DEFAULT_TIME_ZONE = timezone.utc
+# Stand-in for dt_util.now(): system-local aware time (tests compare with date.today()).
+ha_util_dt.now = lambda: datetime.now(timezone.utc).astimezone()
 sys.modules["homeassistant.util"] = types.ModuleType("homeassistant.util")
 sys.modules["homeassistant.util.dt"] = ha_util_dt
 

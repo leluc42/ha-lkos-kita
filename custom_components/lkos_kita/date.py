@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_USERNAME
 from .coordinator import LkosKitaConfigEntry
@@ -114,7 +115,10 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
         self.async_on_remove(async_track_time_change(self.hass, _midnight, hour=0, minute=0, second=5))
 
     def _default_value(self) -> date:
-        return date.today() + timedelta(days=self._default_offset_days)
+        # dt_util.now() = HA's configured timezone, not the container's: the
+        # midnight rollover fires at 00:00:05 HA time, when a plain
+        # date.today() could still return yesterday if the process TZ differs.
+        return dt_util.now().date() + timedelta(days=self._default_offset_days)
 
     async def async_set_value(self, value: date) -> None:
         self._attr_native_value = value
