@@ -103,7 +103,6 @@ Asynchroner HTTP-Client und Hilfsfunktionen. HTTP-Seite:
 | `LkosKitaAuthError` | `LkosKitaApiError` | Status 251, 401, 406, 410: Zugangsdaten falsch oder Sitzung ungültig. Löst Re-Logon aus. |
 | `LkosKitaForbiddenError` | `LkosKitaApiError` | Status 403 auf einem Datenendpunkt; kein Sitzungsfehler (siehe `_safe_call`). `submit_otp` deutet 403 dort als „Code falsch“. |
 | `LkosKitaInstanceNotTrustedError` | `LkosKitaApiError` | Status 409. Erwartet bei neuer `InstanceGuid`, startet den OTP-Schritt. |
-| `LkosKitaOtpRequiredError` | `LkosKitaApiError` | vorgesehen, um einen gesendeten OTP-Request zu signalisieren; im Code nirgends ausgelöst oder gefangen |
 | `LkosKitaInvalidOtpError` | `LkosKitaApiError` | der Einmalcode wurde abgelehnt (nur bei 251/401/403/406/410) oder die Antwort enthielt kein `SessionToken` |
 
 ### `_redact(obj: Any) -> Any`

@@ -148,12 +148,12 @@ class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
 
 
 class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
-    """select.<kind>_krankmeldung_grund - the 17 app-dropdown Cause values.
+    """select.<kind>_krankmeldung_grund - the 16 app-dropdown Cause values.
 
     Fixed options only (no free text), exactly mirroring the official
     app's dropdown (see const.py KRANKMELDUNG_CAUSE_OPTIONS docstring).
     Defaults to no selection (``current_option is None``) rather than
-    pre-picking one of the 17 causes - a cause should be a deliberate
+    pre-picking one of the 16 causes - a cause should be a deliberate
     choice, never an accidental leftover default. services.py enforces
     that one IS chosen whenever Typ=Illness (see its Illness-without-
     Grund ServiceValidationError).

@@ -18,7 +18,6 @@ BASE_URL = "https://apilkos.nemborn.com"
 #   language -> UI language
 #   token    -> current SessionToken, empty before login
 HEADER_METADATA = "Assemble-Metadata"
-HEADER_USER_AGENT = "User-Agent"
 # The real app sends "NemDialogApp/0.4 (Foobar)" (hardcoded constant found in
 # NBAPISingleton.userAgent). We reuse it verbatim since the server may allow-list
 # on this value; change here in one place if that assumption turns out wrong.
@@ -43,10 +42,6 @@ DEFAULT_UPDATE_INTERVAL_MINUTES = 15
 CONF_UPDATE_INTERVAL_MINUTES = "update_interval_minutes"
 MIN_UPDATE_INTERVAL_MINUTES = 5
 MAX_UPDATE_INTERVAL_MINUTES = 240
-
-# --- Config flow step ids ---
-STEP_USER = "user"
-STEP_OTP = "otp"
 
 # --- Errors / abort reasons used across config_flow.py ---
 ERR_INVALID_AUTH = "invalid_auth"

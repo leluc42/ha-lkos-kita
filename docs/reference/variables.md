@@ -25,7 +25,6 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `DOMAIN` | `"lkos_kita"` | Integrations-Domain, Device-Identifier-Namespace, Service-Domain, Schlüssel in `hass.data` | `__init__`, `config_flow`, `coordinator`, `entity`, `services`, `sensor`, `calendar` |
 | `BASE_URL` | `"https://apilkos.nemborn.com"` | Basis-URL der App-API (aus `dk.assemble.bnet.api.Config.baseUrl`, App-Analyse) | `api` |
 | `HEADER_METADATA` | `"Assemble-Metadata"` | Name des Pflicht-Headers | `api`, `services` (Schwärzung) |
-| `HEADER_USER_AGENT` | `"User-Agent"` | Header-Name; `api.py` schreibt `"User-Agent"` derzeit als Literal, die Konstante wird im Code nirgends referenziert | – |
 | `USER_AGENT` | `"NemDialogApp/0.4 (Foobar)"` | Wert des User-Agent, aus der App übernommen (der Server könnte darauf prüfen, nicht bestätigt) | `api` |
 | `APP_VERSION` | `"3.3.2002-0d312fd"` | Versionsstring im `Assemble-Metadata`-Feld `v` | `api` |
 | `APP_TYPE` | `"ha-lkos-kita"` | Wert für das Metadata-Feld `app` | `api` |
@@ -39,8 +38,6 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `CONF_UPDATE_INTERVAL_MINUTES` | `"update_interval_minutes"` | Schlüssel in `entry.options` | `config_flow`, `coordinator` |
 | `MIN_UPDATE_INTERVAL_MINUTES` | `5` | untere Grenze des Poll-Intervalls | `config_flow` |
 | `MAX_UPDATE_INTERVAL_MINUTES` | `240` | obere Grenze des Poll-Intervalls | `config_flow` |
-| `STEP_USER` | `"user"` | Step-Id des ersten Config-Flow-Schritts; im Code nicht referenziert (`config_flow.py` verwendet das Literal) | – |
-| `STEP_OTP` | `"otp"` | Step-Id des OTP-Schritts; im Code nicht referenziert | – |
 | `ERR_INVALID_AUTH` | `"invalid_auth"` | Fehlerschlüssel „Zugangsdaten falsch“ (`strings.json` `config.error`) | `config_flow` |
 | `ERR_CANNOT_CONNECT` | `"cannot_connect"` | Fehlerschlüssel „Verbindung fehlgeschlagen“ | `config_flow` |
 | `ERR_INVALID_OTP` | `"invalid_otp"` | Fehlerschlüssel „Code ungültig oder abgelaufen“ | `config_flow` |
@@ -48,8 +45,8 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `PLATFORMS` | `["sensor", "calendar", "select", "date", "text", "button"]` | Plattformen, die `async_setup_entry` weiterleitet und `async_unload_entry` entlädt | `__init__` |
 | `KRANKMELDUNG_TYPE_OPTIONS` | `("Illness", "DayOff")` | Optionen des Typ-Selects; beide Werte teilen laut Recon Endpunkt und DTO | `select` |
 | `KRANKMELDUNG_DEFAULT_TYPE` | `"DayOff"` | Standard des Typ-Selects (braucht keinen Grund). Bewusst unabhängig vom Service-Standard `Illness`. | `select` |
-| `KRANKMELDUNG_CAUSE_OPTIONS` | 16 Strings, Reihenfolge fest: `Durchfall`, `Erbrechen`, `Durchfall + Erbrechen`, `Eiterflechte`, `Erkältung`, `Mittelohrentzündung`, `Asthmatische Bronchitis`, `Lungenentzündung`, `Asthma`, `Halsentzündung`, `Fieber, unbekannte Ursache`, `Grippe`, `Windpocken`, `Sonstiges`, `Covid-19 Quarantäne`, `Augenentzündung` | Dropdown-Werte für `AbsenceData.Cause`, aus `R.array.illnesses` der App (jadx). Nicht umsortieren. Der Docstring von `LkosKitaKrankmeldungGrundSelect` nennt „17“, die Liste hat 16 Einträge. | `select` |
-| `KRANKMELDUNG_DEFAULT_CAUSE` | `KRANKMELDUNG_CAUSE_OPTIONS[0]` (`"Durchfall"`) | im Produktivcode nicht benutzt (nur in Tests); das Grund-Select startet ohne Auswahl | – |
+| `KRANKMELDUNG_CAUSE_OPTIONS` | 16 Strings, Reihenfolge fest: `Durchfall`, `Erbrechen`, `Durchfall + Erbrechen`, `Eiterflechte`, `Erkältung`, `Mittelohrentzündung`, `Asthmatische Bronchitis`, `Lungenentzündung`, `Asthma`, `Halsentzündung`, `Fieber, unbekannte Ursache`, `Grippe`, `Windpocken`, `Sonstiges`, `Covid-19 Quarantäne`, `Augenentzündung` | Dropdown-Werte für `AbsenceData.Cause`, aus `R.array.illnesses` der App (jadx). Nicht umsortieren. | `select` |
+| `KRANKMELDUNG_DEFAULT_CAUSE` | `KRANKMELDUNG_CAUSE_OPTIONS[0]` (`"Durchfall"`) | nur von Tests verwendet; das Grund-Select startet ohne Auswahl | – |
 | `KRANKMELDUNG_MAX_PAST_DAYS` | `7` | Ein Krankmeldungs-Beginn darf höchstens 7 Tage vor heute liegen | `services` |
 | `ABHOLUNG_NO_PERSON` | `"keine Auswahl"` | Platzhalter-Option des Abholperson-Selects (leere Option ist in HA nicht darstellbar); nie eine echte Person | `services`, `select`, `button` |
 | `ABHOLUNG_MAX_FUTURE_DAYS` | `60` | maximale Vorlaufzeit einer abweichenden Abholung in Tagen | `services` |

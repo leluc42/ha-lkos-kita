@@ -125,10 +125,6 @@ class LkosKitaInstanceNotTrustedError(LkosKitaApiError):
     """
 
 
-class LkosKitaOtpRequiredError(LkosKitaApiError):
-    """Raised to signal the caller that an OTP challenge was sent."""
-
-
 class LkosKitaInvalidOtpError(LkosKitaApiError):
     """Raised when the submitted OneTimeCode was specifically rejected.
 
