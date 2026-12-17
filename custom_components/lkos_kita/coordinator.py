@@ -220,9 +220,11 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             journal = self.client.extract_journal_events(calendar_items, child_id)
             bulletin = await self._fetch_bulletin(child_id)
             holidays = await self._fetch_holidays(child_id)
+            opening_hours = await self._fetch_opening_hours(child["institution_id"])
             result[str(child_id)] = {
                 "bulletin": bulletin,
                 "holidays": holidays,
+                "opening_hours": opening_hours,
                 "name": child["name"],
                 "daily_messages": daily_messages,
                 "attendance_state": attendance_state,
@@ -287,6 +289,15 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return result
 
         return await self._cached_slow(f"holidays:{child_id}", _both)
+
+    async def _fetch_opening_hours(self, institution_id: int | None) -> Any:
+        """GET /institutions/{id}/openinghours, fail-open, cached 1 h."""
+        if institution_id is None:
+            return None
+        return await self._cached_slow(
+            f"opening_hours:{institution_id}",
+            lambda: self.client.get_opening_hours(institution_id),
+        )
 
     async def _fetch_attendance_detail(
         self, child_id: int, institution_id, today: str
@@ -378,6 +389,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "journal": legacy_data.get("journal"),
             "bulletin": legacy_data.get("bulletin"),
             "holidays": legacy_data.get("holidays"),
+            "opening_hours": legacy_data.get("opening_hours"),
             "fetched_date": today,
             "children": children_data,
         }

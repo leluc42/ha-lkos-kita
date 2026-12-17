@@ -817,6 +817,15 @@ class LkosKitaApiClient:
         """
         return await self._request("GET", f"/users/{child_id}/vacationperiods")
 
+    async def get_opening_hours(self, institution_id: int) -> Any:
+        """GET /institutions/{institutionId}/openinghours -> ``InstitutionOpeningHours``.
+
+        Static-only finding (``VolleyFeedHandles.getOpeningHours``, NOT
+        live-confirmed): one object with ``MondayOpen``/``MondayClose`` ...
+        ``SundayOpen``/``SundayClose`` time strings.
+        """
+        return await self._request("GET", f"/institutions/{institution_id}/openinghours")
+
 
 def _parse_json_body(text: str) -> Any:
     """Parse a response body as JSON, tolerating a leading UTF-8 BOM.

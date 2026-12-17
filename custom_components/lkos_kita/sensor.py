@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import CONF_USERNAME, DOMAIN
 from .bulletin import summarize_bulletin
 from .holidays import summarize_holidays
+from .openinghours import summarize_opening_hours
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,6 +122,15 @@ HOLIDAYS_DESCRIPTION = SensorEntityDescription(
     name="Ferien und Urlaubszeiten",
     icon="mdi:beach",
     translation_key="holidays",
+)
+
+# Per-child Öffnungszeiten sensor (LkosKitaOpeningHoursSensor): state =
+# today's opening hours as short text ("07:00-16:00" / "geschlossen").
+OPENING_HOURS_DESCRIPTION = SensorEntityDescription(
+    key="opening_hours",
+    name="Öffnungszeiten",
+    icon="mdi:clock-outline",
+    translation_key="opening_hours",
 )
 
 # States of Child.State (from /users/me) that count as "present" for icon
@@ -651,6 +661,33 @@ class LkosKitaHolidaysSensor(LkosKitaChildEntityBase):
         return {key: value for key, value in summary.items() if key != "count"}
 
 
+class LkosKitaOpeningHoursSensor(LkosKitaChildEntityBase):
+    """Per-child Öffnungszeiten sensor: state = today's opening hours.
+
+    State is a short text (``"07:00-16:00"`` or ``"geschlossen"``, never
+    near the 255-character limit); the attribute ``week`` maps each
+    weekday to the same text. Payload comes from the coordinator's
+    fail-open, hourly cached ``_fetch_opening_hours``; failure -> state
+    ``None`` ("unknown").
+    """
+
+    def _summary(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        return summarize_opening_hours(self._child_payload(data, "opening_hours"))
+
+    @property
+    def native_value(self) -> Any:
+        summary = self._summary()
+        return None if summary is None else summary["today"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        if summary is None:
+            return {}
+        return {"week": summary["week"]}
+
+
 # Dedicated single-entity per-child sensors (one entity each, own entity
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
@@ -661,6 +698,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaDiaryTextSensor, DIARY_TEXT_DESCRIPTION),
     (LkosKitaBulletinSensor, BULLETIN_DESCRIPTION),
     (LkosKitaHolidaysSensor, HOLIDAYS_DESCRIPTION),
+    (LkosKitaOpeningHoursSensor, OPENING_HOURS_DESCRIPTION),
 )
 
 

@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.29.0] - 2026-12-17
+### Added
+- Neuer Sensor pro Kind "Öffnungszeiten" (`opening_hours`): State = heutige
+  Öffnungszeit der Einrichtung als Kurztext (`07:00-16:00` oder
+  `geschlossen`), Attribut `week` mit der Wochenübersicht
+  (`/institutions/{id}/openinghours`). Fail-open, höchstens einmal pro Stunde
+  abgerufen; bei Fehlern `unknown`.
+
 ## [0.28.0] - 2026-12-17
 ### Added
 - Neuer Sensor pro Kind "Ferien und Urlaubszeiten" (`holidays`): State =

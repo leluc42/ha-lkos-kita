@@ -89,6 +89,9 @@
       },
       "holidays": {
         "name": "Holidays and vacation periods"
+      },
+      "opening_hours": {
+        "name": "Opening hours"
       }
     }
   }
