@@ -392,6 +392,11 @@ Abwesenheits-Historie.
   `today`), `next_title`, `next_from`, `next_to`, `items` (nächste 5 nach
   Startdatum). `today` Standard: `local_today()`. Aufrufer:
   `LkosKitaHolidaysSensor`.
+- `holiday_periods(holiday_raw, vacation_raw) -> list[dict]`: Einträge
+  `{kind, title, start, end}` (lokale `date`, Ende inklusive; aware Werte in
+  die HA-Zeitzone umgerechnet; fehlendes Ende/Start ersatzweise das andere;
+  ohne Datum oder Ende vor Start verworfen; Duplikate entfernt). Nie
+  Ausnahmen, unerwartete Formen → `[]`. Aufrufer: `calendar.py`.
 - Private Helfer: `_holiday_items` (`HolidayStart`/`HolidayEnd`/`Name`),
   `_vacation_items` (erster und letzter Tag aus `Days[].date`;
   `VacationPeriodName`), `_entry` (Dict `title`, `from`, `to`, `kind`),
@@ -547,6 +552,9 @@ Eine `LkosKitaCalendar` für das Legacy-Kind, eine weitere je zusätzlichem Kind
 | `_item_description(item, item_type) -> str \| None` | `ContentHtml` (`Invitation`), `AdditionalInformation` (`InstitutionHoliday`), bei `Absence` `AbsenceType: …` (nur bekannte Typen) und `Kommentar: …` |
 | `_parse_dt(value) -> datetime \| None` | wie `common.parse_dt` (eigene Kopie) |
 | `_event_matches_child(item, child_name) -> bool` | `True` für das Legacy-Kind (`child_name` leer), für Items ohne `Recipients` und bei Namensgleichheit eines Empfängers |
+| `holiday_events(periods, start, end, existing) -> list[CalendarEvent]` | ganztägige Events `Ferien: {Titel}`/`Urlaub: {Titel}` (ohne Titel nur Präfix) für Perioden im Fenster `[start, end)`; `end` exklusiv (letzter Tag + 1); Perioden mit gleichen Tagen und im `summary` enthaltenem Titel eines vorhandenen Events entfallen; `uid` = `lkos-{kind}-{von}-{bis}` |
+| `_as_datetime(value)` / `_event_days(event)` | `date` → lokales Mitternacht-datetime (für Sortierung/Vergleich); erster/letzter Tag eines Events |
+| `LkosKitaCalendar._holiday_events(start, end, existing)` | liest `holidays` des Kindes aus `coordinator.data` (Legacy flach, sonst `children[id]`), fail-open |
 
 ## `select.py`
 

@@ -2,6 +2,25 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.37.0] - 2026-12-17
+### Added
+- **Ferien und Urlaub im Kalender:** Ferienzeiträume (`holidayperiods`) und
+  Urlaubszeiträume (`vacationperiods`) erscheinen als ganztägige Ereignisse
+  „Ferien: …“ bzw. „Urlaub: …“ im Kalender des jeweiligen Kindes. Datenbasis
+  sind die bereits gecachten Daten des Ferien-Sensors (kein zusätzlicher
+  Abruf). Datumsangaben werden in der HA-Zeitzone ausgewertet; Ende ist
+  inklusive, Urlaub reicht vom ersten bis zum letzten Urlaubstag. Ein
+  Zeitraum entfällt, wenn der Kalender bereits ein Ereignis mit gleichen Tagen
+  und passendem Titel enthält (z. B. `InstitutionHoliday`). Fehler oder
+  unerwartete Formen lassen die Ferien-Ereignisse weg, der Rest bleibt
+  unverändert. Endpunkte nur aus der App-Analyse, nicht live bestätigt.
+- Reine Funktion `holidays.holiday_periods` und `calendar.holiday_events`.
+
+### Changed
+- Das nächste Ereignis (`event`) und die Sortierung des Kalenders kommen mit
+  ganztägigen (`date`) Ereignissen zurecht. Entity-IDs und unique_ids sind
+  unverändert.
+
 ## [0.36.0] - 2026-12-17
 ### Added
 - **Kita geöffnet** (`binary_sensor`, `translation_key` `open_now`): pro Kind

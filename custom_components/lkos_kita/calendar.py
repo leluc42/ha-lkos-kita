@@ -52,7 +52,7 @@ reconstructed from the decompiled Java model classes only.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
@@ -65,6 +65,7 @@ from .absences import absence_types_in, merge_absence_details
 from .api import flatten_calendar_items
 from .const import CONF_USERNAME, DOMAIN
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
+from .holidays import holiday_periods
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -216,6 +217,62 @@ def item_to_calendar_event(item: Any) -> CalendarEvent | None:
         return None
 
 
+def _as_datetime(value: datetime | date) -> datetime:
+    """Event start/end (datetime or all-day date) -> aware datetime (local midnight for dates)."""
+    if isinstance(value, datetime):
+        return value
+    return datetime.combine(value, time.min, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+
+def _event_days(event: CalendarEvent) -> tuple[date, date]:
+    """Inclusive local first/last day of an existing event (end is exclusive)."""
+    first = _as_datetime(event.start).astimezone(dt_util.DEFAULT_TIME_ZONE)
+    last = (_as_datetime(event.end) - timedelta(seconds=1)).astimezone(dt_util.DEFAULT_TIME_ZONE)
+    return first.date(), max(last.date(), first.date())
+
+
+def holiday_events(
+    periods: list[dict[str, Any]],
+    start: datetime,
+    end: datetime,
+    existing: list[CalendarEvent],
+) -> list[CalendarEvent]:
+    """All-day events ("Ferien: ..."/"Urlaub: ...") for periods inside [start, end).
+
+    A period is skipped when an ``existing`` event covers exactly the same
+    days and its summary contains the period title (no duplicate of e.g. an
+    ``InstitutionHoliday`` item). End dates are inclusive in ``periods`` and
+    exclusive in the events (HA all-day convention).
+    """
+    existing_days = [(e.summary or "", *_event_days(e)) for e in existing]
+    events: list[CalendarEvent] = []
+    for period in periods:
+        first, last = period["start"], period["end"]
+        first_dt = _as_datetime(first)
+        end_dt = _as_datetime(last + timedelta(days=1))
+        if not (first_dt < end and end_dt > start):
+            continue
+        title = period.get("title")
+        if title and any(
+            (first, last) == (s, e) and title.casefold() in summary.casefold()
+            for summary, s, e in existing_days
+        ):
+            continue
+        prefix = "Ferien" if period["kind"] == "holiday" else "Urlaub"
+        try:
+            events.append(
+                CalendarEvent(
+                    start=first,
+                    end=last + timedelta(days=1),
+                    summary=f"{prefix}: {title}" if title else prefix,
+                    uid=f"lkos-{period['kind']}-{first.isoformat()}-{last.isoformat()}",
+                )
+            )
+        except Exception:  # pragma: no cover - defensive
+            _LOGGER.debug("Could not build holiday event %s", period, exc_info=True)
+    return events
+
+
 def _event_matches_child(item: dict[str, Any], child_name: str | None) -> bool:
     """Best-effort per-child filter using the ``Recipients`` field.
 
@@ -353,7 +410,7 @@ class LkosKitaCalendar(CalendarEntity):
         upcoming: CalendarEvent | None = None
         for event in events:
             event_now = dt_util.now()
-            if event.end > event_now:
+            if _as_datetime(event.end) > event_now:
                 upcoming = event
                 break
         self._event = upcoming
@@ -420,5 +477,25 @@ class LkosKitaCalendar(CalendarEntity):
             event = item_to_calendar_event(item)
             if event is not None:
                 events.append(event)
-        events.sort(key=lambda e: e.start)
+        events.extend(self._holiday_events(start_date, end_date, events))
+        events.sort(key=lambda e: _as_datetime(e.start))
         return events
+
+    def _holiday_events(
+        self, start: datetime, end: datetime, existing: list[CalendarEvent]
+    ) -> list[CalendarEvent]:
+        """Ferien/Urlaub of this child from the cached coordinator payload (fail-open)."""
+        try:
+            data = getattr(self.coordinator, "data", None) or {}
+            if self._child is None:
+                payload = data.get("holidays")
+            else:
+                children = data.get("children") or {}
+                payload = (children.get(str(self._child["id"])) or {}).get("holidays")
+            if not isinstance(payload, dict):
+                return []
+            periods = holiday_periods(payload.get("holiday"), payload.get("vacation"))
+            return holiday_events(periods, start, end, existing)
+        except Exception:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("Holiday events failed (non-fatal)", exc_info=True)
+            return []

@@ -74,6 +74,12 @@ Weitere Hinweise:
 Event-Mapping (`item_to_calendar_event`): berücksichtigt werden `Activity`,
 `Invitation`, `Playdate`, `ParentDialog`, `InstitutionHoliday`, `Absence`.
 
+Zusätzlich (seit 0.37.0) ganztägige Ereignisse aus den gecachten Ferien-Daten
+des Kindes: `Ferien: {Name}` (`holidayperiods`) und `Urlaub: {Name}`
+(`vacationperiods`, erster bis letzter Tag); ohne Namen nur `Ferien`/`Urlaub`.
+`end` ist exklusiv (letzter Tag + 1), `uid` = `lkos-{kind}-{von}-{bis}`. Entfällt,
+wenn ein vorhandenes Ereignis gleiche Tage und den Titel im `summary` hat.
+
 | `ItemType` | `summary` | `description` |
 |---|---|---|
 | `Activity`, `Invitation`, `ParentDialog` | `Title`, sonst Typname | `Invitation`: `ContentHtml` |

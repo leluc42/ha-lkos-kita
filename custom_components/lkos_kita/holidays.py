@@ -15,6 +15,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
+from homeassistant.util import dt as dt_util
+
 from .common import local_today, parse_dt, text
 
 MAX_ITEMS = 5
@@ -106,3 +108,34 @@ def summarize_holidays(
         "next_to": nxt.get("to"),
         "items": items,
     }
+
+
+def holiday_periods(holiday_raw: Any, vacation_raw: Any) -> list[dict[str, Any]]:
+    """Holiday + vacation periods as local calendar dates for the calendar.
+
+    Each entry: ``kind`` (``holiday``/``vacation``), ``title`` (or ``None``),
+    ``start``/``end`` (inclusive local ``date``). A missing end falls back to
+    the start (and vice versa); periods without any date or with end before
+    start are dropped. Aware datetimes are converted to the HA time zone
+    first. Never raises; unexpected shapes yield ``[]``.
+    """
+
+    def _local_date(value: datetime | None) -> date | None:
+        if value is None:
+            return None
+        return value.astimezone(dt_util.DEFAULT_TIME_ZONE).date()
+
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+    for start, end, entry in _holiday_items(holiday_raw) + _vacation_items(vacation_raw):
+        first, last = _local_date(start), _local_date(end)
+        first = first or last
+        last = last or first
+        if first is None or last is None or last < first:
+            continue
+        key = (entry["kind"], entry["title"], first, last)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"kind": entry["kind"], "title": entry["title"], "start": first, "end": last})
+    return out

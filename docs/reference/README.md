@@ -162,6 +162,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_holidays_sensor.py        # Ferien/Urlaub
     ├── test_opening_hours_sensor.py   # Öffnungszeiten
     ├── test_open_now_binary_sensor.py # Kita geöffnet
+    ├── test_calendar_holidays.py      # Ferien/Urlaub im Kalender
     ├── test_pickup_persons_sensor.py  # Abholpersonen
     ├── test_calendar.py               # Kalender-Entity
     ├── test_absence_details.py        # Grund/Kommentar aus der Abwesenheits-Historie
