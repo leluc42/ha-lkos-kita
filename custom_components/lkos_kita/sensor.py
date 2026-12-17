@@ -16,6 +16,7 @@ from .bulletin import summarize_bulletin
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
 from .pickups import summarize_pickup_persons
+from .common import local_today
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -446,7 +447,7 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
     newest single message instead.
 
     Resets daily (0.15.0): only a message whose timestamp falls on
-    TODAY (``date.today()``) is ever considered - an older message
+    TODAY (``local_today()``, HA time zone) is ever considered - an older message
     (even just from yesterday) must NOT keep showing as "the last
     message" once a new day has started. Filtering happens on every
     access (``_newest_message()``), which HA re-evaluates on every
@@ -837,7 +838,7 @@ def _pick_todays_meal(payload: Any, today: date | None = None) -> str | None:
     per-meal keys such as ``MondayLunch``/``TuesdayLunch``/.../
     ``MondayBreakfast``/``MondayDinner``/``MondayAfternoon`` (each a
     free-text string or ``None``) - not a single-day calendar item. This
-    picks today's weekday (``date.today().weekday()``, overridable via
+    picks today's weekday (``local_today().weekday()``, overridable via
     ``today`` for deterministic tests) and returns the first non-null
     field in the fallback order Lunch -> Breakfast -> Dinner ->
     Afternoon. Returns ``None`` (-> HA state ``unknown``) if the payload
@@ -846,7 +847,7 @@ def _pick_todays_meal(payload: Any, today: date | None = None) -> str | None:
     """
     if not isinstance(payload, dict):
         return None
-    day_name = _WEEKDAY_FIELD_NAMES[(today or date.today()).weekday()]
+    day_name = _WEEKDAY_FIELD_NAMES[(today or local_today()).weekday()]
     for meal in _MEALPLAN_MEAL_ORDER:
         value = payload.get(f"{day_name}{meal}")
         if value:
@@ -1201,7 +1202,7 @@ def _filter_messages_for_today(
     Used by :class:`LkosKitaLastMessageSensor` (0.15.0) so the "Letzte
     Nachricht" sensor resets daily: an older message (e.g. from
     yesterday) must never keep showing as the newest one once a new
-    day has started. ``today`` defaults to ``date.today()`` and is
+    day has started. ``today`` defaults to ``local_today()`` (HA time zone) and is
     overridable for deterministic tests, matching the convention used
     by ``_pick_todays_meal()``.
 
@@ -1210,7 +1211,7 @@ def _filter_messages_for_today(
     own undated-fallback-to-first-entry behavior, which this function
     runs BEFORE) it must not be guessed to be current.
     """
-    reference = today or date.today()
+    reference = today or local_today()
     return [message for message in messages if _message_date(message) == reference]
 
 

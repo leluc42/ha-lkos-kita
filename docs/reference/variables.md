@@ -104,7 +104,7 @@ stabil; alle Kinder stehen zusätzlich unter `children`.
 | `mealplan` | `dict \| None` | `get_mealplan(Id des MealPlan-Items von heute)`; `None` ohne Item oder bei nicht fatalem Fehler | kein Cache, je Poll |
 | `diary` | `dict \| None` | `get_diary(Id des Diary-Items von heute)` | kein Cache |
 | `unread_mail` | `dict \| int \| None` | `get_unread_mail_count` | kein Cache |
-| `fetched_date` | `str` (`yyyy-mm-dd`) | `date.today().isoformat()` (Zeitzone des Prozesses) beim Poll | – |
+| `fetched_date` | `str` (`yyyy-mm-dd`) | `dt_util.now().date().isoformat()` (HA-Zeitzone) beim Poll | – |
 | `children` | `dict[str, dict]` | siehe nächste Tabelle; Schlüssel = Kind-Id als String | – |
 
 ### Schlüssel je Kind
@@ -274,9 +274,9 @@ Kindern gleich.
 | `daily_messages` | Anzahl der Nachrichten oder `None` | `messages`: Liste normalisierter Einträge (`text`, `timestamp`, `sender`, `source`, `read`, nur gefundene Schlüssel); `raw` nur, wenn die Antwort ein Dict ist | |
 | `unread_mail` | Dict → `Count` bzw. `count` (Hinweis: bei `Count == 0` ohne Schlüssel `count` ergibt der Ausdruck `None`); Zahl → die Zahl; sonst `None` | `raw` bei Dict-Antwort | Nur auf dem Legacy-Gerät, wird für weitere Kinder nicht angelegt. Einheit `""`. |
 | `attendance_status` | roher `Child.State`-String (z. B. `CheckedIn`) | `raw`: Dict `attendance_detail` (nur wenn Dict, sonst `{}`) | Icon dynamisch: `mdi:account-check` für `CheckedIn`, `checkedin`, `Sleeping`, sonst `mdi:account-off` |
-| `last_message` | Text der neuesten Nachricht **von heute** (`date.today()`), auf 255 Zeichen gekürzt; ohne heutige Nachricht `None` | `timestamp`, `sender`, `source`, `read` (soweit vorhanden), `full_text`, `truncated` | Nachrichten ohne parsebaren Zeitstempel zählen nicht als heutig. |
+| `last_message` | Text der neuesten Nachricht **von heute** (HA-Zeitzone, `local_today()`), auf 255 Zeichen gekürzt; ohne heutige Nachricht `None` | `timestamp`, `sender`, `source`, `read` (soweit vorhanden), `full_text`, `truncated` | Nachrichten ohne parsebaren Zeitstempel zählen nicht als heutig. |
 | `last_journal_event` | Kurztext des neuesten Events, z. B. `Frühstück - gut`, `Wickeln (Stuhlgang)`; 255 Zeichen | alle nicht-`None`-Felder des Events (`item_type`, `id`, `start`, `end`, `status_type`, `quality`, `info`, `comment`, `time`, `sleep_status`, `unknown_wakeup_time`), `summary`, `truncated` | ohne Event `None` und `{}` |
-| `essensplan_text` | Essenstext von heute, 255 Zeichen | `full_text`, `truncated` | Wochentagsfeld `{Montag…}{Lunch\|Breakfast\|Dinner\|Afternoon}`, Reihenfolge Lunch, Breakfast, Dinner, Afternoon; Wochentag aus `date.today()`. Ohne Text `None` und `{}`. |
+| `essensplan_text` | Essenstext von heute, 255 Zeichen | `full_text`, `truncated` | Wochentagsfeld `{Montag…}{Lunch\|Breakfast\|Dinner\|Afternoon}`, Reihenfolge Lunch, Breakfast, Dinner, Afternoon; Wochentag aus `local_today()` (HA-Zeitzone). Ohne Text `None` und `{}`. |
 | `tagesbericht_text` | `Title` des Diary-Items, sonst erstes Textfeld (`Content`, `Text`, `Teaser`, `Description`, `Message` bzw. klein geschrieben) | `full_text`, `truncated` | ohne Text `None` und `{}` |
 | `bulletin` | Anzahl ungelesener Einträge (`IsRead` ist JSON-`false`); leere Liste → `0`; Abruf-/Formfehler → `None` | `latest_title`, `latest_type`, `latest_published`, `items` (neueste 5: `type`, `title`, `teaser` max. 200 Zeichen, `published` ISO mit Zeitzone, `read`) | App-Analyse |
 | `holidays` | Anzahl noch nicht beendeter Perioden | `next_title`, `next_from`, `next_to`, `items` (nächste 5: `title` max. 100 Zeichen, `from`, `to`, `kind` = `holiday`\|`vacation`) | beide Abrufe gescheitert → `None` |
@@ -339,7 +339,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | fehlendes `EndDate` oder `EndDate <= StartDate` | Ende = Start + 1 Stunde | `item_to_calendar_event` |
 | „heute“ in Logikmodulen | `common.local_today()` = `dt_util.now().date()` (HA-Zeitzone) | `holidays`, `openinghours` |
 | „heute“ in Helfer-Defaults und Abholungs-Service | `dt_util.now().date()` | `date._default_value`, `services._today` |
-| „heute“ in Coordinator, Essensplan, Nachrichten-Filter, Krankmeldungs-Validierung | `date.today()` (Zeitzone des Prozesses; bei abweichender Container-Zeitzone können sich Werte um den Tageswechsel unterscheiden) | `coordinator._async_update_data`, `sensor._pick_todays_meal`, `sensor._filter_messages_for_today`, `services._async_perform_krankmeldung_dry_run` |
+| „heute“ in Coordinator, Essensplan, Nachrichten-Filter, Krankmeldungs-Validierung | `dt_util.now().date()` bzw. `common.local_today()` (HA-Zeitzone, unabhängig von der Container-Zeitzone) | `coordinator._async_update_data`, `sensor._pick_todays_meal`, `sensor._filter_messages_for_today`, `services._async_perform_krankmeldung_dry_run` |
 | Nachrichten-/Journal-Zeitstempel | `sensor._parse_timestamp` normalisiert tz-behaftete Werte auf naives UTC und liest naive Werte unverändert; nur für Vergleich und Tagesfilter | `sensor` |
 | `TimeOfStatus` | nur Uhrzeit, nur innerhalb eines Tages vergleichbar | `sensor._parse_time_of_day` |
 | Öffnungszeiten | nur der `HH:MM`-Teil zählt, keine Zeitzone | `openinghours._hhmm` |

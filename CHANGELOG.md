@@ -2,6 +2,16 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.34.2] - 2026-12-17
+### Fixed
+- **Zeitzone Tagesbestimmung:** Essensplan-Text, Nachrichten-Filter
+  („Letzte Nachricht“) und Wochentag-Auswahl im Sensor nutzen jetzt den
+  heutigen Tag in HA-Zeit (`common.local_today()`) statt `date.today()` der
+  Systemzeit. Zwischen 00:00 und 01:00 Ortszeit (Server in UTC) wurde sonst der
+  Vortag verwendet. Der Kalender vergleicht „jetzt“ für das nächste Ereignis
+  mit `dt_util.now()` (zeitzonenbewusst) statt `datetime.now()`.
+  Entity-IDs und unique_ids sind unverändert.
+
 ## [0.34.1] - 2026-12-17
 ### Fixed
 - **Zeitzone Krankmeldung:** Die Prüfung „Abwesend von liegt zu weit in der

@@ -149,7 +149,7 @@ Bereitet `POST /users/{childId}/absence` vor.
 |---|---|---|---|---|
 | `device_id` | ja | `str` | – | Gerät des Kindes |
 | `type` | nein | `Illness` \| `DayOff` (`vol.In`) | `Illness` | Abwesenheitstyp (der Button-Helfer startet dagegen mit `DayOff`) |
-| `first_absent_day` | ja | `str` `YYYY-MM-DD` | – | muss ISO-Datum sein; nicht mehr als 7 Tage vor heute (`date.today()`) |
+| `first_absent_day` | ja | `str` `YYYY-MM-DD` | – | muss ISO-Datum sein; nicht mehr als 7 Tage vor heute (`dt_util.now().date()`) |
 | `last_absent_day` | ja | `str` `YYYY-MM-DD` | – | nicht vor `first_absent_day` |
 | `comment` | nein | `str` | – | Freitext, leer wird zu `null` |
 | `cause` | nein | `str` | – | bei `type = Illness` Pflicht (nicht leer); der Wert wird nicht gegen die 16 Dropdown-Werte geprüft; bei `DayOff` wird er verworfen (`Cause = null`) |
@@ -211,5 +211,5 @@ Body: `Type` = `Pickup` (Annahme), `DayOfTheWeek` Sonntag = 0 (Annahme),
 Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) kennzeichnet diese
 Annahmen und die fehlende Live-Bestätigung.
 
-Hinweis zu Datumsbezug: Die Krankmeldungs-Prüfung nutzt `date.today()`
-(Zeitzone des Prozesses), die Abholungs-Prüfung `dt_util.now().date()` (HA).
+Hinweis zu Datumsbezug: Die Krankmeldungs-Prüfung nutzt `dt_util.now().date()`
+(HA-Zeitzone), die Abholungs-Prüfung `dt_util.now().date()` (HA).

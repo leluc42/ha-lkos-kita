@@ -214,7 +214,7 @@ Zeitzone (`"2026-12-23T00:00:00"`). Die Integration deutet sie als lokale
 Home-Assistant-Zeit und hängt `dt_util.DEFAULT_TIME_ZONE` an (ersetzen, nicht
 verschieben): `calendar._parse_dt`, `common.parse_dt`. Werte mit `Z` werden als
 UTC gelesen. `TimeOfStatus` im Tagesjournal ist nur eine Uhrzeit ohne Datum.
-Das Datum der Abfrage (`today`) bildet der Coordinator mit `date.today()`
+Das Datum der Abfrage (`today`) bildet der Coordinator mit `dt_util.now().date()` (HA-Zeitzone, `_ha_today_iso()`)
 (Zeitzone des Prozesses), das Kalender-Fenster aus HA-Datetimes
 (`start_date.date().isoformat()`). Siehe [variables.md](variables.md#datums--und-zeitzonenkonventionen).
 

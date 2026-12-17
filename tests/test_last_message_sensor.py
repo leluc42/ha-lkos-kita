@@ -54,14 +54,12 @@ def _make_sensor(data, child=None):
 
 
 def _freeze_today(monkeypatch, year, month, day):
-    """Make sensor.date.today() return a fixed date, for deterministic tests."""
+    """Make HA's local "today" (dt_util.now()) a fixed date, for deterministic tests."""
+    from datetime import datetime
 
-    class _FixedDate(sensor.date):
-        @classmethod
-        def today(cls):
-            return sensor.date(year, month, day)
-
-    monkeypatch.setattr(sensor, "date", _FixedDate)
+    dt_util = sys.modules["homeassistant.util.dt"]
+    fixed = datetime(year, month, day, 12, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+    monkeypatch.setattr(dt_util, "now", lambda: fixed)
 
 
 class _FakeEntry:
@@ -407,3 +405,28 @@ class TestLastMessageSensorMultiChild:
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         assert collected == []
+
+
+class TestHaLocalDayNotSystemDay:
+    """Berlin 00:30 on the 10th while the system (UTC) date is still the 9th."""
+
+    @staticmethod
+    def _berlin_0030(monkeypatch, day=10):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        dt_util = sys.modules["homeassistant.util.dt"]
+        fixed = datetime(2026, 12, day, 0, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+        monkeypatch.setattr(dt_util, "now", lambda: fixed)
+
+    def test_pick_todays_meal_uses_ha_weekday(self, monkeypatch):
+        self._berlin_0030(monkeypatch, day=11)  # Friday (index 4)
+        names = sensor._WEEKDAY_FIELD_NAMES
+        payload = {f"{names[4]}Lunch": "Nudeln", f"{names[3]}Lunch": "Reis"}
+        assert sensor._pick_todays_meal(payload) == "Nudeln"
+
+    def test_filter_messages_uses_ha_day(self, monkeypatch):
+        self._berlin_0030(monkeypatch)
+        msgs = [{"timestamp": "2026-12-10T00:10:00", "Message": "neu"}, {"timestamp": "2026-12-09T23:00:00", "Message": "alt"}]
+        kept = sensor._filter_messages_for_today(msgs)
+        assert [m["Message"] for m in kept] == ["neu"]

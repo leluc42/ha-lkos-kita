@@ -256,7 +256,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `async_fetch_calendar_range(start_date, end_date)` | Kalenderbereich für die `calendar`-Entity; Logon bei Bedarf, ein Retry nach `LkosKitaAuthError` (dann `ConfigEntryAuthFailed`), sonst nicht fatal `None` |
 | `_safe_call(func, *args)` (`staticmethod`) | ruft einen Endpunkt auf; `LkosKitaAuthError` wird weitergereicht, andere `LkosKitaApiError` ergeben `None` |
 
-Hinweis: `_async_update_data` bestimmt `today` mit `date.today()` und schreibt
+Hinweis: `_async_update_data` bestimmt `today` mit `dt_util.now().date()` (HA-Zeitzone) und schreibt
 es als `fetched_date` in die Daten.
 
 ## `config_flow.py`
@@ -485,7 +485,7 @@ Kontoweite Sensoren auf dem Gerät `{entry_id}_aggregate`
 
 | Funktion | Beschreibung |
 |---|---|
-| `_pick_todays_meal(payload, today=None) -> str \| None` | Feld `{Wochentag}{Meal}` (Englisch, Montag = Index 0 über `date.weekday()`) in der Reihenfolge Lunch, Breakfast, Dinner, Afternoon; erstes nicht leeres Feld. Nicht-Dict → `None`. `today` Standard `date.today()` |
+| `_pick_todays_meal(payload, today=None) -> str \| None` | Feld `{Wochentag}{Meal}` (Englisch, Montag = Index 0 über `date.weekday()`) in der Reihenfolge Lunch, Breakfast, Dinner, Afternoon; erstes nicht leeres Feld. Nicht-Dict → `None`. `today` Standard `common.local_today()` (HA-Zeitzone) |
 | `_pick_diary_text(payload) -> str \| None` | `Title`, sonst erstes gefülltes Feld aus `_TEXT_FIELDS` |
 | `_truncate_for_state(text) -> (str \| None, bool)` | auf 255 Zeichen kürzen, Flag „gekürzt“ |
 | `_summarize(payload) -> str \| None` | Platzhalter-Zusammenfassung (siehe `mealplan_today`); bleibt für Tests und den Zustand von `mealplan_today`/`diary_today` |
@@ -496,7 +496,7 @@ Kontoweite Sensoren auf dem Gerät `{entry_id}_aggregate`
 | `_extract_messages(raw) -> list[dict]` | Liste normalisierter Mitteilungen; Nicht-Liste → `[]` |
 | `_parse_timestamp(value) -> datetime \| None` | ISO-Parsing mit Fallbacks (`%Y-%m-%dT%H:%M:%S`, `%Y-%m-%d %H:%M:%S`, `%Y-%m-%d`, `%d.%m.%Y %H:%M`, `%d.%m.%Y`); tz-behaftete Werte werden zu naivem UTC |
 | `_message_date(message) -> date \| None` | Datum des Zeitstempels |
-| `_filter_messages_for_today(messages, today=None)` | nur Nachrichten, deren Datum `today` (Standard `date.today()`) ist |
+| `_filter_messages_for_today(messages, today=None)` | nur Nachrichten, deren Datum `today` (Standard `common.local_today()`, HA-Zeitzone) ist |
 | `_pick_newest_message(messages)` | größter Zeitstempel (bei Gleichstand der spätere Eintrag), ohne Zeitstempel der erste Eintrag, leer → `None` |
 | `_parse_time_of_day(value) -> (h, m, s) \| None` | `HH:MM[:SS]` |
 | `_pick_newest_journal_event(events)` | nach `start`, sonst `time`, sonst letzter Eintrag |
@@ -520,7 +520,7 @@ Eine `LkosKitaCalendar` für das Legacy-Kind, eine weitere je zusätzlichem Kind
 - `event` (Property) → `CalendarEvent | None`: nächstes oder laufendes Event.
 - `async_update()`: sucht im Fenster von gestern bis +30 Tage das erste Event,
   dessen Ende noch aussteht, und speichert es für `event`. Nutzt
-  `datetime.now()` (naiv) für das Fenster.
+  `dt_util.now()` (HA-Zeit, zeitzonenbewusst) für das Fenster.
 - `_with_absence_details(flat_items)`: ergänzt Absence-Items fail-open um
   `Cause`/`Comment` (nur wenn das Fenster eine Abwesenheit enthält).
 - `async_get_events(hass, start_date, end_date) -> list[CalendarEvent]`: ruft
@@ -676,7 +676,7 @@ Services und gemeinsame Dry-Run-Logik. Felder und Regeln als Tabelle:
 | `_build_absence_payload(child_id, absence_type, first_day, last_day, comment, cause) -> dict` | `AbsenceData`-Body: `Type`, `UserId` (= Kind-Id), `FirstAbsentDay`, `LastAbsentDay` (`…T00:00:00`), `Comment` (`None` bei leer), `Cause` (nur bei `Illness`) |
 | `_redact_headers(headers) -> dict` | schwärzt `token` im Metadata-JSON und `X-SessionToken` |
 | `_format_notification(preview, child_name, child_id) -> str` | Markdown-Text der Krankmeldungs-Benachrichtigung |
-| `_async_perform_krankmeldung_dry_run(hass, entry, coordinator, child_id, child_name, absence_type, first_day, last_day, comment, cause) -> None` | gemeinsames Ende für Service und Button: validiert (bis ≥ von; von ≥ heute − `KRANKMELDUNG_MAX_PAST_DAYS` mit `date.today()`; bei `Illness` ein Grund), baut Body und `build_request_preview("POST", "/users/{child_id}/absence")`, loggt auf `INFO` und erzeugt eine persistente Benachrichtigung (`notification_id` `lkos_kita_krankmeldung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Krankmeldung (DRY RUN, nichts gesendet)`). `ServiceValidationError` bei Verstoß. Kein Netzwerk |
+| `_async_perform_krankmeldung_dry_run(hass, entry, coordinator, child_id, child_name, absence_type, first_day, last_day, comment, cause) -> None` | gemeinsames Ende für Service und Button: validiert (bis ≥ von; von ≥ heute − `KRANKMELDUNG_MAX_PAST_DAYS` mit `dt_util.now().date()`; bei `Illness` ein Grund), baut Body und `build_request_preview("POST", "/users/{child_id}/absence")`, loggt auf `INFO` und erzeugt eine persistente Benachrichtigung (`notification_id` `lkos_kita_krankmeldung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Krankmeldung (DRY RUN, nichts gesendet)`). `ServiceValidationError` bei Verstoß. Kein Netzwerk |
 | `async_krankmeldung_dry_run_for_identifier(hass, entry_id, device_identifier, *, absence_type, first_day, last_day, comment, cause) -> None` | Einstieg für den Button ohne Geräteregistry-Zugriff |
 | `_async_handle_krankmeldung_dry_run(call) -> None` | Service-Handler: parst `first_absent_day` und `last_absent_day` per `date.fromisoformat` (sonst `ServiceValidationError`), löst `device_id` auf, ruft die gemeinsame Funktion mit `type` (Standard `Illness`), `comment`, `cause` |
 | `_today() -> date` | `dt_util.now().date()` |

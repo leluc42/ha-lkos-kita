@@ -347,12 +347,12 @@ class LkosKitaCalendar(CalendarEntity):
         adapted to this API's date-range endpoint instead of a dedicated
         "next event" call, since none exists.
         """
-        now = datetime.now()
+        now = dt_util.now()
         start = now - timedelta(days=1)
         events = await self.async_get_events(self.hass, start, now + timedelta(days=30))
         upcoming: CalendarEvent | None = None
         for event in events:
-            event_now = datetime.now(event.end.tzinfo) if event.end.tzinfo else now
+            event_now = dt_util.now()
             if event.end > event_now:
                 upcoming = event
                 break

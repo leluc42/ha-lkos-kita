@@ -29,7 +29,7 @@ ME_PAYLOAD = {
     "Children": [{"Id": 99, "Name": "Testkind", "State": "CheckedIn"}],
 }
 
-# The coordinator always requests today's date (date.today().isoformat()),
+# The coordinator always requests today's date (HA-Tag via _ha_today_iso()),
 # so the mocked calendar-items URL below must track the real "today" instead
 # of a value hardcoded at the time these tests were written - otherwise the
 # mock silently stops matching the moment the wall-clock date moves on, and

@@ -10,7 +10,7 @@ minimal shape, and completely unknown/garbage shapes - and assert the
 extraction never raises and always degrades gracefully.
 """
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -328,12 +328,9 @@ class TestMealplanTodaySensorState:
         assert "truncated" not in attrs
 
     def test_raw_attribute_preserved_unchanged(self, monkeypatch):
-        class _FixedDate(sensor.date):
-            @classmethod
-            def today(cls):
-                return sensor.date(2026, 12, 14)  # Monday
-
-        monkeypatch.setattr(sensor, "date", _FixedDate)
+        dt_util = sys.modules["homeassistant.util.dt"]
+        fixed = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        monkeypatch.setattr(dt_util, "now", lambda: fixed)
         mealplan = {"MondayLunch": "Nudeln", "TuesdayLunch": "Reis"}
         s = self._make_mealplan_sensor(mealplan)
         assert s.extra_state_attributes["raw"] == mealplan
@@ -349,12 +346,9 @@ class TestMealplanTextSensor:
         )
 
     def test_state_is_todays_lunch_text(self, monkeypatch):
-        class _FixedDate(sensor.date):
-            @classmethod
-            def today(cls):
-                return sensor.date(2026, 12, 14)  # Monday
-
-        monkeypatch.setattr(sensor, "date", _FixedDate)
+        dt_util = sys.modules["homeassistant.util.dt"]
+        fixed = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        monkeypatch.setattr(dt_util, "now", lambda: fixed)
         s = self._make_sensor(
             {"MondayLunch": "Pizzaschnecken, Feinschmecker Reibekuchen, Apfelmus"}
         )
@@ -370,12 +364,9 @@ class TestMealplanTextSensor:
         assert s.native_value is None
 
     def test_long_text_truncated_with_full_text_attribute(self, monkeypatch):
-        class _FixedDate(sensor.date):
-            @classmethod
-            def today(cls):
-                return sensor.date(2026, 12, 14)  # Monday
-
-        monkeypatch.setattr(sensor, "date", _FixedDate)
+        dt_util = sys.modules["homeassistant.util.dt"]
+        fixed = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        monkeypatch.setattr(dt_util, "now", lambda: fixed)
         long_text = "Suppe " * 60  # > 255 chars
         s = self._make_sensor({"MondayLunch": long_text})
         assert len(s.native_value) == 255

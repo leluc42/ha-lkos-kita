@@ -576,6 +576,29 @@ class TestLkosKitaCalendarAsyncGetEvents:
         assert entity.event is not None
         assert entity.event.summary == "Kommt noch"
 
+    @pytest.mark.asyncio
+    async def test_async_update_uses_ha_now_not_system_clock(self, monkeypatch):
+        from zoneinfo import ZoneInfo
+
+        dt_util = sys.modules["homeassistant.util.dt"]
+        fixed = datetime(2020, 6, 1, 0, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+        monkeypatch.setattr(dt_util, "now", lambda: fixed)
+        ev = fixed + timedelta(hours=3)
+        items = [
+            {
+                "Id": "x",
+                "ItemType": "Activity",
+                "Title": "Nach HA-Jetzt",
+                "StartDate": ev.replace(tzinfo=None).isoformat(),
+                "EndDate": (ev + timedelta(hours=1)).replace(tzinfo=None).isoformat(),
+            }
+        ]
+        coordinator = make_coordinator(items=items)
+        entity = calendar_mod.LkosKitaCalendar(coordinator, "user@example.com", "entry1")
+        await entity.async_update()
+        assert entity.event is not None
+        assert entity.event.summary == "Nach HA-Jetzt"
+
 
 class TestAsyncFetchCalendarRange:
     """LkosKitaCoordinator.async_fetch_calendar_range() reuses auth logic."""
