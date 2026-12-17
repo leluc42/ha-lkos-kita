@@ -9,7 +9,7 @@ involved). A day without a valid open+close pair counts as closed.
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from .common import local_today
@@ -60,3 +60,55 @@ def summarize_opening_hours(raw: Any, today: date | None = None) -> dict[str, An
     today = today or local_today()
     week = {german: _day_text(raw, english) for english, german in _DAYS}
     return {"today": week[_DAYS[today.weekday()][1]], "week": week}
+
+
+def _window(raw: dict[str, Any], english: str) -> tuple[time, time] | None:
+    """Return (open, close) wall-clock times of one day, or None if closed."""
+    opens = _hhmm(raw.get(f"{english}Open"))
+    closes = _hhmm(raw.get(f"{english}Close"))
+    if opens is None or closes is None or opens >= closes:
+        return None
+    return time.fromisoformat(opens), time.fromisoformat(closes)
+
+
+def compute_open_now(raw: Any, now: datetime) -> dict[str, Any] | None:
+    """Is the institution open at ``now`` (timezone-aware, HA time zone)?
+
+    Returns ``None`` (-> unknown) when ``raw`` is not a dict or no weekday
+    has a valid open<close pair (data missing/unusable). Otherwise
+    ``is_open`` (open inclusive, close exclusive) plus ``next_open`` /
+    ``next_close`` (aware datetimes in ``now``'s zone, or ``None``): the next
+    opening strictly in the future and the close of the current/next open
+    window. Holidays/closure days are NOT considered (no unambiguous source).
+    """
+    if not isinstance(raw, dict) or not raw or not isinstance(now, datetime):
+        return None
+    windows = [_window(raw, english) for english, _ in _DAYS]
+    if not any(windows):
+        return None
+    tz = now.tzinfo
+
+    def _at(day: date, t: time) -> datetime:
+        return datetime.combine(day, t, tzinfo=tz)
+
+    is_open = False
+    next_open: datetime | None = None
+    next_close: datetime | None = None
+    for offset in range(8):
+        day = now.date() + timedelta(days=offset)
+        win = windows[day.weekday()]
+        if win is None:
+            continue
+        start, end = _at(day, win[0]), _at(day, win[1])
+        if offset == 0 and start <= now < end:
+            is_open = True
+            next_close = end
+            continue
+        if start > now:
+            if next_open is None:
+                next_open = start
+            if not is_open and next_close is None:
+                next_close = end
+            if next_open is not None and next_close is not None:
+                break
+    return {"is_open": is_open, "next_open": next_open, "next_close": next_close}

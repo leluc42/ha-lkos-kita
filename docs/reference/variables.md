@@ -42,7 +42,7 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `ERR_CANNOT_CONNECT` | `"cannot_connect"` | Fehlerschlüssel „Verbindung fehlgeschlagen“ | `config_flow` |
 | `ERR_INVALID_OTP` | `"invalid_otp"` | Fehlerschlüssel „Code ungültig oder abgelaufen“ | `config_flow` |
 | `ERR_UNKNOWN` | `"unknown"` | Fehlerschlüssel „Unerwarteter Fehler“ | `config_flow` |
-| `PLATFORMS` | `["sensor", "calendar", "select", "date", "text", "button"]` | Plattformen, die `async_setup_entry` weiterleitet und `async_unload_entry` entlädt | `__init__` |
+| `PLATFORMS` | `["sensor", "binary_sensor", "calendar", "select", "date", "text", "button"]` | Plattformen, die `async_setup_entry` weiterleitet und `async_unload_entry` entlädt | `__init__` |
 | `KRANKMELDUNG_TYPE_OPTIONS` | `("Illness", "DayOff")` | Optionen des Typ-Selects; beide Werte teilen laut Recon Endpunkt und DTO | `select` |
 | `KRANKMELDUNG_DEFAULT_TYPE` | `"DayOff"` | Standard des Typ-Selects (braucht keinen Grund). Bewusst unabhängig vom Service-Standard `Illness`. | `select` |
 | `KRANKMELDUNG_CAUSE_OPTIONS` | 16 Strings, Reihenfolge fest: `Durchfall`, `Erbrechen`, `Durchfall + Erbrechen`, `Eiterflechte`, `Erkältung`, `Mittelohrentzündung`, `Asthmatische Bronchitis`, `Lungenentzündung`, `Asthma`, `Halsentzündung`, `Fieber, unbekannte Ursache`, `Grippe`, `Windpocken`, `Sonstiges`, `Covid-19 Quarantäne`, `Augenentzündung` | Dropdown-Werte für `AbsenceData.Cause`, aus `R.array.illnesses` der App (jadx). Nicht umsortieren. | `select` |
@@ -227,6 +227,7 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor | `bulletin` | Bulletin | `bulletin` | `LkosKitaBulletinSensor` |
 | sensor | `holidays` | Ferien und Urlaubszeiten | `holidays` | `LkosKitaHolidaysSensor` |
 | sensor | `opening_hours` | Öffnungszeiten | `opening_hours` | `LkosKitaOpeningHoursSensor` |
+| binary_sensor | `open_now` | Kita geöffnet | `open_now` | `LkosKitaOpenNowBinarySensor` |
 | sensor | `pickup_persons` | Abholpersonen | `pickup_persons` | `LkosKitaPickupPersonsSensor` |
 | sensor (Aggregat) | `active_children_count` | Anzahl aktiver Kinder | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `total_daily_messages` | Gesamt Tagesmitteilungen (alle Kinder) | – | `LkosKitaAggregateSensor` |

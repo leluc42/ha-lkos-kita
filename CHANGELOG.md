@@ -2,6 +2,20 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.36.0] - 2026-12-17
+### Added
+- **Kita geöffnet** (`binary_sensor`, `translation_key` `open_now`): pro Kind
+  eine Entität, die anzeigt, ob die Einrichtung jetzt geöffnet ist (aus den
+  gecachten Öffnungszeiten und der HA-Zeitzone; Öffnen inklusive, Schließen
+  exklusive). Attribute `next_open` und `next_close` (ISO-Zeitstempel).
+  Fehlen die Öffnungszeiten oder sind sie unbrauchbar, steht der Sensor auf
+  `unknown`. Der Zustand wird bei jedem Coordinator-Update neu berechnet.
+  Ferien und Schließtage werden bewusst nicht einbezogen (keine eindeutige
+  Datenquelle). Endpunkt weiterhin nur aus der App-Analyse, nicht live
+  bestätigt. Entity-IDs und unique_ids bestehender Entitäten sind unverändert.
+- Neue Plattform `binary_sensor` und reine Funktion
+  `openinghours.compute_open_now`.
+
 ## [0.34.2] - 2026-12-17
 ### Fixed
 - **Zeitzone Tagesbestimmung:** Essensplan-Text, Nachrichten-Filter

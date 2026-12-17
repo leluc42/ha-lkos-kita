@@ -48,6 +48,7 @@ Device Class.
 | Bulletin | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
 | Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |
+| Kita geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
 | Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen) | `unknown`, `{}` |
 | Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
 | Gesamt Tagesmitteilungen (alle Kinder) | `total_daily_messages` | Summe | – | `0` |

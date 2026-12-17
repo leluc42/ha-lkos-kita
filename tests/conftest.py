@@ -605,3 +605,23 @@ _select = _load("custom_components.lkos_kita.select", "select.py")
 _date_platform = _load("custom_components.lkos_kita.date", "date.py")
 _text = _load("custom_components.lkos_kita.text", "text.py")
 _button = _load("custom_components.lkos_kita.button", "button.py")
+ha_binary_sensor = types.ModuleType("homeassistant.components.binary_sensor")
+
+
+class BinarySensorEntityDescription(_GenericEntityDescription):
+    def __init__(self, key, name=None, icon=None, translation_key=None):
+        super().__init__(key, name=name, icon=icon)
+        self.translation_key = translation_key
+
+
+class BinarySensorEntity(Entity):
+    @property
+    def is_on(self):
+        return getattr(self, "_attr_is_on", None)
+
+
+ha_binary_sensor.BinarySensorEntity = BinarySensorEntity
+ha_binary_sensor.BinarySensorEntityDescription = BinarySensorEntityDescription
+sys.modules["homeassistant.components.binary_sensor"] = ha_binary_sensor
+
+_binary_sensor = _load("custom_components.lkos_kita.binary_sensor", "binary_sensor.py")

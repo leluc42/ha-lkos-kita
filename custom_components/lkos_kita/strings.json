@@ -111,6 +111,11 @@
         "name": "Report pickup"
       }
     },
+    "binary_sensor": {
+      "open_now": {
+        "name": "Kita geöffnet"
+      }
+    },
     "sensor": {
       "attendance_status": {
         "state": {

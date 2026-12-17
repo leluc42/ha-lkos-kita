@@ -111,6 +111,11 @@
         "name": "Abholung melden"
       }
     },
+    "binary_sensor": {
+      "open_now": {
+        "name": "Kita geöffnet"
+      }
+    },
     "sensor": {
       "attendance_status": {
         "state": {

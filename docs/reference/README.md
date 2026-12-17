@@ -130,6 +130,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── select.py                      # Select-Plattform (Typ, Grund, Abholperson)
 │   ├── date.py                        # Date-Plattform (von, bis, Abholdatum)
 │   ├── text.py                        # Text-Plattform (Kommentar, Abholung-Felder)
+│   ├── binary_sensor.py               # Binary-Sensor-Plattform (Kita geöffnet)
 │   ├── button.py                      # Button-Plattform (Dry-Run-Auslöser)
 │   ├── services.py                    # Service krankmeldung_dry_run-Logik
 │   ├── services.yaml                  # Service-Felder für die HA-Oberfläche
@@ -160,6 +161,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_bulletin_sensor.py        # Bulletin
     ├── test_holidays_sensor.py        # Ferien/Urlaub
     ├── test_opening_hours_sensor.py   # Öffnungszeiten
+    ├── test_open_now_binary_sensor.py # Kita geöffnet
     ├── test_pickup_persons_sensor.py  # Abholpersonen
     ├── test_calendar.py               # Kalender-Entity
     ├── test_absence_details.py        # Grund/Kommentar aus der Abwesenheits-Historie

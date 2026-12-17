@@ -403,8 +403,14 @@ Abwesenheits-Historie.
   `raw` kein nicht leeres Dict ist. Sonst `{"today": text, "week": {Montag:
   text, …}}`. Text `HH:MM-HH:MM` oder `geschlossen` (fehlend, ungültig oder
   Öffnen == Schließen). Aufrufer: `LkosKitaOpeningHoursSensor`.
+- `compute_open_now(raw, now) -> dict | None`: `None`, wenn `raw` kein nicht
+  leeres Dict ist oder kein Wochentag ein gültiges Öffnen<Schließen hat. Sonst
+  `{"is_open", "next_open", "next_close"}` (zeitzonenbewusste datetimes aus
+  `now.tzinfo`; Öffnen inklusive, Schließen exklusive; Suche bis 7 Tage voraus).
+  Ferien/Schließtage werden nicht berücksichtigt. Aufrufer:
+  `LkosKitaOpenNowBinarySensor`.
 - Private Helfer: `_hhmm` (extrahiert `H:MM`, prüft 0–23/0–59),
-  `_day_text`.
+  `_day_text`, `_window`.
 
 ### `pickups.py`
 
@@ -466,6 +472,7 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaBulletinSensor` | `_summary()` | `summarize_bulletin` |
 | `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"])`; `None`, wenn das Payload kein Dict ist |
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
+| `LkosKitaOpenNowBinarySensor` (`binary_sensor.py`) | `_state()` | `compute_open_now(opening_hours, dt_util.now())`; Fehler -> `None`; `is_on`, Attribute `next_open`/`next_close` |
 | `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons` |
 
 ### `class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity)`

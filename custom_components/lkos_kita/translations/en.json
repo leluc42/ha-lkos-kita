@@ -93,6 +93,11 @@
         "name": "Report pickup"
       }
     },
+    "binary_sensor": {
+      "open_now": {
+        "name": "Institution open"
+      }
+    },
     "sensor": {
       "attendance_status": {
         "state": {
