@@ -2,6 +2,16 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.31.0] - 2026-12-17
+### Added
+- Kalender: Abwesenheiten vom Typ Krankheit zeigen jetzt Grund und
+  Kommentar (Titel `Abwesend: Krankheit (Grund)`, Beschreibung
+  `Kommentar: ...`). Die Daten stammen aus der Abwesenheits-Historie
+  (`GET /users/{id}/absence?type=Illness|DayOff`), die nur abgerufen wird,
+  wenn der angefragte Zeitraum eine Abwesenheit enthält, und 15 Minuten
+  gecacht wird. Zuordnung per Id, ersatzweise per Kind, Typ und Datum; bei
+  Mehrdeutigkeit oder Abruffehler bleibt das Ereignis unverändert.
+
 ## [0.30.0] - 2026-12-17
 ### Added
 - Neuer Sensor pro Kind "Abholpersonen" (`pickup_persons`): State = Anzahl

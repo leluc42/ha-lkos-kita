@@ -114,6 +114,17 @@ nie echte Termine lieferte, wurde in **0.9.0** behoben (siehe
 `CHANGELOG.md`) – mit einer Version vor 0.9.0 war die Kalender-Entität
 praktisch immer leer.
 
+Seit **0.31.0** zeigen Krankheits-Abwesenheiten zusätzlich **Grund und
+Kommentar**: Das Kalender-Item selbst enthält beides nicht, deshalb wird
+die Abwesenheits-Historie (`GET /users/{id}/absence?type=Illness|DayOff`)
+nur dann abgerufen, wenn der angefragte Zeitraum mindestens eine
+Abwesenheit enthält (Ergebnis 15 Minuten gecacht, ein Abruf pro Kind und
+Typ). Die Zuordnung erfolgt über die Id, ersatzweise über Kind, Typ und
+Datum; ist sie nicht eindeutig, bleibt das Ereignis unverändert (Titel
+`Abwesend: Krankheit (Grund)`, Beschreibung mit `Kommentar: ...`). Schlägt
+der Abruf fehl, bleibt der Kalender unberührt. Endpunkt und Id-Zuordnung
+sind nur aus der App-Analyse abgeleitet, nicht live bestätigt.
+
 ### Mehrkind-Support
 
 Seit **0.5.0** löst der Coordinator alle nicht-archivierten Kinder aus

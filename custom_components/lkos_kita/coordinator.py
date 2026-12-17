@@ -26,6 +26,8 @@ _LOGGER = logging.getLogger(__name__)
 # attempt happens after SLOW_RETRY_SECONDS.
 SLOW_TTL_SECONDS = 3600
 SLOW_RETRY_SECONDS = 600
+# Absence history (Cause/Comment for calendar events) is refreshed more often.
+ABSENCE_HISTORY_TTL_SECONDS = 900
 
 type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]
 
@@ -252,7 +254,9 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.debug("Bulletin fetch failed (non-fatal): %r", err)
             return None
 
-    async def _cached_slow(self, key: str, fetch) -> Any:
+    async def _cached_slow(
+        self, key: str, fetch, ttl: float = SLOW_TTL_SECONDS
+    ) -> Any:
         """Strictly fail-open fetch for rarely changing data, cached 1 h.
 
         ``fetch`` is a zero-arg coroutine function. Any exception yields
@@ -271,7 +275,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.debug("Optional fetch %s failed (non-fatal): %r", key, err)
             cache[key] = (now + SLOW_RETRY_SECONDS, cached[1] if cached else None)
             return cached[1] if cached else None
-        cache[key] = (now + SLOW_TTL_SECONDS, value)
+        cache[key] = (now + ttl, value)
         return value
 
     async def _fetch_holidays(self, child_id: int) -> dict[str, Any]:
@@ -312,6 +316,20 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return None
         return await self._cached_slow(
             "pickup_persons", lambda: self.client.get_pickup_persons(user_id)
+        )
+
+    async def async_fetch_absence_history(self, child_id: int, absence_type: str) -> Any:
+        """Absence history of one child/type (Cause/Comment), fail-open.
+
+        Called by calendar.py only when a requested window contains an
+        Absence item. The endpoint is not windowed, so the result is cached
+        per child and type (15 min) and shared by every calendar request.
+        Any error yields ``None``/the previous value, never an exception.
+        """
+        return await self._cached_slow(
+            f"absence:{child_id}:{absence_type}",
+            lambda: self.client.get_absence_history(child_id, absence_type),
+            ttl=ABSENCE_HISTORY_TTL_SECONDS,
         )
 
     async def _fetch_attendance_detail(

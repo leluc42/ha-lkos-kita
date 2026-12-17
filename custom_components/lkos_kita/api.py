@@ -836,6 +836,17 @@ class LkosKitaApiClient:
         """
         return await self._request("GET", f"/users/{user_id}/GetPickupPersons")
 
+    async def get_absence_history(self, child_id: int, absence_type: str) -> Any:
+        """GET /users/{childId}/absence?type=Illness|DayOff -> ``Illness[]``.
+
+        Static-only finding (``VolleyFeedHandles``, APK recon, NOT
+        live-confirmed): the only place where ``Cause`` and ``Comment`` of an
+        absence are readable (the calendar item has neither). Fields: ``Id``,
+        ``Type``, ``Cause``, ``Comment``, ``Duration``, ``FirstAbsentDay``,
+        ``LastAbsentDay``, ``ReturningDate``, ``UserId``.
+        """
+        return await self._request("GET", f"/users/{child_id}/absence?type={absence_type}")
+
 
 def _parse_json_body(text: str) -> Any:
     """Parse a response body as JSON, tolerating a leading UTF-8 BOM.

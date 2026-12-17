@@ -61,6 +61,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .absences import absence_types_in, merge_absence_details
 from .api import flatten_calendar_items
 from .const import CONF_USERNAME, DOMAIN
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
@@ -357,6 +358,32 @@ class LkosKitaCalendar(CalendarEntity):
                 break
         self._event = upcoming
 
+    async def _with_absence_details(self, flat_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Merge Cause/Comment from the absence history into Absence items.
+
+        Strictly fail-open: only if the window contains an Absence item is
+        the (cached, see coordinator ``async_fetch_absence_history``)
+        history consulted, and any problem returns ``flat_items`` unchanged.
+        """
+        try:
+            types = absence_types_in(flat_items)
+            if not types:
+                return flat_items
+            if self._child is not None:
+                child_id = self._child["id"]
+            else:
+                children = self.coordinator.children
+                if not children:
+                    return flat_items
+                child_id = children[0]["id"]
+            histories = {
+                t: await self.coordinator.async_fetch_absence_history(child_id, t) for t in types
+            }
+            return merge_absence_details(flat_items, histories, child_id)
+        except Exception:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("Absence detail merge failed (non-fatal)", exc_info=True)
+            return flat_items
+
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
@@ -383,7 +410,7 @@ class LkosKitaCalendar(CalendarEntity):
         raw_items = await self.coordinator.async_fetch_calendar_range(start_str, end_str)
         if not isinstance(raw_items, list):
             return []
-        flat_items = flatten_calendar_items(raw_items)
+        flat_items = await self._with_absence_details(flatten_calendar_items(raw_items))
 
         child_name = self._child.get("name") if self._child else None
         events: list[CalendarEvent] = []
