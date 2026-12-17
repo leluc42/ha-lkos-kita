@@ -50,6 +50,7 @@ Kalendertermine als HA-Entities ab.
 - [Architektur](#architektur)
 - [Verwaiste Entities nach dem Archiv-Filter-Fix manuell entfernen](#verwaiste-entities-nach-dem-archiv-filter-fix-05x--aktuell-manuell-entfernen)
 - [Verwaistes Gerät über die HA-UI löschen](#verwaistes-gerät-über-die-ha-ui-löschen)
+- [Entwicklerdokumentation](#entwicklerdokumentation)
 - [Lizenz](#lizenz)
 
 ## Was macht die Integration?
@@ -562,6 +563,18 @@ noch zu einem wirklich aktiven Kind (oder dem Account-Aggregat-Gerät) gehört:
 Das Löschen der **Entities** eines Geräts (z.B. über den Entitäten-Filter)
 war schon vorher möglich und bleibt wie oben beschrieben manuell - der neue
 Hook betrifft nur das **Geräte**-Löschen selbst.
+
+## Entwicklerdokumentation
+
+Referenz für Entwickler (Architektur, HTTP-API, Variablen, Funktionen,
+Entities und Services):
+
+- [Überblick und Architektur](docs/reference/README.md)
+- [API-Referenz (HTTP)](docs/reference/api.md), Kurzfassung: [docs/API.md](docs/API.md)
+- [Variablen-Referenz](docs/reference/variables.md)
+- [Funktions-Referenz](docs/reference/functions.md)
+- [Entities und Services](docs/reference/entities-and-services.md)
+- Recon-Berichte: [docs/recon/](docs/recon/)
 
 ## Lizenz
 

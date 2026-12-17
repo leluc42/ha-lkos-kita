@@ -1,0 +1,215 @@
+# Entities und Services
+
+Tabellen aller Entities und Services der Integration `lkos_kita`.
+Zustandsdetails der Sensoren: [variables.md](variables.md#7-zustände-und-attribute-der-sensoren);
+Klassen: [functions.md](functions.md); HTTP-Aufrufe: [api.md](api.md);
+Überblick: [README.md](README.md).
+
+## Inhaltsverzeichnis
+
+1. [Geräte und Anlage](#geräte-und-anlage)
+2. [Sensoren](#sensoren)
+3. [Kalender](#kalender)
+4. [Helfer und Buttons (Krankmeldung)](#helfer-und-buttons-krankmeldung)
+5. [Helfer und Buttons (Abholung)](#helfer-und-buttons-abholung)
+6. [Reset-Verhalten im Überblick](#reset-verhalten-im-überblick)
+7. [Services](#services)
+
+## Geräte und Anlage
+
+| Gerät | `device_identifier` | Enthält |
+|---|---|---|
+| Legacy-/erstes Kind | `{entry_id}` | alle Per-Kind-Entities inklusive `unread_mail` |
+| weiteres aktives Kind | `{entry_id}_{child_id}` | alle Per-Kind-Entities außer `unread_mail` |
+| Aggregat „Alle Kinder (Übersicht)“ | `{entry_id}_aggregate` | drei Aggregat-Sensoren (nur, wenn mindestens ein aktives Kind existiert) |
+
+Archivierte Kinder (`IsArchived` oder Einrichtungsname „Archive“) erhalten
+keine Entities. Ohne aktive Kinder legt keine Plattform Entities an. `unique_id`-Schemata:
+[variables.md](variables.md#6-entity-keys-translation_key-unique_id).
+
+## Sensoren
+
+Alle Sensoren sind `CoordinatorEntity` und aktualisieren sich mit dem Poll
+(Standard 15 Minuten). Kein Sensor wird wiederhergestellt oder hat eine
+Device Class.
+
+| Anzeigename | Key | Zustand | Wichtige Attribute | Standard/leer |
+|---|---|---|---|---|
+| Essensplan heute | `mealplan_today` | Platzhalter (`verfügbar`) bzw. Kurztext | `title`, `text`, `meals`, …, `raw` | `unknown` ohne Mealplan |
+| Tagesbericht heute | `diary_today` | wie oben | wie oben | `unknown` |
+| Tagesjournal | `daily_journal` | Anzahl Ereignisse (Einheit `Ereignisse`) | `events` | `0` ohne Ereignisse (die Liste ist immer vorhanden); `unknown` nur, wenn `journal` keine Liste ist |
+| Tagesmitteilungen | `daily_messages` | Anzahl | `messages` | `unknown` bei Abruffehler |
+| Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
+| Anwesenheitsstatus | `attendance_status` | `Child.State` roh, übersetzt über `translation_key` | `raw` (Anwesenheitstag) | `unknown` |
+| Letzte Nachricht | `last_message` | Text der heutigen neuesten Nachricht | `timestamp`, `sender`, `source`, `read`, `full_text`, `truncated` | `unknown`, `{}` |
+| Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
+| Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
+| Tagesbericht Text | `tagesbericht_text` | Titel oder Text des Berichts | `full_text`, `truncated` | `unknown`, `{}` |
+| Bulletin | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
+| Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
+| Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |
+| Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen) | `unknown`, `{}` |
+| Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
+| Gesamt Tagesmitteilungen (alle Kinder) | `total_daily_messages` | Summe | – | `0` |
+| Anzahl eingecheckter Kinder | `checked_in_children_count` | Zahl (Einheit `Kinder`) | – | `0` |
+
+Verfügbarkeit: `available` ist wahr, wenn der Coordinator seinen letzten Poll
+erfolgreich abgeschlossen hat und `coordinator.data` nicht `None` ist.
+
+Weitere Hinweise:
+
+- `mealplan_today`, `diary_today`, `essensplan_text`, `tagesbericht_text` sind
+  kontoweit identisch auf jedem Kind.
+- `pickup_persons` ist kontoweit identisch auf jedem Kind.
+- `bulletin`, `holidays`, `opening_hours`, `pickup_persons`, `unread_mail`
+  stammen aus der App-Analyse; die Antwortformen sind nicht live bestätigt.
+
+## Kalender
+
+| Anzeigename | Key | `unique_id` | Zustand | Attribute |
+|---|---|---|---|---|
+| Gerätename (Entity ohne eigenen Namen) | – | `{entry_id}_calendar` bzw. `{entry_id}_{child_id}_calendar` | `event`: nächstes laufendes oder kommendes Ereignis der nächsten 30 Tage, sonst `None` | – (`CalendarEvent`: `summary`, `description`, `start`, `end`, `uid`) |
+
+Event-Mapping (`item_to_calendar_event`): berücksichtigt werden `Activity`,
+`Invitation`, `Playdate`, `ParentDialog`, `InstitutionHoliday`, `Absence`.
+
+| `ItemType` | `summary` | `description` |
+|---|---|---|
+| `Activity`, `Invitation`, `ParentDialog` | `Title`, sonst Typname | `Invitation`: `ContentHtml` |
+| `Playdate` | `Title`, sonst `Spieltermin: {Host} + {Gäste}` bzw. `Spieltermin` | – |
+| `InstitutionHoliday` | `Title`, sonst `Kita geschlossen` | `AdditionalInformation` |
+| `Absence` | `Title`, sonst `Abwesend: Frei` (`DayOff`), `Abwesend: Krankheit` (`Illness`), bei `Illness` mit Grund `Abwesend: Krankheit ({Cause})`, unbekannter Typ roh, ohne Typ `Abwesend` | `AbsenceType: {Typ}` (bekannte Typen) und `Kommentar: {Comment}` |
+
+`Cause`/`Comment` kommen aus der Abwesenheits-Historie (nur wenn das Fenster
+eine Abwesenheit enthält, fail-open). Start-/Endzeiten ohne Zeitzone werden
+mit der HA-Zeitzone versehen. Der `GET /calendar/calendaritems` ist nicht
+kindbezogen, die Kinderzuordnung beruht auf `Recipients[].Name` des
+Kind-Namens (Items ohne Empfänger erscheinen bei jedem Kind); das Legacy-Kind
+sieht alle Items.
+
+## Helfer und Buttons (Krankmeldung)
+
+Pro aktivem Kind, auf dessen Gerät. Die Helfer laufen nur lokal in Home
+Assistant; erst der Button wertet sie aus. `unique_id` = `{device_identifier}_{key}`.
+
+| Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Neustart | Reset nach erfolgreichem Button | Weitere Regeln |
+|---|---|---|---|---|---|---|---|
+| select | Abwesenheitstyp | `krankmeldung_typ` | `Illness` oder `DayOff` | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
+| select | Krankheit | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`) | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht |
+| date | Abwesend von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute |
+| date | Abwesend bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
+| text | Abwesenheitskommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
+| button | Abwesenheit melden | `krankmeldung_dry_run_senden` | – | – | – | setzt alle fünf Helfer zurück | Dry-Run, siehe Service |
+
+Beim Drücken des Buttons gelten dieselben Prüfungen wie beim Service
+`krankmeldung_dry_run`. Bei `ServiceValidationError` bleiben alle Eingaben
+erhalten. Das Ergebnis erscheint als persistente Benachrichtigung („DRY RUN“),
+es wird nichts gesendet.
+
+## Helfer und Buttons (Abholung)
+
+Alle Abholung-Helfer werden nie wiederhergestellt (alte Werte sollen nicht in
+spätere Meldungen rutschen).
+
+| Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Reset nach Erfolg | Weitere Regeln |
+|---|---|---|---|---|---|---|
+| select | Abholung Person | `abholung_person` | `keine Auswahl` oder ein Name aus dem Coordinator-Cache | `keine Auswahl` | `keine Auswahl` | Optionen folgen der Abholpersonen-Liste; verschwindet die gewählte Person, fällt die Auswahl zurück |
+| date | Abholung Datum | `abholung_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute |
+| text | Abholung Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
+| text | Abholung Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
+| text | Abholung Ankunft | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
+| text | Abholung Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
+| button | Abholung melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
+
+## Reset-Verhalten im Überblick
+
+| Auslöser | Wirkung |
+|---|---|
+| erfolgreicher Button-Druck | alle Helfer der jeweiligen Gruppe rufen `async_reset_to_default()` auf |
+| `ServiceValidationError` beim Button | keine Änderung, Eingaben bleiben zur Korrektur |
+| 00:00:05 HA-Zeit | nur Date-Helfer (`von`, `bis`, `abholung_datum`), bedingungslos, auch bei manueller Auswahl |
+| HA-Neustart | wiederhergestellt werden nur Typ-Select, Grund-Select und Kommentar-Text (Krankmeldung); alles andere startet mit den Standardwerten |
+| Aktualisierung der Abholpersonen-Liste | Abholperson-Select verwirft eine nicht mehr vorhandene Auswahl |
+
+## Services
+
+Beide Services sind hass-weit registriert (`async_setup_services`, einmalig)
+und **ausschließlich Dry-Run**: Sie bauen den Request mit
+`build_request_preview` und zeigen ihn als persistente Benachrichtigung;
+nichts wird gesendet. Felder und Selektoren stehen in `services.yaml`,
+Schemas in `services.py`. Ziel ist je ein Kind-Gerät (`device_id` mit
+Selektor `device: integration: lkos_kita`); das Aggregat-Gerät und
+archivierte Kinder werden mit `ServiceValidationError` abgelehnt.
+
+### `lkos_kita.krankmeldung_dry_run`
+
+Bereitet `POST /users/{childId}/absence` vor.
+
+| Feld | Pflicht | Typ | Standard | Bedeutung/Regeln |
+|---|---|---|---|---|
+| `device_id` | ja | `str` | – | Gerät des Kindes |
+| `type` | nein | `Illness` \| `DayOff` (`vol.In`) | `Illness` | Abwesenheitstyp (der Button-Helfer startet dagegen mit `DayOff`) |
+| `first_absent_day` | ja | `str` `YYYY-MM-DD` | – | muss ISO-Datum sein; nicht mehr als 7 Tage vor heute (`date.today()`) |
+| `last_absent_day` | ja | `str` `YYYY-MM-DD` | – | nicht vor `first_absent_day` |
+| `comment` | nein | `str` | – | Freitext, leer wird zu `null` |
+| `cause` | nein | `str` | – | bei `type = Illness` Pflicht (nicht leer); der Wert wird nicht gegen die 16 Dropdown-Werte geprüft; bei `DayOff` wird er verworfen (`Cause = null`) |
+
+Fehlertexte sind deutsch (`ServiceValidationError`), z. B. „Abwesend bis darf
+nicht vor Abwesend von liegen.“ und „Bei Krankheit muss ein Grund
+ausgewaehlt werden.“
+
+Dry-Run-Ergebnis: Notification-Id `lkos_kita_krankmeldung_dry_run_{entry_id}_{child_id}`
+(eine neuere ersetzt die ältere), Titel `LKOS Kita – Krankmeldung (DRY RUN,
+nichts gesendet)`, Inhalt: Kind, `POST`-Zeile, geschwärzte Header,
+Body (`AbsenceData`), Hinweis auf fehlende HAR-Verifizierung. Zusätzlich ein
+`INFO`-Logeintrag.
+
+Beispiel (erfundene Werte):
+
+```yaml
+service: lkos_kita.krankmeldung_dry_run
+data:
+  device_id: 0123456789abcdef0123456789abcdef
+  type: Illness
+  first_absent_day: "2026-12-18"
+  last_absent_day: "2026-12-19"
+  cause: Erkältung
+  comment: Beispielkommentar
+```
+
+Erzeugter Body (aus `_build_absence_payload`, Kind-Id erfunden):
+
+```json
+{"Type": "Illness", "UserId": 1234, "FirstAbsentDay": "2026-12-18T00:00:00",
+ "LastAbsentDay": "2026-12-19T00:00:00", "Comment": "Beispielkommentar",
+ "Cause": "Erkältung"}
+```
+
+### `lkos_kita.abholung_dry_run`
+
+Bereitet `POST /users/{childId}/schedule/overrides` vor (Alt-API-Form, nicht
+live bestätigt, siehe [api.md](api.md#43-schreibende-aufrufe-nur-dry-run)).
+
+| Feld | Pflicht | Typ | Bedeutung/Regeln |
+|---|---|---|---|
+| `device_id` | ja | `str` | Gerät des Kindes |
+| `date` | ja | `str` `YYYY-MM-DD` | nicht vor heute und höchstens 60 Tage voraus (`dt_util.now().date()`, HA-Zeit) |
+| `person` | nein | `str` oder `null` | Name aus der Abholpersonen-Liste; muss im Coordinator-Cache stehen, sonst Fehler; `keine Auswahl` zählt als leer |
+| `alternate` | nein | `str` oder `null` | abweichende Person als Freitext |
+| `comment` | nein | `str` oder `null` | Kommentar |
+| `arrive` | nein | `str` oder `null` | `HH:MM` oder leer |
+| `leave` | nein | `str` oder `null` | `HH:MM` oder leer, nicht vor `arrive` |
+
+Regeln: Es muss genau eines von `person` und `alternate` gesetzt sein (weder
+beides noch keines). Leere oder nur aus Leerzeichen bestehende Werte zählen
+als nicht gesetzt. Der Name wird intern in eine `ProxyId` aufgelöst, die weder
+in Attributen noch in der Benachrichtigung erscheint.
+
+Body: `Type` = `Pickup` (Annahme), `DayOfTheWeek` Sonntag = 0 (Annahme),
+`Arrive`/`Leave` mit Datum des gewählten Tages, `ProxyId`, `BusName` = `null`,
+`Alternate`, `Comment`. Die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`,
+Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) kennzeichnet diese
+Annahmen und die fehlende Live-Bestätigung.
+
+Hinweis zu Datumsbezug: Die Krankmeldungs-Prüfung nutzt `date.today()`
+(Zeitzone des Prozesses), die Abholungs-Prüfung `dt_util.now().date()` (HA).

@@ -1,0 +1,673 @@
+# Funktions-Referenz
+
+Je Modul von `custom_components/lkos_kita/` alle Klassen, Funktionen und
+Methoden: Signatur, Zweck, Parameter, Rückgabe, Ausnahmen, Seiteneffekte,
+Aufrufer. Private Helfer (führender Unterstrich) stehen dort, wo sie das
+Verständnis tragen. Querverweise: [Überblick](README.md) ·
+[API](api.md) · [Variablen](variables.md) ·
+[Entities und Services](entities-and-services.md).
+
+Konventionen: „fail-open“ heißt, dass Fehler zu `None` bzw. unverändertem
+Eingang führen und nichts propagieren. „Nie Ausnahmen“ heißt: die Funktion
+fängt unerwartete Formen intern ab. Docstrings im Code sind überwiegend
+englisch; diese Referenz beschreibt dasselbe auf Deutsch und korrigiert bei
+Abweichung zum Code den Code als Wahrheit.
+
+Klassenattribute wie `entity_description`, `_attr_has_entity_name`,
+`_attr_translation_key`, `_attr_options`, `_attr_native_max`, `_attr_pattern`
+und `_helper_kind` sind HA-Standardattribute bzw. Konfiguration der
+Entity-Klassen; ihre Werte stehen je Klasse hier und in
+[variables.md](variables.md#6-entity-keys-translation_key-unique_id).
+`entity_description` verweist je Klasse auf die Beschreibung mit `key` und
+Anzeigename.
+
+## Inhaltsverzeichnis
+
+- [`__init__.py`](#__init__py)
+- [`const.py`](#constpy)
+- [`api.py`](#apipy)
+- [`coordinator.py`](#coordinatorpy)
+- [`config_flow.py`](#config_flowpy)
+- [`entity.py`](#entitypy)
+- [`common.py`](#commonpy)
+- [Logikmodule: `absences.py`, `bulletin.py`, `holidays.py`, `openinghours.py`, `pickups.py`](#logikmodule)
+- [`sensor.py`](#sensorpy)
+- [`calendar.py`](#calendarpy)
+- [`select.py`](#selectpy)
+- [`date.py`](#datepy)
+- [`text.py`](#textpy)
+- [`button.py`](#buttonpy)
+- [`services.py`](#servicespy)
+
+## `__init__.py`
+
+Einstiegspunkt der Integration. Verdrahtet Client, Coordinator, Services und
+Plattformen.
+
+### `async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> bool`
+
+Richtet einen Config Entry ein.
+
+- Ablauf: `LkosKitaApiClient` aus `entry.data` bauen (gemeinsame
+  `aiohttp`-Session von HA, `instance_guid`, `session_token`) →
+  `LkosKitaCoordinator` anlegen → `async_config_entry_first_refresh()` →
+  `entry.runtime_data = coordinator` → `entry.async_on_unload(entry.add_update_listener(async_reload_entry))`
+  → `async_setup_services(hass)` → `async_forward_entry_setups(entry, PLATFORMS)`.
+- Rückgabe: `True`.
+- Ausnahmen: aus dem ersten Refresh (`ConfigEntryAuthFailed`,
+  `UpdateFailed`; die Umwandlung in `ConfigEntryNotReady` übernimmt HA, nicht dieser Code).
+- Seiteneffekte: Netzwerk (Logon, Datenabruf), Service-Registrierung, Anlage
+  der Entities.
+- Aufrufer: Home Assistant.
+
+### `async_reload_entry(hass, entry) -> None`
+
+Update-Listener; lädt den Eintrag neu (`hass.config_entries.async_reload`),
+damit ein geändertes Poll-Intervall sofort gilt. Aufrufer: HA nach dem
+Speichern des Options Flows.
+
+### `async_unload_entry(hass, entry) -> bool`
+
+Entlädt die Plattformen aus `PLATFORMS` und gibt das Ergebnis von
+`async_unload_platforms` zurück. Die Services bleiben registriert (hass-weit).
+
+### `_current_device_identifiers(entry) -> set[str] | None`
+
+Menge der Device-Identifier, für die die Integration gerade Entities anlegen
+würde: `{entry_id, entry_id_aggregate}` plus `entry_id_{child_id}` für jedes
+weitere Kind. Gibt `None` zurück, wenn `coordinator.children` leer ist (leere
+Liste ist kein verlässlicher Beweis, dass ein Gerät weg ist, z. B. bei
+vorübergehendem `/users/me`-Fehler).
+
+### `async_remove_config_entry_device(hass, config_entry, device_entry) -> bool`
+
+Entscheidet, ob HA ein Gerät auf Nutzerwunsch löschen darf. `True` nur, wenn
+keiner der `lkos_kita`-Identifier des Geräts zur aktuellen Menge gehört;
+`False` bei noch aktivem Gerät oder wenn die Kinderliste nicht aufgelöst ist
+(konservativ). Löscht selbst nichts. Aufrufer: HA-Geräteseite.
+
+## `const.py`
+
+Nur Konstanten, keine Funktionen. Alle Werte: [variables.md](variables.md#1-konstanten-in-constpy).
+
+## `api.py`
+
+Asynchroner HTTP-Client und Hilfsfunktionen. HTTP-Seite:
+[api.md](api.md).
+
+### Ausnahmen
+
+| Klasse | Basis | Wann |
+|---|---|---|
+| `LkosKitaApiError(message, status_code=None)` | `Exception` | generischer Fehler; Attribut `status_code` (`int \| None`) |
+| `LkosKitaAuthError` | `LkosKitaApiError` | Status 251, 401, 406, 410: Zugangsdaten falsch oder Sitzung ungültig. Löst Re-Logon aus. |
+| `LkosKitaForbiddenError` | `LkosKitaApiError` | Status 403 auf einem Datenendpunkt; kein Sitzungsfehler (siehe `_safe_call`). `submit_otp` deutet 403 dort als „Code falsch“. |
+| `LkosKitaInstanceNotTrustedError` | `LkosKitaApiError` | Status 409. Erwartet bei neuer `InstanceGuid`, startet den OTP-Schritt. |
+| `LkosKitaOtpRequiredError` | `LkosKitaApiError` | vorgesehen, um einen gesendeten OTP-Request zu signalisieren; im Code nirgends ausgelöst oder gefangen |
+| `LkosKitaInvalidOtpError` | `LkosKitaApiError` | der Einmalcode wurde abgelehnt (nur bei 251/401/403/406/410) oder die Antwort enthielt kein `SessionToken` |
+
+### `_redact(obj: Any) -> Any`
+
+Kopie eines Bodys für Debug-Logs: Dict-Werte zu Schlüsseln aus
+`_SENSITIVE_FIELDS` werden zu `<redacted len=N>` oder `<empty>`; Strings
+werden auf 300 Zeichen gekürzt (`...<truncated>`); anderes bleibt unverändert.
+
+### `class LkosKitaApiClient`
+
+Dünner Client um die REST-API. Zustand: `_session`, `_username`, `_password`,
+`_instance_guid`, `_session_token`, `_user_id`.
+
+#### `__init__(self, session, username, password, instance_guid="", session_token=None)`
+
+| Parameter | Typ | Bedeutung |
+|---|---|---|
+| `session` | `aiohttp.ClientSession` | gemeinsame HA-Session (Cookie-Jar) |
+| `username`, `password` | `str` | Zugangsdaten |
+| `instance_guid` | `str` | gespeicherte Geräte-Id, leer bei neuer Instanz |
+| `session_token` | `str \| None` | gespeicherter Token |
+
+Aufrufer: `__init__.async_setup_entry`, `LkosKitaConfigFlow.async_step_user`.
+
+#### `instance_guid` (Property) → `str`
+
+Aktuelle `InstanceGuid`, nie `None` (leerer String bei fehlender).
+Aufrufer: `LkosKitaConfigFlow._async_create_entry`.
+
+#### `session_token` (Property) → `str | None`
+
+Aktueller Token. Aufrufer: Coordinator (Prüfung auf vorhandene Sitzung),
+`_async_create_entry`.
+
+#### `_build_headers(self) -> dict[str, str]`
+
+Baut die Header `Assemble-Metadata`, `User-Agent`, `Content-Type` und
+optional `X-SessionToken` (siehe [api.md](api.md#2-transport-header-fehlerbehandlung)).
+
+#### `_request(self, method, path, json=None, params=None) -> Any`
+
+Sendet einen Request (Timeout 30 s), parst den Body (`_parse_json_body`) und
+bildet Statuscodes auf Ausnahmen ab. Rückgabe: geparster Body.
+Ausnahmen: siehe [api.md](api.md#2-transport-header-fehlerbehandlung).
+Seiteneffekt: Netzwerk, Debug-Logging mit Schwärzung.
+
+#### `build_request_preview(self, method, path, json_body=None, params=None) -> dict[str, Any]`
+
+Synchron und ohne Netzwerk. Gibt `{"method" (groß), "url", "headers",
+"params", "body"}` zurück, mit denselben Header- und URL-Regeln wie
+`_request`. Aufrufer: `services._async_perform_krankmeldung_dry_run`,
+`services._async_perform_abholung_dry_run`. Darf nie an eine echte
+Sendefunktion gekoppelt werden, bevor ein HAR-Mitschnitt vorliegt.
+
+#### Auth-Methoden
+
+| Methode | Rückgabe | Ausnahmen | Seiteneffekte |
+|---|---|---|---|
+| `try_logon() -> str` | `SessionToken` | `LkosKitaInstanceNotTrustedError` (409), `LkosKitaAuthError`, `LkosKitaApiError` (Antwort ohne Token) | setzt `_session_token` |
+| `send_challenge(use_email: bool = False) -> dict` | Antwortkörper (nicht ausgewertet) | `LkosKitaApiError` und Unterklassen | löst SMS bzw. E-Mail aus |
+| `submit_otp(one_time_code: str) -> str` | `SessionToken` | `LkosKitaInvalidOtpError` für 251/401/403/406/410 oder Antwort ohne Token; sonstige Fehler unverändert | setzt `_session_token` |
+| `register_instance() -> str` | neue `InstanceGuid` | `LkosKitaApiError` bei fehlender Guid | setzt `_instance_guid` |
+| `fetch_user_id() -> int` | Eltern-Id aus `/users/me` (`id`/`Id`/`userId`) | `LkosKitaApiError` ohne Id | setzt `_user_id` |
+| `approve_instance(approval_name: str = "Home Assistant") -> None` | – | `LkosKitaApiError` | holt `_user_id` nach, falls nötig; Netzwerk |
+
+#### Datenabruf-Methoden
+
+Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
+[api.md](api.md#42-lesende-abrufe).
+
+| Methode | Parameter | Rückgabe | Aufrufer |
+|---|---|---|---|
+| `get_me()` | – | Dict `/users/me` | Coordinator |
+| `get_calendar_items(start_date: str, end_date: str)` | `yyyy-mm-dd` je | roher Kalender-Baum | `_fetch_mealplan_and_diary`, `async_fetch_calendar_range` |
+| `get_mealplan(item_id: str)` | Id eines `MealPlan`-Items (kein Datum) | Wochen-Dict | `_fetch_mealplan_and_diary` |
+| `get_diary(item_id: str)` | Id eines `Diary`-Items | Dict | `_fetch_mealplan_and_diary` |
+| `get_daily_messages(child_id: int)` | **Kind**-Id (Eltern-Id → 403) | Liste | `_fetch_daily_messages` |
+| `get_bulletin(user_id: int, child_id: int \| None = None, skip: int = 0, take: int = 10)` | Eltern-Id, optional Kind-Id für `limitToUser`, Paging | Liste von Feed-Items | `_fetch_bulletin` |
+| `get_attendance_weeks(child_id: int, institution_id: int)` | | unbekannte Struktur | `_fetch_attendance_detail` |
+| `get_unread_mail_count()` | – | Dict/Zahl | `_async_update_data` |
+| `get_holiday_periods(child_id: int)` | | `HolidayPeriod[]` | `_fetch_holidays` |
+| `get_vacation_periods(child_id: int)` | | `VacationPeriodWrapper[]` | `_fetch_holidays` |
+| `get_opening_hours(institution_id: int)` | | Dict | `_fetch_opening_hours` |
+| `get_pickup_persons(user_id: int)` | Eltern-Id | `PickupPerson[]` | `_fetch_pickup_persons` |
+| `get_absence_history(child_id: int, absence_type: str)` | `Illness` oder `DayOff` | `Illness[]`-Liste | `async_fetch_absence_history` |
+
+Alle können dieselben Ausnahmen wie `_request` auslösen.
+
+#### Statische Extraktionshelfer (kein Netzwerk, nie Ausnahmen)
+
+| Methode | Zweck |
+|---|---|
+| `extract_child_ids(me_data) -> list[int]` | Kind-Ids aus `Children`/`children`/`ChildList`; Nicht-Dict → `[]` |
+| `get_first_child(me_data) -> dict \| None` | erstes Kind-Dict (nicht auf Archiv gefiltert) |
+| `is_child_archived(child) -> bool` | `True`, wenn `IsArchived` wahr ist oder der Einrichtungsname (`InstitutionName`, ersatzweise `Name`/`name`, ohne Beachtung der Schreibweise) `"archive"` lautet |
+| `extract_active_children(me_data) -> list[dict]` (`classmethod`) | alle nicht archivierten Kinder in API-Reihenfolge |
+| `extract_child_name(child) -> str \| None` | `Name`/`name` als String |
+| `extract_child_state(child) -> str \| None` | `State`/`state` unverändert als String |
+| `extract_child_institution_id(child) -> int \| None` | `InstitutionId`, `institutionId` oder `InstitutionObjectId` als `int`, sonst `None` |
+| `find_calendar_item_id(calendar_items, item_type) -> str \| None` | `Id` des ersten Items mit passendem `ItemType` (flacht zuerst ab) |
+| `find_attendance_day(attendance_weeks, target_date) -> dict \| None` | erstes beliebig tief verschachteltes Dict, dessen `Date`/`date` mit `target_date` beginnt |
+| `extract_journal_events(calendar_items, child_id=None) -> list[dict]` | Events aus `SleepRegistration`/`HealthStatus`; mit `child_id` nach `ChildId`, ersatzweise `Recipients`, gefiltert; ohne Zuordnungssignal bleibt das Item erhalten (fail-open) |
+
+### Modulfunktionen
+
+| Funktion | Zweck |
+|---|---|
+| `_parse_json_body(text) -> Any` | BOM entfernen, JSON parsen; leer → `None`; kein JSON → Text |
+| `_extract_session_token(data) -> str \| None` | `SessionToken` oder `sessionToken` aus einem Dict |
+| `flatten_calendar_items(raw) -> list[dict]` | sammelt rekursiv alle Dicts mit `ItemType`/`itemType` (Tages-/Wochen-Wrapper, flache Liste); Nicht-Liste → `[]`. Aufrufer: `find_calendar_item_id`, `extract_journal_events`, `LkosKitaCalendar.async_get_events` |
+| `_journal_item_matches_child(item, child_id) -> bool` | `ChildId` → sonst `Recipients[].Id` → sonst `True` |
+| `_extract_journal_event(item, raw_type) -> dict` | normalisiert ein Journal-Item zu `item_type`, `id`, `start`, `end` und je Typ `status_type`, `quality`, `info`, `comment`, `time` (`TimeOfStatus`) bzw. `sleep_status`, `unknown_wakeup_time`; nur vorhandene Felder |
+| `_json_dumps(obj) -> str` | kompaktes JSON für den Metadata-Header |
+
+## `coordinator.py`
+
+### `_update_interval_from_options(entry) -> timedelta`
+
+Liest `entry.options["update_interval_minutes"]`; fehlt der Schlüssel →
+`DEFAULT_UPDATE_INTERVAL` (15 Minuten). Aufrufer: `LkosKitaCoordinator.__init__`.
+
+### Typalias `LkosKitaConfigEntry`
+
+`type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]`;
+`entry.runtime_data` enthält den Coordinator.
+
+### `class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]])`
+
+Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
+[variables.md](variables.md#3-coordinator-daten).
+
+| Mitglied | Beschreibung |
+|---|---|
+| `__init__(hass, entry, client)` | Name `lkos_kita`, Intervall aus `_update_interval_from_options`; Zustand `client`, `_user_id`, `_children`, `_child_id`, `_institution_id`, `_slow_cache` |
+| `children` (Property) → `list[dict]` | Kopie der aktiven Kinder `{"id", "institution_id", "name"}`; leer, solange `/users/me` nicht aufgelöst ist. Aufrufer: alle Plattformen, `services._resolve_target_by_identifier`, `__init__` |
+| `_update_entry_token(token)` | schreibt einen neuen `session_token` in `entry.data` (`async_update_entry`), nur bei Änderung |
+| `_ensure_children()` | holt einmalig `/users/me`, filtert Archivierte, füllt `_children`; bei Fehler oder ohne Kinder bleibt die Liste leer (nur Debug-Log) |
+| `_fetch_mealplan_and_diary(today) -> (mealplan, diary, calendar_items)` | ruft den Kalender für heute ab, sucht Ids und holt Details; Details nur, wenn ein Item existiert. Der Kalender wird für das Tagesjournal wiederverwendet |
+| `_fetch_all_children_data(today, calendar_items=None) -> dict[str, dict]` | frischer `/users/me` je Poll für `State`; je Kind alle Per-Kind-Daten; Schlüssel = `str(child_id)` |
+| `_fetch_bulletin(child_id)` | fail-open (jede `Exception` → `None`); ohne Eltern-Id `None` |
+| `_cached_slow(key, fetch, ttl=SLOW_TTL_SECONDS)` | generischer Cache mit fail-open und Retry (siehe [variables.md](variables.md#cache-und-fail-open-regeln)); `fetch` ist eine Null-Argument-Coroutinefunktion |
+| `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
+| `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
+| `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
+| `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
+| `async_fetch_absence_history(child_id, absence_type)` | Abwesenheits-Historie, 15 Minuten Cache, fail-open. Aufrufer: `LkosKitaCalendar._with_absence_details` |
+| `_fetch_attendance_detail(child_id, institution_id, today)` | `None` ohne Einrichtungs-Id; sonst `find_attendance_day` auf der Antwort (nicht fatal) |
+| `_fetch_daily_messages(child_id)` | `_safe_call(get_daily_messages, child_id)` |
+| `_async_setup()` | einmalig vor dem ersten Refresh: Logon bei fehlendem Token (`LkosKitaAuthError` → `ConfigEntryAuthFailed`, anderer Fehler → `UpdateFailed`), Eltern-Id holen, Kinder auflösen |
+| `_async_update_data()` | der Poll (Ablauf in [api.md](api.md#6-aufrufe-pro-poll-zyklus)); bei `LkosKitaAuthError`: erneut anmelden, Eltern-Id und Kinder neu holen, alles wiederholen; Scheitert das: `ConfigEntryAuthFailed`. Andere `LkosKitaApiError` → `UpdateFailed`. Rückgabe: das Daten-Dict |
+| `async_fetch_calendar_range(start_date, end_date)` | Kalenderbereich für die `calendar`-Entity; Logon bei Bedarf, ein Retry nach `LkosKitaAuthError` (dann `ConfigEntryAuthFailed`), sonst nicht fatal `None` |
+| `_safe_call(func, *args)` (`staticmethod`) | ruft einen Endpunkt auf; `LkosKitaAuthError` wird weitergereicht, andere `LkosKitaApiError` ergeben `None` |
+
+Hinweis: `_async_update_data` bestimmt `today` mit `date.today()` und schreibt
+es als `fetched_date` in die Daten.
+
+## `config_flow.py`
+
+### `_options_schema(current_interval: int) -> vol.Schema`
+
+Schema mit `update_interval_minutes` (`vol.Required`, Default
+`current_interval`, `vol.Coerce(int)`, `vol.Range(min=5, max=240)`).
+
+### `class LkosKitaOptionsFlowHandler(OptionsFlow)`
+
+`async_step_init(user_input=None) -> ConfigFlowResult`: ohne Eingabe zeigt es
+das Formular (aktueller Wert aus `config_entry.options`, sonst 15); mit
+Eingabe speichert es `async_create_entry(title="", data=user_input)` und löst
+dadurch den Reload aus.
+
+### `class LkosKitaConfigFlow(ConfigFlow, domain=DOMAIN)`
+
+| Mitglied | Beschreibung |
+|---|---|
+| `VERSION = 1` | Schema-Version |
+| `__init__()` | Zustand `_username`, `_password`, `_client`, `_session` |
+| `async_get_options_flow(config_entry)` (`staticmethod`, `@callback`) | liefert `LkosKitaOptionsFlowHandler()` |
+| `async_step_user(user_input=None)` | Schritt `user`: `try_logon()`. Erfolg → Eintrag anlegen. `LkosKitaInstanceNotTrustedError` → `send_challenge(use_email=False)`, bei Fehler `send_challenge(use_email=True)`, bei erneutem Fehler Formular mit `cannot_connect`; sonst weiter zu `otp`. `LkosKitaAuthError` → `invalid_auth`. Anderer `LkosKitaApiError` → `cannot_connect` |
+| `async_step_otp(user_input=None)` | Schritt `otp`: `submit_otp` → `register_instance` → `fetch_user_id` → `approve_instance("Home Assistant")`. `LkosKitaInvalidOtpError` → `invalid_otp`; anderer `LkosKitaApiError` → `unknown`; Erfolg → Eintrag anlegen |
+| `_async_create_entry()` | setzt `unique_id` = Benutzername in Kleinbuchstaben, bricht ab, wenn schon konfiguriert, legt den Eintrag mit den vier Datenschlüsseln an |
+
+Seiteneffekte: Netzwerk, ein Config Entry mit Klartext-Passwort.
+
+## `entity.py`
+
+Gemeinsame Geräte-Logik und Helper-Registry der Krankmeldungs- und
+Abholungs-Entities.
+
+### `class ChildDeviceContext(NamedTuple)`
+
+Felder `device_identifier: str`, `device_info: DeviceInfo`,
+`child_id: int | None` (`None` für das Legacy-Kind).
+
+### `resolve_child_device_context(entry_id, username, child=None, legacy_child_name=None) -> ChildDeviceContext`
+
+Berechnet Device-Identifier und `DeviceInfo` wie `sensor.py`/`calendar.py`.
+`child=None` = Legacy-Kind (Identifier `entry_id`, Name `legacy_child_name`
+oder Benutzername); sonst Identifier `entry_id_{child["id"]}` und Name
+`child["name"]` oder die Id als String. Aufrufer: alle Helfer-Entities und
+Buttons.
+
+### `register_krankmeldung_helper(hass, entry_id, device_identifier, kind, entity) -> None`
+
+Trägt eine Helper-Entity unter `kind` in die Registry ein. Aufrufer:
+Konstruktoren der Select-, Date- und Text-Helfer (auch Abholung).
+
+### `get_krankmeldung_helpers(hass, entry_id, device_identifier) -> dict[str, Any]`
+
+Gibt `{kind: entity}` des Geräts zurück (leer, wenn nichts registriert).
+Aufrufer: beide Buttons.
+
+`_registry(hass)` legt `hass.data["lkos_kita"]["krankmeldung_helpers"]` bei
+Bedarf an. Konstanten: [variables.md](variables.md#5-helper-registry).
+
+## `common.py`
+
+Reine Hilfsfunktionen für die Logikmodule (Import von
+`homeassistant.util.dt`).
+
+| Funktion | Beschreibung |
+|---|---|
+| `parse_dt(value) -> datetime \| None` | `datetime` oder ISO-String → zeitzonenbewusstes `datetime`; Suffix `Z` → UTC; naive Werte erhalten `dt_util.DEFAULT_TIME_ZONE` (angehängt, nicht verschoben); alles Unparsebare → `None`; nie Ausnahmen |
+| `text(value) -> str \| None` | `str`/`int`/`float` → getrimmter String; `None`, `bool`, Container, leer → `None` |
+| `local_today() -> date` | `dt_util.now().date()` (HA-Zeitzone) |
+
+Aufrufer: `absences`, `holidays`, `openinghours`, `pickups`.
+
+## Logikmodule
+
+Reine, nebenwirkungsfreie Funktionen. Aufrufer jeweils die in Klammern
+genannten Sensoren/Plattformen. Quellformen sind App-Analyse, nicht live
+bestätigt, außer wo vermerkt.
+
+### `absences.py`
+
+Ergänzt Kalender-Items vom Typ `Absence` um `Cause` und `Comment` aus der
+Abwesenheits-Historie.
+
+- `absence_types_in(items) -> list[str]`: sortierte, eindeutige bekannte
+  `AbsenceType`-Werte (`Illness`, `DayOff`) der Absence-Items; Nicht-Liste →
+  `[]`. Aufrufer: `LkosKitaCalendar._with_absence_details`.
+- `merge_absence_details(items, histories, child_id) -> Any`:
+  `histories` ist ein Dict Typ → Roh-Historie. Gibt eine Liste zurück, in der
+  Absence-Items um nicht leere `Cause`/`Comment` ergänzt sind; vorhandene
+  Werte werden nie überschrieben, Eingaben nie verändert (nur bei Treffer
+  wird kopiert). Nicht-Listen oder Nicht-Dict-`histories` → `items`
+  unverändert. Zuordnung: erst gleiche `Id` (als String, genau ein Treffer;
+  mehrere Treffer → kein Merge), sonst gleicher Typ, `Recipients` enthält das
+  Kind und das Startdatum liegt in `FirstAbsentDay`..`LastAbsentDay` genau
+  eines Eintrags. Aufrufer: `LkosKitaCalendar._with_absence_details`.
+- Private Helfer: `_is_absence`, `_item_type` (`AbsenceType`),
+  `_has_recipient`, `_covers`, `_match`.
+
+### `bulletin.py`
+
+- `summarize_bulletin(raw) -> dict | None`: `None`, wenn `raw` keine Liste ist.
+  Sonst `{"unread": int, "latest_title", "latest_type", "latest_published",
+  "items": [...]}`. `unread` zählt Einträge mit `IsRead` genau `False`;
+  `items` sind die neuesten 5 (`MAX_ITEMS`), neueste zuerst, undatierte am
+  Ende (Reihenfolge erhalten); Teaser auf 200 Zeichen mit `…` gekürzt.
+  Aufrufer: `LkosKitaBulletinSensor`.
+- Private Helfer: `_parse_published` (wie `common.parse_dt`, eigenes Duplikat),
+  `_text`, `_shorten`.
+
+### `holidays.py`
+
+- `summarize_holidays(holiday_raw, vacation_raw, today=None) -> dict | None`:
+  `None`, wenn keiner der beiden Eingänge eine Liste ist. Sonst `count`
+  (noch nicht beendete Perioden: Ende, ersatzweise Start, am oder nach
+  `today`), `next_title`, `next_from`, `next_to`, `items` (nächste 5 nach
+  Startdatum). `today` Standard: `local_today()`. Aufrufer:
+  `LkosKitaHolidaysSensor`.
+- Private Helfer: `_holiday_items` (`HolidayStart`/`HolidayEnd`/`Name`),
+  `_vacation_items` (erster und letzter Tag aus `Days[].date`;
+  `VacationPeriodName`), `_entry` (Dict `title`, `from`, `to`, `kind`),
+  `_shorten`.
+
+### `openinghours.py`
+
+- `summarize_opening_hours(raw, today=None) -> dict | None`: `None`, wenn
+  `raw` kein nicht leeres Dict ist. Sonst `{"today": text, "week": {Montag:
+  text, …}}`. Text `HH:MM-HH:MM` oder `geschlossen` (fehlend, ungültig oder
+  Öffnen == Schließen). Aufrufer: `LkosKitaOpeningHoursSensor`.
+- Private Helfer: `_hhmm` (extrahiert `H:MM`, prüft 0–23/0–59),
+  `_day_text`.
+
+### `pickups.py`
+
+- `summarize_pickup_persons(raw) -> dict | None`: `None`, wenn `raw` keine
+  Liste ist; sonst `{"count": n, "persons": [{"name"}]}` (Einträge ohne
+  Namen übersprungen, Namen auf 100 Zeichen gekürzt). Aufrufer:
+  `LkosKitaPickupPersonsSensor`.
+- `pickup_person_ids(raw) -> dict[str, int]`: Name → `ProxyId` (`id`). Nur für
+  die interne Auflösung der Auswahl; Einträge ohne Namen oder ohne
+  Ganzzahl-`id` werden übersprungen, bei doppelten Namen gilt der erste.
+  Aufrufer: `LkosKitaAbholungPersonSelect.options`, `services._async_perform_abholung_dry_run`.
+
+## `sensor.py`
+
+Plattform `sensor`. Zustände und Attribute im Detail:
+[variables.md](variables.md#7-zustände-und-attribute-der-sensoren).
+
+### `async_setup_entry(hass, entry, async_add_entities) -> None`
+
+Legt Sensoren an. Für `children[0]` (Legacy-Kind): je ein `LkosKitaSensor` aus
+`SENSOR_DESCRIPTIONS` und je eine Entity aus `_EXTRA_PER_CHILD_ENTITIES`. Für
+jedes weitere Kind dasselbe, aber ohne `unread_mail`. Bei mindestens einem
+aktiven Kind zusätzlich drei `LkosKitaAggregateSensor`. Ohne aktive Kinder:
+keine Entities. Aufrufer: HA beim Weiterleiten der Plattform.
+
+### `class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEntity)`
+
+Basis aller Per-Kind-Sensoren; `has_entity_name = True`.
+
+- `__init__(coordinator, description, username, entry_id, child=None, legacy_child_name=None)`:
+  setzt `unique_id` (Legacy `{entry_id}_{key}`, sonst
+  `{entry_id}_{child_id}_{key}`) und `DeviceInfo` (siehe
+  [variables.md](variables.md#5-helper-registry)).
+- `_child_payload(data, flat_key)`: Legacy-Kind liest `data[flat_key]`, jedes
+  andere Kind `data["children"][str(id)][flat_key]`.
+- `available` (Property): `super().available` und `coordinator.data is not None`.
+
+### `class LkosKitaSensor(LkosKitaChildEntityBase)`
+
+Schlüsselgesteuert über `entity_description.key`.
+
+- `icon` (Property): für `attendance_status` dynamisch (`mdi:account-check` bei
+  `_PRESENT_STATES`, sonst `mdi:account-off`), sonst das Icon der Beschreibung.
+- `native_value` (Property): Zustand je Key (Tabelle in variables.md).
+- `extra_state_attributes` (Property): Attribute je Key (`raw`, `events`,
+  `messages`, strukturierte Felder).
+
+### Weitere Per-Kind-Klassen
+
+Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
+`extra_state_attributes` (Properties).
+
+| Klasse | Private Methoden | Datenquelle |
+|---|---|---|
+| `LkosKitaLastMessageSensor` | `_newest_message()` | `daily_messages`, gefiltert auf heute (`_filter_messages_for_today`), neueste (`_pick_newest_message`) |
+| `LkosKitaLastJournalEventSensor` | `_newest_event()` | `journal`, `_pick_newest_journal_event`, Text via `_summarize_journal_event` |
+| `LkosKitaMealplanTextSensor` | – | `_pick_todays_meal(data["mealplan"])` |
+| `LkosKitaDiaryTextSensor` | – | `_pick_diary_text(data["diary"])` |
+| `LkosKitaBulletinSensor` | `_summary()` | `summarize_bulletin` |
+| `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"])`; `None`, wenn das Payload kein Dict ist |
+| `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
+| `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons` |
+
+### `class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity)`
+
+Kontoweite Sensoren auf dem Gerät `{entry_id}_aggregate`
+(`unique_id` `{entry_id}_aggregate_{key}`).
+
+- `__init__(coordinator, description, entry_id)`.
+- `available` (Property): wie die Basisklasse.
+- `_children_data()`: `data["children"]` oder `{}`.
+- `native_value` (Property): `active_children_count` = Anzahl der Einträge in
+  `children`, `total_daily_messages` = Summe der Listenlängen,
+  `checked_in_children_count` = Anzahl mit `attendance_state` in
+  `_PRESENT_STATES`; unbekannter Key → `None`.
+
+### Modulfunktionen (rein)
+
+| Funktion | Beschreibung |
+|---|---|
+| `_pick_todays_meal(payload, today=None) -> str \| None` | Feld `{Wochentag}{Meal}` (Englisch, Montag = Index 0 über `date.weekday()`) in der Reihenfolge Lunch, Breakfast, Dinner, Afternoon; erstes nicht leeres Feld. Nicht-Dict → `None`. `today` Standard `date.today()` |
+| `_pick_diary_text(payload) -> str \| None` | `Title`, sonst erstes gefülltes Feld aus `_TEXT_FIELDS` |
+| `_truncate_for_state(text) -> (str \| None, bool)` | auf 255 Zeichen kürzen, Flag „gekürzt“ |
+| `_summarize(payload) -> str \| None` | Platzhalter-Zusammenfassung (siehe `mealplan_today`); bleibt für Tests und den Zustand von `mealplan_today`/`diary_today` |
+| `_first_str(payload, fields) -> str \| None` | erster wahrer Wert unter den Kandidatenschlüsseln als `str` |
+| `_extract_media_entry(entry) -> dict` | normalisiert einen Media-/Attachment-Eintrag zu `title`, `image_url`, `file_name` |
+| `_extract_structured(payload) -> dict` | `title`, `text`, `date`, `category`, `meals`, `image_url`, `attachments`, `recipients`; nie Ausnahmen, `{}` bei Unerwartetem |
+| `_extract_message_entry(entry) -> dict \| None` | eine Tagesmitteilung zu `text`, `timestamp`, `sender`, `source`, `read`; `None` ohne verwertbares Feld. Ein `False`-Lesestatus bleibt erhalten |
+| `_extract_messages(raw) -> list[dict]` | Liste normalisierter Mitteilungen; Nicht-Liste → `[]` |
+| `_parse_timestamp(value) -> datetime \| None` | ISO-Parsing mit Fallbacks (`%Y-%m-%dT%H:%M:%S`, `%Y-%m-%d %H:%M:%S`, `%Y-%m-%d`, `%d.%m.%Y %H:%M`, `%d.%m.%Y`); tz-behaftete Werte werden zu naivem UTC |
+| `_message_date(message) -> date \| None` | Datum des Zeitstempels |
+| `_filter_messages_for_today(messages, today=None)` | nur Nachrichten, deren Datum `today` (Standard `date.today()`) ist |
+| `_pick_newest_message(messages)` | größter Zeitstempel (bei Gleichstand der spätere Eintrag), ohne Zeitstempel der erste Eintrag, leer → `None` |
+| `_parse_time_of_day(value) -> (h, m, s) \| None` | `HH:MM[:SS]` |
+| `_pick_newest_journal_event(events)` | nach `start`, sonst `time`, sonst letzter Eintrag |
+| `_summarize_journal_event(event) -> str \| None` | Kurztext, z. B. `Frühstück - gut`, `Wickeln (Stuhlgang)`; unbekannte Werte werden unverändert angezeigt |
+
+## `calendar.py`
+
+Plattform `calendar`: echte Termine als `CalendarEvent`.
+
+### `async_setup_entry(hass, entry, async_add_entities) -> None`
+
+Eine `LkosKitaCalendar` für das Legacy-Kind, eine weitere je zusätzlichem Kind
+(best effort nach `Recipients` gefiltert). Ohne Kinder keine Entity.
+
+### `class LkosKitaCalendar(CalendarEntity)`
+
+- `__init__(coordinator, username, entry_id, child=None, legacy_child_name=None)`:
+  `unique_id` `{entry_id}_calendar` bzw. `{entry_id}_{child_id}_calendar`,
+  eigenes `DeviceInfo` (gleiche Logik wie `resolve_child_device_context`,
+  im Modul nachgebaut).
+- `event` (Property) → `CalendarEvent | None`: nächstes oder laufendes Event.
+- `async_update()`: sucht im Fenster von gestern bis +30 Tage das erste Event,
+  dessen Ende noch aussteht, und speichert es für `event`. Nutzt
+  `datetime.now()` (naiv) für das Fenster.
+- `_with_absence_details(flat_items)`: ergänzt Absence-Items fail-open um
+  `Cause`/`Comment` (nur wenn das Fenster eine Abwesenheit enthält).
+- `async_get_events(hass, start_date, end_date) -> list[CalendarEvent]`: ruft
+  `coordinator.async_fetch_calendar_range` mit `yyyy-mm-dd`-Strings auf,
+  flacht ab, ergänzt Absence-Details, filtert je Kind
+  (`_event_matches_child`), konvertiert (`item_to_calendar_event`) und
+  sortiert nach Beginn. Liefert `[]`, wenn die Antwort keine Liste ist.
+  Netzwerk: ein Kalenderabruf plus höchstens ein Historienabruf je
+  Abwesenheitstyp (Cache 15 Minuten).
+
+### Modulfunktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `item_to_calendar_event(item) -> CalendarEvent \| None` | Item → Event für `EVENT_ITEM_TYPES`; `None` bei Nicht-Dict, anderem Typ oder fehlendem `StartDate`; fehlendes oder nicht späteres `EndDate` → Start + 1 Stunde; `uid` = `Id`. Nie Ausnahmen |
+| `_item_title(item, item_type) -> str` | `Title`, sonst Typ-Fallback: `Spieltermin: {Host} + {Gäste}`, `Kita geschlossen`, `Abwesend: {Label}` (bei `Illness` mit Grund `Abwesend: Krankheit ({Cause})`), sonst der Typname |
+| `_item_description(item, item_type) -> str \| None` | `ContentHtml` (`Invitation`), `AdditionalInformation` (`InstitutionHoliday`), bei `Absence` `AbsenceType: …` (nur bekannte Typen) und `Kommentar: …` |
+| `_parse_dt(value) -> datetime \| None` | wie `common.parse_dt` (eigene Kopie) |
+| `_event_matches_child(item, child_name) -> bool` | `True` für das Legacy-Kind (`child_name` leer), für Items ohne `Recipients` und bei Namensgleichheit eines Empfängers |
+
+## `select.py`
+
+### `async_setup_entry(hass, entry, async_add_entities) -> None`
+
+Je Kind ein `LkosKitaKrankmeldungTypSelect`,
+`LkosKitaKrankmeldungGrundSelect` und `LkosKitaAbholungPersonSelect`.
+
+### `class _LkosKitaKrankmeldungSelectBase(RestoreEntity, SelectEntity)`
+
+- `__init__(hass, entry_id, username, child=None, legacy_child_name=None)`:
+  Geräte-Kontext, `unique_id` `{device_identifier}_{key}`, Registrierung in
+  der Helper-Registry unter `_helper_kind`.
+- `async_added_to_hass()`: stellt die letzte Auswahl wieder her, wenn sie in
+  `options` vorkommt.
+- `async_select_option(option)`: speichert die Option und schreibt den State.
+- `async_reset_to_default()`: setzt auf `_default_option` zurück.
+
+### `LkosKitaKrankmeldungTypSelect`
+
+Optionen `Illness`, `DayOff`; Startwert und Reset `DayOff`;
+`translation_key` `krankmeldung_typ`; Kind `typ`.
+
+### `LkosKitaKrankmeldungGrundSelect`
+
+Optionen `KRANKMELDUNG_CAUSE_OPTIONS`; Startwert und Reset: keine Auswahl
+(`current_option is None`); Kind `grund`.
+
+### `class LkosKitaAbholungPersonSelect(SelectEntity)`
+
+- `__init__(hass, entry_id, username, coordinator, child=None, legacy_child_name=None)`:
+  Startwert `keine Auswahl`; registriert sich unter `abholung_person`.
+- `options` (Property): `keine Auswahl` plus die Namen aus
+  `coordinator.cached_pickup_persons()` (über `pickup_person_ids`).
+- `async_added_to_hass()`: registriert `_handle_coordinator_update` als
+  Coordinator-Listener (Abmeldung über `async_on_remove`).
+- `_handle_coordinator_update()`: verwirft eine Auswahl, die nicht mehr in
+  `options` steht (Rückfall auf `keine Auswahl`), und schreibt den State.
+- `async_select_option(option)`: `ServiceValidationError`, wenn die Option
+  nicht in `options` steht.
+- `async_reset_to_default()`: zurück auf `keine Auswahl`.
+- Wird nie wiederhergestellt.
+
+## `date.py`
+
+### `async_setup_entry(hass, entry, async_add_entities) -> None`
+
+Je Kind `LkosKitaKrankmeldungVonDate`, `LkosKitaKrankmeldungBisDate`,
+`LkosKitaAbholungDatumDate`.
+
+### `class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity)`
+
+- Klassenattribute: `_default_offset_days` (Tage zu heute), `_restore_last_value`.
+- `__init__(hass, entry_id, username, child=None, legacy_child_name=None)`:
+  Startwert `_default_value()`, Registrierung unter `_helper_kind`.
+- `async_added_to_hass()`: stellt, falls `_restore_last_value`, den letzten
+  Wert nur wieder her, wenn er nicht vor dem Default liegt (praktisch
+  unwirksam: alle drei Unterklassen setzen `_restore_last_value = False`);
+  registriert `async_track_time_change(hass, _midnight, hour=0, minute=0, second=5)`,
+  das bedingungslos auf den Default zurücksetzt.
+- `_default_value()` → `dt_util.now().date() + timedelta(days=offset)`.
+- `async_reset_to_default()`: Default setzen, State schreiben.
+- `async_set_value(value: date)`: setzen, State schreiben.
+
+Unterklassen: `LkosKitaKrankmeldungVonDate` (Offset 0, Kind `von`),
+`LkosKitaKrankmeldungBisDate` (Offset 1, Kind `bis`),
+`LkosKitaAbholungDatumDate` (Offset 0, Kind `abholung_datum`,
+`translation_key` `abholung_datum`, Icon `mdi:calendar-account`).
+
+## `text.py`
+
+### `async_setup_entry(hass, entry, async_add_entities) -> None`
+
+Je Kind `LkosKitaKrankmeldungKommentarText` und die vier Klassen aus
+`_ABHOLUNG_CLASSES`.
+
+### `class LkosKitaKrankmeldungKommentarText(RestoreEntity, TextEntity)`
+
+- `__init__(hass, entry_id, username, child=None, legacy_child_name=None)`:
+  Startwert `""`, Kind `kommentar`.
+- `async_added_to_hass()`: stellt den letzten Text wieder her.
+- `async_set_value(value: str)`, `async_reset_to_default()` (leert).
+
+### `class _LkosKitaAbholungText(TextEntity)`
+
+Basis der vier Abholungs-Textfelder: `native_max = 255`, Startwert `""`,
+nie wiederhergestellt; `async_set_value`, `async_reset_to_default`. Unterklassen:
+`LkosKitaAbholungFreitextText` (Kind `abholung_freitext`),
+`LkosKitaAbholungKommentarText` (`abholung_kommentar`),
+`LkosKitaAbholungAnkunftText` (`abholung_ankunft`, `native_max = 5`,
+`pattern = TIME_PATTERN`), `LkosKitaAbholungAbholzeitText`
+(`abholung_abholzeit`, `native_max = 5`, `pattern = TIME_PATTERN`).
+
+## `button.py`
+
+### `async_setup_entry(hass, entry, async_add_entities) -> None`
+
+Je Kind ein `LkosKitaKrankmeldungDryRunButton` und ein
+`LkosKitaAbholungDryRunButton`.
+
+### `class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity)`
+
+- `__init__(entry_id, username, child=None, legacy_child_name=None)`.
+- `async_added_to_hass()`: liest den letzten State und legt ihn als
+  `_attr_native_value` ab (Wirkung auf die Anzeige im Code nicht belegt).
+- `async_press()`: liest die fünf Helfer aus der Registry. Fehlt einer:
+  `ServiceValidationError`. Sonst `async_krankmeldung_dry_run_for_identifier(...)`
+  mit `absence_type` = Typ-Auswahl, `first_day` = von, `last_day` = bis,
+  `comment` = Kommentar oder `None`, `cause` = Grund-Auswahl. Bei Erfolg
+  `async_reset_to_default()` auf allen fünf Helfern; bei
+  `ServiceValidationError` bleiben die Eingaben erhalten.
+
+### `class LkosKitaAbholungDryRunButton(ButtonEntity)`
+
+- `__init__(entry_id, username, child=None, legacy_child_name=None)`.
+- `async_press()`: prüft die sechs Kinds aus `ABHOLUNG_HELPER_KINDS`,
+  übergibt Datum, Person (`keine Auswahl` → `None`), Freitext, Kommentar,
+  Ankunft, Abholzeit (leer → `None`) an
+  `async_abholung_dry_run_for_identifier` und setzt bei Erfolg alle sechs
+  zurück.
+
+## `services.py`
+
+Services und gemeinsame Dry-Run-Logik. Felder und Regeln als Tabelle:
+[entities-and-services.md](entities-and-services.md#services).
+
+| Funktion | Signatur und Zweck |
+|---|---|
+| `resolve_child_id(entry_id, identifier, children) -> int \| None` | Identifier → Kind-Id: `entry_id` → `children[0]`, `{entry_id}_aggregate` → `None`, `{entry_id}_{id}` → die Id, wenn sie ein aktives Kind ist; sonst `None`. Rein, ohne `hass` |
+| `_find_domain_identifier(device, entry_id) -> str \| None` | sucht in den Geräte-Identifiern den eigenen (`lkos_kita`) |
+| `_resolve_target_by_identifier(hass, entry_id, identifier) -> (entry, coordinator, child_id, child_name)` | `ServiceValidationError` bei fehlendem Eintrag, nicht geladenem Coordinator oder ungültigem Kind (z. B. Aggregat-Gerät). Aufrufer: beide `…_for_identifier` und `_resolve_target` |
+| `_resolve_target(hass, device_id)` | HA-`device_id` → Identifier über die Geräteregistry, danach `_resolve_target_by_identifier`. `ServiceValidationError` bei unbekanntem Gerät oder Gerät ohne `lkos_kita`-Eintrag |
+| `_build_absence_payload(child_id, absence_type, first_day, last_day, comment, cause) -> dict` | `AbsenceData`-Body: `Type`, `UserId` (= Kind-Id), `FirstAbsentDay`, `LastAbsentDay` (`…T00:00:00`), `Comment` (`None` bei leer), `Cause` (nur bei `Illness`) |
+| `_redact_headers(headers) -> dict` | schwärzt `token` im Metadata-JSON und `X-SessionToken` |
+| `_format_notification(preview, child_name, child_id) -> str` | Markdown-Text der Krankmeldungs-Benachrichtigung |
+| `_async_perform_krankmeldung_dry_run(hass, entry, coordinator, child_id, child_name, absence_type, first_day, last_day, comment, cause) -> None` | gemeinsames Ende für Service und Button: validiert (bis ≥ von; von ≥ heute − `KRANKMELDUNG_MAX_PAST_DAYS` mit `date.today()`; bei `Illness` ein Grund), baut Body und `build_request_preview("POST", "/users/{child_id}/absence")`, loggt auf `INFO` und erzeugt eine persistente Benachrichtigung (`notification_id` `lkos_kita_krankmeldung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Krankmeldung (DRY RUN, nichts gesendet)`). `ServiceValidationError` bei Verstoß. Kein Netzwerk |
+| `async_krankmeldung_dry_run_for_identifier(hass, entry_id, device_identifier, *, absence_type, first_day, last_day, comment, cause) -> None` | Einstieg für den Button ohne Geräteregistry-Zugriff |
+| `_async_handle_krankmeldung_dry_run(call) -> None` | Service-Handler: parst `first_absent_day` und `last_absent_day` per `date.fromisoformat` (sonst `ServiceValidationError`), löst `device_id` auf, ruft die gemeinsame Funktion mit `type` (Standard `Illness`), `comment`, `cause` |
+| `_today() -> date` | `dt_util.now().date()` |
+| `_clean(value) -> str \| None` | trimmt, leer → `None` |
+| `_parse_hhmm(value, label) -> str \| None` | leer → `None`; sonst muss `HH:MM` passen (`_TIME_RE`), sonst `ServiceValidationError` |
+| `_build_abholung_payload(day, proxy_id, alternate, comment, arrive, leave) -> dict` | `PickupOverride`-Body: `Type` = `Pickup`, `DayOfTheWeek` = `(day.weekday()+1) % 7`, `Arrive`/`Leave` = `{day}T{HH:MM}:00` oder `None`, `ProxyId`, `BusName` = `None`, `Alternate`, `Comment` |
+| `_format_abholung_notification(preview, child_name, child_id, day, person) -> str` | Markdown; `ProxyId` wird als „aus Abholperson aufgelöst, nicht angezeigt“ ersetzt |
+| `_async_perform_abholung_dry_run(hass, entry, coordinator, child_id, child_name, day, person, alternate, comment, arrive, leave) -> None` | validiert (Datum nicht in der Vergangenheit und höchstens 60 Tage voraus, Person oder Freitext genau eins von beiden, Uhrzeiten `HH:MM` und Abholzeit nicht vor Ankunft, Person muss in `cached_pickup_persons()` stehen), baut `build_request_preview("POST", "/users/{child_id}/schedule/overrides")`, loggt und erzeugt die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) |
+| `async_abholung_dry_run_for_identifier(hass, entry_id, device_identifier, *, day, person, alternate, comment, arrive, leave) -> None` | Einstieg für den Abholung-Button |
+| `_async_handle_abholung_dry_run(call) -> None` | Service-Handler: parst `date`, löst `device_id` auf, übergibt `person`, `alternate`, `comment`, `arrive`, `leave` |
+| `async_setup_services(hass) -> None` | registriert beide Services hass-weit mit den Schemas `SERVICE_SCHEMA` und `ABHOLUNG_SERVICE_SCHEMA`; idempotent (prüft nur, ob `krankmeldung_dry_run` schon existiert). Aufrufer: `__init__.async_setup_entry` |

@@ -14,6 +14,10 @@ sie kann sich jederzeit ändern.
 - Zugangsdaten, Tokens und Kinddaten gehören nie in Logs oder Berichte.
   Der Client schwärzt sensible Felder in seinen Debug-Logs.
 
+Ausführliche Referenz je Endpunkt (Query, Body, Antwortfelder, Fehlercodes,
+Client-Methode, Aufrufer, Auth-Abfolge): [reference/api.md](reference/api.md).
+Weitere Entwicklerdokumentation: [reference/README.md](reference/README.md).
+
 Statuslegende:
 
 | Status | Bedeutung |
