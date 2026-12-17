@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -49,6 +49,11 @@ def _update_interval_from_options(entry: LkosKitaConfigEntry) -> timedelta:
     if minutes is None:
         return DEFAULT_UPDATE_INTERVAL
     return timedelta(minutes=minutes)
+
+
+def _ha_today_iso() -> str:
+    """Fetch day in HA's configured timezone (not the container's)."""
+    return dt_util.now().date().isoformat()
 
 
 class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -395,7 +400,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._ensure_children()
 
     async def _async_update_data(self) -> dict[str, Any]:
-        today = date.today().isoformat()
+        today = _ha_today_iso()
         try:
             if not self.client.session_token:
                 token = await self.client.try_logon()

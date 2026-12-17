@@ -2,6 +2,18 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.34.1] - 2026-12-17
+### Fixed
+- **Zeitzone Krankmeldung:** Die Prüfung „Abwesend von liegt zu weit in der
+  Vergangenheit“ nutzt jetzt den heutigen Tag in HA-Zeit (`dt_util.now()`)
+  statt `date.today()` der Container-Zeitzone. Der tägliche Abruf des
+  Coordinators (Essensplan, Tagesbericht, Kalender) fragt ebenfalls den Tag
+  in HA-Zeit ab; rund um Mitternacht kann damit nicht mehr der Vortag
+  abgefragt werden.
+- **Mail-Zähler:** `Ungelesene Nachrichten` (`unread_mail`) liefert bei einem
+  Zähler von 0 jetzt `0` statt „unbekannt“. Nur wirklich fehlende Daten
+  bleiben `None`. Entity-IDs und unique_ids sind unverändert.
+
 ## [0.34.0] - 2026-12-17
 ### Added
 - `Abholung Abholzeit` wird automatisch mit der **heutigen Auscheckzeit** des

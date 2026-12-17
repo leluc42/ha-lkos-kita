@@ -309,7 +309,7 @@ async def _async_perform_krankmeldung_dry_run(
             "Abwesend bis darf nicht vor Abwesend von liegen."
         )
 
-    oldest_allowed = date.today() - timedelta(days=KRANKMELDUNG_MAX_PAST_DAYS)
+    oldest_allowed = _today() - timedelta(days=KRANKMELDUNG_MAX_PAST_DAYS)
     if first_day < oldest_allowed:
         raise ServiceValidationError(
             "Abwesend von liegt zu weit in der Vergangenheit (mehr als "

@@ -385,7 +385,8 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         if key == "unread_mail":
             unread = data.get("unread_mail")
             if isinstance(unread, dict):
-                return unread.get("Count") or unread.get("count")
+                count = unread.get("Count")
+                return count if count is not None else unread.get("count")
             if isinstance(unread, int):
                 return unread
             return None
