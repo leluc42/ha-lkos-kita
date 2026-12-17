@@ -99,14 +99,14 @@ abholung_dry_run:
       selector:
         text:
     arrive:
-      name: Ankunft (optional)
+      name: Bringzeit (optional)
       description: Uhrzeit im Format HH:MM, leer erlaubt.
       required: false
       selector:
         text:
     leave:
       name: Abholzeit (optional)
-      description: Uhrzeit im Format HH:MM (nicht vor der Ankunft), leer erlaubt.
+      description: Uhrzeit im Format HH:MM (nicht vor der Bringzeit), leer erlaubt.
       required: false
       selector:
         text:

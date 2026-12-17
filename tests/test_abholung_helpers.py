@@ -141,10 +141,14 @@ class TestDefaults:
             "Abholung Person",
             "Abholung Freitext",
             "Abholung Kommentar",
-            "Abholung Ankunft",
+            "Abholung Bringzeit",
             "Abholung Abholzeit",
             "Abholung melden",
         ]
+        # display name only: key (entity_id/unique_id basis) stays stable
+        assert text_mod.ABHOLUNG_ANKUNFT_DESCRIPTION.key == "abholung_ankunft"
+        hass, _c, coord = _setup()
+        assert Child(hass, coord).ankunft._attr_unique_id == "entryA_abholung_ankunft"
 
     def test_unique_ids_distinct_per_child(self):
         hass, _c, coord = _setup()

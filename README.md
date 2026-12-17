@@ -406,13 +406,21 @@ der etwas sendet.
 **Bedienung (Geräteseite des Kindes):** `date` **Abholung Datum** (Standard
 heute), `select` **Abholung Person** (Namen aus dem Sensor Abholpersonen plus
 „keine Auswahl“), `text` **Abholung Freitext** (abweichende Person ohne
-Eintrag in der Liste), **Abholung Kommentar**, **Abholung Ankunft** und
-**Abholung Abholzeit** (optional, `HH:MM`) und der Button **Abholung melden**.
+Eintrag in der Liste), **Abholung Kommentar**, **Abholung Bringzeit** (Uhrzeit, zu der das Kind
+an dem Tag gebracht wird) und **Abholung Abholzeit** (optional, `HH:MM`) und der Button **Abholung melden**.
 Geprüft wird (Button und Service gleich): Datum heute bis 60 Tage voraus,
 genau eines von Abholperson/Freitext, Zeiten leer oder `HH:MM`, Abholzeit nicht
-vor Ankunft. Nach Erfolg setzen sich alle Helfer zurück, bei einem Fehler
+vor Bringzeit. Nach Erfolg setzen sich alle Helfer zurück, bei einem Fehler
 bleiben die Eingaben erhalten. Ist die Abholpersonen-Liste nicht abrufbar,
 funktioniert weiterhin der Freitext.
+
+**Bringzeit-Vorbelegung:** **Abholung Bringzeit** wird mit der heutigen
+Eincheckzeit des Kindes vorbelegt, solange du nichts eingetragen hast. Der Wert
+wird aus den Kalenderdaten abgeleitet (`StartDate` des `CheckinStatus`-Items,
+früheste Eincheckzeit des Tages); ein eigener Wert wird nie überschrieben. Nach
+dem Absenden und um Mitternacht beginnt das Feld wieder leer und füllt sich
+automatisch. Die Annahme, dass `StartDate` die Eincheckzeit ist, ist nicht für
+alle Einrichtungen bestätigt. Die Abholzeit wird nicht automatisch gesetzt.
 
 **Warum nicht live bestätigt:** Der gebaute Request (`POST
 /users/{UserId}/schedule/overrides`, JSON `Type`, `DayOfTheWeek`, `Arrive`,

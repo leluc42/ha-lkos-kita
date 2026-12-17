@@ -97,7 +97,7 @@
         "name": "Pickup comment"
       },
       "abholung_ankunft": {
-        "name": "Pickup arrival"
+        "name": "Pickup drop-off time"
       },
       "abholung_abholzeit": {
         "name": "Pickup time"

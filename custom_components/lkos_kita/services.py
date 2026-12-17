@@ -596,10 +596,10 @@ async def _async_perform_abholung_dry_run(
             "nicht beides."
         )
 
-    arrive = _parse_hhmm(arrive, "Ankunft")
+    arrive = _parse_hhmm(arrive, "Bringzeit")
     leave = _parse_hhmm(leave, "Abholzeit")
     if arrive and leave and leave < arrive:
-        raise ServiceValidationError("Die Abholzeit darf nicht vor der Ankunft liegen.")
+        raise ServiceValidationError("Die Abholzeit darf nicht vor der Bringzeit liegen.")
 
     proxy_id: int | None = None
     if person is not None:

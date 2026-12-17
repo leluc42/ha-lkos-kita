@@ -2,6 +2,26 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.33.0] - 2026-12-17
+### Changed
+- Der Helfer `Abholung Ankunft` heißt jetzt **`Abholung Bringzeit`**
+  (englisch „Pickup drop-off time“): die Uhrzeit, zu der das Kind an dem Tag in
+  die Kita gebracht wird (API-Feld `Arrive`). Nur der Anzeigename ändert sich,
+  Entity-Key, unique_id und Entity-ID bleiben stabil. Fehlermeldungen und
+  Service-Beschreibung sprechen jetzt von „Bringzeit“.
+
+### Added
+- `Abholung Bringzeit` wird automatisch mit der **heutigen Eincheckzeit** des
+  Kindes vorbelegt (früheste `StartDate` eines `CheckinStatus`-Kalender-Items
+  des Kindes am heutigen Tag in HA-Zeit, aus den bereits geladenen
+  Kalenderdaten, kein zusätzlicher API-Abruf). Ein vom Nutzer gesetzter Wert
+  wird nie überschrieben. Nach erfolgreichem Dry-Run und um 00:00:05 geht das
+  Feld zurück auf leer und füllt sich wieder automatisch; nach einem Neustart
+  wird nichts wiederhergestellt. Fehlen Daten, bleibt das Feld leer.
+  **Annahme, nicht für alle Einrichtungen bestätigt:** `StartDate` des
+  `CheckinStatus`-Items ist die Eincheckzeit. Die Abholzeit wird nicht
+  automatisch gesetzt.
+
 ## [0.32.0] - 2026-12-17
 ### Added
 - Abweichende Abholung für einen einzelnen Tag, **ausschließlich als
