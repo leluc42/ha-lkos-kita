@@ -185,7 +185,7 @@ ein Dict mit Schlüssel `(entry_id, device_identifier)` und innerem Dict
 | `HELPER_ABHOLUNG_PERSON` | `"abholung_person"` | Select Abholung Person | Abholung |
 | `HELPER_ABHOLUNG_FREITEXT` | `"abholung_freitext"` | Text Abholung Freitext | Abholung |
 | `HELPER_ABHOLUNG_KOMMENTAR` | `"abholung_kommentar"` | Text Abholung Kommentar | Abholung |
-| `HELPER_ABHOLUNG_ANKUNFT` | `"abholung_ankunft"` | Text Abholung Ankunft | Abholung |
+| `HELPER_ABHOLUNG_ANKUNFT` | `"abholung_ankunft"` | Text Abholung Bringzeit | Abholung |
 | `HELPER_ABHOLUNG_ABHOLZEIT` | `"abholung_abholzeit"` | Text Abholung Abholzeit | Abholung |
 | `ABHOLUNG_HELPER_KINDS` | Tupel der sechs Abholung-Kinds | Prüfmenge des Abholung-Buttons | Abholung |
 
@@ -244,7 +244,7 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | text | `krankmeldung_kommentar` | Abwesenheitskommentar | – | `LkosKitaKrankmeldungKommentarText` |
 | text | `abholung_freitext` | Abholung Freitext | `abholung_freitext` | `LkosKitaAbholungFreitextText` |
 | text | `abholung_kommentar` | Abholung Kommentar | `abholung_kommentar` | `LkosKitaAbholungKommentarText` |
-| text | `abholung_ankunft` | Abholung Ankunft | `abholung_ankunft` | `LkosKitaAbholungAnkunftText` |
+| text | `abholung_ankunft` | Abholung Bringzeit | `abholung_ankunft` | `LkosKitaAbholungAnkunftText` |
 | text | `abholung_abholzeit` | Abholung Abholzeit | `abholung_abholzeit` | `LkosKitaAbholungAbholzeitText` |
 | button | `krankmeldung_dry_run_senden` | Abwesenheit melden | – | `LkosKitaKrankmeldungDryRunButton` |
 | button | `abholung_dry_run_senden` | Abholung melden | `abholung_dry_run_senden` | `LkosKitaAbholungDryRunButton` |

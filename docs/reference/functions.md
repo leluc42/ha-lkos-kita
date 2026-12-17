@@ -613,7 +613,7 @@ Basis der vier Abholungs-Textfelder: `native_max = 255`, Startwert `""`,
 nie wiederhergestellt; `async_set_value`, `async_reset_to_default`. Unterklassen:
 `LkosKitaAbholungFreitextText` (Kind `abholung_freitext`),
 `LkosKitaAbholungKommentarText` (`abholung_kommentar`),
-`LkosKitaAbholungAnkunftText` (`abholung_ankunft`, `native_max = 5`,
+`LkosKitaAbholungAnkunftText` (`abholung_ankunft`, Anzeigename "Abholung Bringzeit", ab 0.33.0 mit Vorbelegung aus der Eincheckzeit, `native_max = 5`,
 `pattern = TIME_PATTERN`), `LkosKitaAbholungAbholzeitText`
 (`abholung_abholzeit`, `native_max = 5`, `pattern = TIME_PATTERN`).
 

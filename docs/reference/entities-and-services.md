@@ -117,7 +117,7 @@ spätere Meldungen rutschen).
 | date | Abholung Datum | `abholung_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute |
 | text | Abholung Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
 | text | Abholung Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
-| text | Abholung Ankunft | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
+| text | Abholung Bringzeit | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
 | text | Abholung Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
 | button | Abholung melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
 
