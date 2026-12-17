@@ -339,6 +339,8 @@ sys.modules["homeassistant.util.dt"] = ha_util_dt
 
 _api = _load("custom_components.lkos_kita.api", "api.py")
 _bulletin = _load("custom_components.lkos_kita.bulletin", "bulletin.py")
+_common = _load("custom_components.lkos_kita.common", "common.py")
+_holidays = _load("custom_components.lkos_kita.holidays", "holidays.py")
 _coordinator = _load("custom_components.lkos_kita.coordinator", "coordinator.py")
 _config_flow = _load("custom_components.lkos_kita.config_flow", "config_flow.py")
 _init = _load("custom_components.lkos_kita.__init__", "__init__.py")

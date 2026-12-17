@@ -799,6 +799,24 @@ class LkosKitaApiClient:
         """GET /mailsunread."""
         return await self._request("GET", "/mailsunread")
 
+    async def get_holiday_periods(self, child_id: int) -> Any:
+        """GET /users/{childId}/holidayperiods -> ``HolidayPeriod[]``.
+
+        Static-only finding (APK recon, ``VolleyFeedHandles.getHolidayPeriods``,
+        NOT live-confirmed). Fields: ``Id``, ``Name``, ``HolidayStart``,
+        ``HolidayEnd``, ``Deadline``, ``ShowFrom``, ``IsComplete``.
+        """
+        return await self._request("GET", f"/users/{child_id}/holidayperiods")
+
+    async def get_vacation_periods(self, child_id: int) -> Any:
+        """GET /users/{childId}/vacationperiods -> ``VacationPeriodWrapper[]``.
+
+        Static-only finding (``VolleyFeedHandles.getVacationPeriods``, NOT
+        live-confirmed). Each wrapper has ``ChildId`` and ``VacationPeriods[]``
+        (``VacationPeriodId``, ``VacationPeriodName``, ``Days[]``).
+        """
+        return await self._request("GET", f"/users/{child_id}/vacationperiods")
+
 
 def _parse_json_body(text: str) -> Any:
     """Parse a response body as JSON, tolerating a leading UTF-8 BOM.

@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_USERNAME, DOMAIN
 from .bulletin import summarize_bulletin
+from .holidays import summarize_holidays
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -111,6 +112,15 @@ BULLETIN_DESCRIPTION = SensorEntityDescription(
     name="Bulletin",
     icon="mdi:bulletin-board",
     translation_key="bulletin",
+)
+
+# Per-child Urlaubszeiten/Ferien sensor (LkosKitaHolidaysSensor): state =
+# number of upcoming periods (holidayperiods + vacationperiods).
+HOLIDAYS_DESCRIPTION = SensorEntityDescription(
+    key="holidays",
+    name="Ferien und Urlaubszeiten",
+    icon="mdi:beach",
+    translation_key="holidays",
 )
 
 # States of Child.State (from /users/me) that count as "present" for icon
@@ -611,6 +621,36 @@ class LkosKitaBulletinSensor(LkosKitaChildEntityBase):
         return {key: value for key, value in summary.items() if key != "unread"}
 
 
+class LkosKitaHolidaysSensor(LkosKitaChildEntityBase):
+    """Per-child Ferien/Urlaubszeiten sensor: state = number of upcoming periods.
+
+    Reads the per-child ``holidays`` payload (coordinator
+    ``_fetch_holidays``: fail-open, cached for an hour). State is a plain
+    number; titles/dates live in the attributes ``next_title``,
+    ``next_from``, ``next_to`` and ``items`` (next 5). Both fetches failed
+    -> state ``None`` ("unknown"), no attributes.
+    """
+
+    def _summary(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        payload = self._child_payload(data, "holidays")
+        if not isinstance(payload, dict):
+            return None
+        return summarize_holidays(payload.get("holiday"), payload.get("vacation"))
+
+    @property
+    def native_value(self) -> Any:
+        summary = self._summary()
+        return None if summary is None else summary["count"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        if summary is None:
+            return {}
+        return {key: value for key, value in summary.items() if key != "count"}
+
+
 # Dedicated single-entity per-child sensors (one entity each, own entity
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
@@ -620,6 +660,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaMealplanTextSensor, MEALPLAN_TEXT_DESCRIPTION),
     (LkosKitaDiaryTextSensor, DIARY_TEXT_DESCRIPTION),
     (LkosKitaBulletinSensor, BULLETIN_DESCRIPTION),
+    (LkosKitaHolidaysSensor, HOLIDAYS_DESCRIPTION),
 )
 
 

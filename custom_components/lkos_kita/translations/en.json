@@ -86,6 +86,9 @@
       },
       "bulletin": {
         "name": "Bulletin"
+      },
+      "holidays": {
+        "name": "Holidays and vacation periods"
       }
     }
   }

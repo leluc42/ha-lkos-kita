@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import date, timedelta
 from typing import Any
 
@@ -19,6 +20,12 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Rarely changing optional data (holidays, opening hours, pickup persons)
+# is refetched at most once per SLOW_TTL_SECONDS; after a failure the next
+# attempt happens after SLOW_RETRY_SECONDS.
+SLOW_TTL_SECONDS = 3600
+SLOW_RETRY_SECONDS = 600
 
 type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]
 
@@ -66,6 +73,8 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # None if there are no active children at all).
         self._child_id: int | None = None
         self._institution_id: int | None = None
+        # key -> (valid-until monotonic time, value), see _cached_slow().
+        self._slow_cache: dict[str, tuple[float, Any]] = {}
 
     def _update_entry_token(self, token: str) -> None:
         if self.config_entry and self.config_entry.data.get(CONF_SESSION_TOKEN) != token:
@@ -210,8 +219,10 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             journal = self.client.extract_journal_events(calendar_items, child_id)
             bulletin = await self._fetch_bulletin(child_id)
+            holidays = await self._fetch_holidays(child_id)
             result[str(child_id)] = {
                 "bulletin": bulletin,
+                "holidays": holidays,
                 "name": child["name"],
                 "daily_messages": daily_messages,
                 "attendance_state": attendance_state,
@@ -236,6 +247,46 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:  # noqa: BLE001 - deliberate fail-open
             _LOGGER.debug("Bulletin fetch failed (non-fatal): %r", err)
             return None
+
+    async def _cached_slow(self, key: str, fetch) -> Any:
+        """Strictly fail-open fetch for rarely changing data, cached 1 h.
+
+        ``fetch`` is a zero-arg coroutine function. Any exception yields
+        the previous good value (or ``None``) and a retry after
+        ``SLOW_RETRY_SECONDS``; nothing propagates, so optional extras can
+        neither lengthen every poll nor trigger a re-logon.
+        """
+        now = time.monotonic()
+        cache = self.__dict__.setdefault("_slow_cache", {})
+        cached = cache.get(key)
+        if cached is not None and now < cached[0]:
+            return cached[1]
+        try:
+            value = await fetch()
+        except Exception as err:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("Optional fetch %s failed (non-fatal): %r", key, err)
+            cache[key] = (now + SLOW_RETRY_SECONDS, cached[1] if cached else None)
+            return cached[1] if cached else None
+        cache[key] = (now + SLOW_TTL_SECONDS, value)
+        return value
+
+    async def _fetch_holidays(self, child_id: int) -> dict[str, Any]:
+        """Holiday + vacation periods of one child, fail-open, cached 1 h."""
+
+        async def _both() -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for name, method in (
+                ("holiday", "get_holiday_periods"),
+                ("vacation", "get_vacation_periods"),
+            ):
+                try:
+                    result[name] = await getattr(self.client, method)(child_id)
+                except Exception as err:  # noqa: BLE001 - deliberate fail-open
+                    _LOGGER.debug("%s fetch failed (non-fatal): %r", method, err)
+                    result[name] = None
+            return result
+
+        return await self._cached_slow(f"holidays:{child_id}", _both)
 
     async def _fetch_attendance_detail(
         self, child_id: int, institution_id, today: str
@@ -326,6 +377,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "attendance_detail": legacy_data.get("attendance_detail"),
             "journal": legacy_data.get("journal"),
             "bulletin": legacy_data.get("bulletin"),
+            "holidays": legacy_data.get("holidays"),
             "fetched_date": today,
             "children": children_data,
         }

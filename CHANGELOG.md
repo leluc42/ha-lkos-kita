@@ -2,6 +2,15 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.28.0] - 2026-12-17
+### Added
+- Neuer Sensor pro Kind "Ferien und Urlaubszeiten" (`holidays`): State =
+  Anzahl kommender Ferien-/Urlaubszeiträume (`/users/{id}/holidayperiods`
+  und `/vacationperiods`), Attribute `next_title`/`next_from`/`next_to` und
+  `items` (nächste 5). Abruf fail-open und höchstens einmal pro Stunde
+  (Cache im Coordinator); bei Fehlern `unknown`. Datumswerte werden mit der
+  HA-Zeitzone versehen.
+
 ## [0.27.0] - 2026-12-16
 ### Changed
 - Nach einer erfolgreich gemeldeten Abwesenheit (Button "Abwesenheit

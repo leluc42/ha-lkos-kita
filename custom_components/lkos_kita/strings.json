@@ -104,6 +104,9 @@
       },
       "bulletin": {
         "name": "Bulletin"
+      },
+      "holidays": {
+        "name": "Ferien und Urlaubszeiten"
       }
     }
   }
