@@ -221,10 +221,12 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             bulletin = await self._fetch_bulletin(child_id)
             holidays = await self._fetch_holidays(child_id)
             opening_hours = await self._fetch_opening_hours(child["institution_id"])
+            pickup_persons = await self._fetch_pickup_persons()
             result[str(child_id)] = {
                 "bulletin": bulletin,
                 "holidays": holidays,
                 "opening_hours": opening_hours,
+                "pickup_persons": pickup_persons,
                 "name": child["name"],
                 "daily_messages": daily_messages,
                 "attendance_state": attendance_state,
@@ -297,6 +299,19 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return await self._cached_slow(
             f"opening_hours:{institution_id}",
             lambda: self.client.get_opening_hours(institution_id),
+        )
+
+    async def _fetch_pickup_persons(self) -> Any:
+        """GET /users/{parent}/GetPickupPersons, fail-open, cached 1 h.
+
+        Account-level (the path takes the parent's id), shared by all
+        children's sensors.
+        """
+        user_id = getattr(self, "_user_id", None)
+        if user_id is None:
+            return None
+        return await self._cached_slow(
+            "pickup_persons", lambda: self.client.get_pickup_persons(user_id)
         )
 
     async def _fetch_attendance_detail(
@@ -390,6 +405,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "bulletin": legacy_data.get("bulletin"),
             "holidays": legacy_data.get("holidays"),
             "opening_hours": legacy_data.get("opening_hours"),
+            "pickup_persons": legacy_data.get("pickup_persons"),
             "fetched_date": today,
             "children": children_data,
         }

@@ -2,6 +2,15 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.30.0] - 2026-12-17
+### Added
+- Neuer Sensor pro Kind "Abholpersonen" (`pickup_persons`): State = Anzahl
+  der hinterlegten Abholpersonen (`/users/{id}/GetPickupPersons`), Attribut
+  `persons` mit ausschließlich den Namen (keine Kontaktdaten, keine Ids; die
+  API-Daten enthalten keine Beziehungsangabe). Die Liste ist kontoweit und
+  bei allen Kindern gleich. Fail-open, höchstens einmal pro Stunde
+  abgerufen; bei Fehlern `unknown`.
+
 ## [0.29.0] - 2026-12-17
 ### Added
 - Neuer Sensor pro Kind "Öffnungszeiten" (`opening_hours`): State = heutige

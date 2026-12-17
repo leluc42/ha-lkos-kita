@@ -92,6 +92,9 @@
       },
       "opening_hours": {
         "name": "Opening hours"
+      },
+      "pickup_persons": {
+        "name": "Pickup persons"
       }
     }
   }

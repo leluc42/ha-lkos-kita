@@ -15,6 +15,7 @@ from .const import CONF_USERNAME, DOMAIN
 from .bulletin import summarize_bulletin
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
+from .pickups import summarize_pickup_persons
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -131,6 +132,15 @@ OPENING_HOURS_DESCRIPTION = SensorEntityDescription(
     name="Öffnungszeiten",
     icon="mdi:clock-outline",
     translation_key="opening_hours",
+)
+
+# Per-child Abholpersonen sensor (LkosKitaPickupPersonsSensor): state =
+# number of pickup persons; attribute lists NAMES only (privacy).
+PICKUP_PERSONS_DESCRIPTION = SensorEntityDescription(
+    key="pickup_persons",
+    name="Abholpersonen",
+    icon="mdi:account-multiple-check",
+    translation_key="pickup_persons",
 )
 
 # States of Child.State (from /users/me) that count as "present" for icon
@@ -688,6 +698,32 @@ class LkosKitaOpeningHoursSensor(LkosKitaChildEntityBase):
         return {"week": summary["week"]}
 
 
+class LkosKitaPickupPersonsSensor(LkosKitaChildEntityBase):
+    """Per-child Abholpersonen sensor: state = number of pickup persons.
+
+    The list is account-level (the API path takes the parent's id) and
+    therefore identical on every child's sensor. The attribute ``persons``
+    holds NAMES only - never ids, images or contact data. Failed fetch ->
+    state ``None`` ("unknown").
+    """
+
+    def _summary(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        return summarize_pickup_persons(self._child_payload(data, "pickup_persons"))
+
+    @property
+    def native_value(self) -> Any:
+        summary = self._summary()
+        return None if summary is None else summary["count"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        if summary is None:
+            return {}
+        return {"persons": summary["persons"]}
+
+
 # Dedicated single-entity per-child sensors (one entity each, own entity
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
@@ -699,6 +735,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaBulletinSensor, BULLETIN_DESCRIPTION),
     (LkosKitaHolidaysSensor, HOLIDAYS_DESCRIPTION),
     (LkosKitaOpeningHoursSensor, OPENING_HOURS_DESCRIPTION),
+    (LkosKitaPickupPersonsSensor, PICKUP_PERSONS_DESCRIPTION),
 )
 
 

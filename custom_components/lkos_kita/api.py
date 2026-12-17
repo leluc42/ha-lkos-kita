@@ -826,6 +826,16 @@ class LkosKitaApiClient:
         """
         return await self._request("GET", f"/institutions/{institution_id}/openinghours")
 
+    async def get_pickup_persons(self, user_id: int) -> Any:
+        """GET /users/{parentUserId}/GetPickupPersons -> ``PickupPerson[]``.
+
+        Static-only finding (``VolleyFeedHandles.pickupPersons``, NOT
+        live-confirmed): the path placeholder is the logged-in PARENT's own
+        id (``Profile.getInstance().id``), so the list is account-level, not
+        per child. Fields: ``id``, ``name``, ``ProfileImageId``.
+        """
+        return await self._request("GET", f"/users/{user_id}/GetPickupPersons")
+
 
 def _parse_json_body(text: str) -> Any:
     """Parse a response body as JSON, tolerating a leading UTF-8 BOM.
