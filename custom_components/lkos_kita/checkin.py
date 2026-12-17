@@ -1,10 +1,11 @@
-"""Today's check-in time of a child, derived from the calendar items.
+"""Today's check-in/check-out time of a child, derived from the calendar items.
 
 Pure logic (no HA imports, no network). The calendar items already fetched
 by the coordinator contain ``CheckinStatus`` entries (seen in a real
 response): ``Status`` (e.g. CheckedOut), ``StartDate`` (check-in),
-``EndDate`` (check-out) and ``Recipients`` (the child). This module only
-reads ``StartDate``. Assumption (not confirmed for every institution):
+``EndDate`` (check-out) and ``Recipients`` (the child). This module reads
+``StartDate`` (earliest check-in) and, for ``Status == "CheckedOut"`` only,
+``EndDate`` (latest check-out). Assumption (not confirmed for every institution):
 StartDate is the check-in time, EndDate the check-out time.
 
 Dates arrive without a time zone and are read as local wall time of the
@@ -19,6 +20,7 @@ from typing import Any
 from .api import flatten_calendar_items
 
 CHECKIN_ITEM_TYPE = "CheckinStatus"
+CHECKED_OUT_STATUS = "CheckedOut"
 
 
 def _parse_start(value: Any, tz: tzinfo) -> datetime | None:
@@ -66,4 +68,32 @@ def earliest_checkin_time(calendar_items: Any, child_id: Any, today: date, tz: t
             continue
         if best is None or start < best:
             best = start
+    return best.strftime("%H:%M") if best else None
+
+
+def latest_checkout_time(calendar_items: Any, child_id: Any, today: date, tz: tzinfo) -> str | None:
+    """Latest check-out of ``child_id`` on ``today`` as ``"HH:MM"``, else None.
+
+    Only items with ``Status == "CheckedOut"`` count: for ``CheckedIn`` the
+    ``EndDate`` is not a real check-out time. Assumption (not confirmed for
+    every institution): ``EndDate`` of a ``CheckedOut`` item is the check-out
+    time. Fail-open like :func:`earliest_checkin_time`.
+    """
+    try:
+        items = flatten_calendar_items(calendar_items)
+    except Exception:  # noqa: BLE001 - never break the update for a helper default
+        return None
+    best: datetime | None = None
+    for item in items:
+        if not isinstance(item, dict) or item.get("ItemType") != CHECKIN_ITEM_TYPE:
+            continue
+        if item.get("Status") != CHECKED_OUT_STATUS:
+            continue
+        if not _is_recipient(item, child_id):
+            continue
+        end = _parse_start(item.get("EndDate"), tz)
+        if end is None or end.date() != today:
+            continue
+        if best is None or end > best:
+            best = end
     return best.strftime("%H:%M") if best else None

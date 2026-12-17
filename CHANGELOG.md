@@ -2,6 +2,24 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.34.0] - 2026-12-17
+### Added
+- `Abholung Abholzeit` wird automatisch mit der **heutigen Auscheckzeit** des
+  Kindes vorbelegt (späteste `EndDate` eines `CheckinStatus`-Kalender-Items
+  mit `Status` `CheckedOut` am heutigen Tag in HA-Zeit, aus den bereits
+  geladenen Kalenderdaten, kein zusätzlicher API-Abruf). Bei `CheckedIn` ist
+  `EndDate` keine echte Auscheckzeit und wird ignoriert; bei mehreren
+  Check-ins am Tag gilt die späteste Auscheckzeit. Verhalten wie bei der
+  Bringzeit: ein Nutzerwert wird nie überschrieben, nach erfolgreichem Dry-Run
+  und um 00:00:05 geht das Feld zurück auf leer und füllt sich wieder
+  automatisch, nach einem Neustart wird nichts wiederhergestellt, fehlende
+  Daten lassen das Feld leer. Die Prüfung „Abholzeit nicht vor Bringzeit“
+  gilt unverändert auch für die automatischen Werte.
+  **Annahme, nicht für alle Einrichtungen bestätigt:** `EndDate` eines
+  `CheckedOut`-Items ist die Auscheckzeit.
+- Coordinator-Daten je Kind enthalten zusätzlich `checkout_time` und
+  `checkout_date`.
+
 ## [0.33.0] - 2026-12-17
 ### Changed
 - Der Helfer `Abholung Ankunft` heißt jetzt **`Abholung Bringzeit`**

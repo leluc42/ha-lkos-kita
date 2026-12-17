@@ -112,14 +112,6 @@ class TestAutoFill:
         await ent.async_added_to_hass()
         assert ent.native_value == ""
 
-    async def test_abholzeit_never_auto_filled(self):
-        hass, _c, coord = _setup()
-        coord.data = _data()
-        ch = Child(hass, coord)
-        ch.abholzeit.hass = hass
-        await ch.abholzeit.async_added_to_hass()
-        assert ch.abholzeit.native_value == ""
-
 
 class TestUserValueWins:
     async def test_user_value_not_overwritten(self):

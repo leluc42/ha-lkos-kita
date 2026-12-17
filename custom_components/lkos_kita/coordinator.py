@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
-from .checkin import earliest_checkin_time
+from .checkin import earliest_checkin_time, latest_checkout_time
 from .const import (
     CONF_SESSION_TOKEN,
     CONF_UPDATE_INTERVAL_MINUTES,
@@ -230,6 +230,12 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
             except Exception:  # noqa: BLE001 - fail-open, only feeds a helper default
                 checkin_time = None
+            try:
+                checkout_time = latest_checkout_time(
+                    calendar_items, child_id, checkin_today, dt_util.DEFAULT_TIME_ZONE
+                )
+            except Exception:  # noqa: BLE001 - fail-open, only feeds a helper default
+                checkout_time = None
             bulletin = await self._fetch_bulletin(child_id)
             holidays = await self._fetch_holidays(child_id)
             opening_hours = await self._fetch_opening_hours(child["institution_id"])
@@ -246,6 +252,8 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "journal": journal,
                 "checkin_time": checkin_time,
                 "checkin_date": checkin_today.isoformat(),
+                "checkout_time": checkout_time,
+                "checkout_date": checkin_today.isoformat(),
             }
         return result
 

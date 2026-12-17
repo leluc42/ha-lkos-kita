@@ -118,7 +118,7 @@ spätere Meldungen rutschen).
 | text | Abholung Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
 | text | Abholung Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
 | text | Abholung Bringzeit | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
-| text | Abholung Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
+| text | Abholung Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""`, ab 0.34.0 nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `""` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt |
 | button | Abholung melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
 
 ## Reset-Verhalten im Überblick

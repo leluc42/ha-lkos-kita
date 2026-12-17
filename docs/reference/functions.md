@@ -337,6 +337,23 @@ Reine, nebenwirkungsfreie Funktionen. Aufrufer jeweils die in Klammern
 genannten Sensoren/Plattformen. Quellformen sind App-Analyse, nicht live
 bestätigt, außer wo vermerkt.
 
+### `checkin.py`
+
+Leitet aus den bereits geladenen Kalender-Items (`CheckinStatus`) die
+heutigen Ein-/Auscheckzeiten ab (kein eigener API-Abruf). Zeitzonenlose Werte
+gelten als lokale Wandzeit der übergebenen Zone, Werte mit Offset werden in
+diese Zone umgerechnet; unerwartete Daten ergeben `None` (fail-open).
+Aufrufer: `coordinator._fetch_all_children_data`, Ergebnis je Kind in
+`checkin_time`/`checkin_date` und `checkout_time`/`checkout_date`.
+
+- `earliest_checkin_time(calendar_items, child_id, today, tz) -> str | None`:
+  früheste `StartDate` des Kindes am Tag `today`, `"HH:MM"`.
+- `latest_checkout_time(calendar_items, child_id, today, tz) -> str | None`
+  (ab 0.34.0): späteste `EndDate` des Kindes am Tag `today`, `"HH:MM"`; nur
+  Items mit `Status == "CheckedOut"` (bei `CheckedIn` ist `EndDate` keine echte
+  Auscheckzeit). Annahme, nicht für alle Einrichtungen bestätigt.
+- Konstanten: `CHECKIN_ITEM_TYPE = "CheckinStatus"`, `CHECKED_OUT_STATUS = "CheckedOut"`.
+
 ### `absences.py`
 
 Ergänzt Kalender-Items vom Typ `Absence` um `Cause` und `Comment` aus der
@@ -615,7 +632,8 @@ nie wiederhergestellt; `async_set_value`, `async_reset_to_default`. Unterklassen
 `LkosKitaAbholungKommentarText` (`abholung_kommentar`),
 `LkosKitaAbholungAnkunftText` (`abholung_ankunft`, Anzeigename "Abholung Bringzeit", ab 0.33.0 mit Vorbelegung aus der Eincheckzeit, `native_max = 5`,
 `pattern = TIME_PATTERN`), `LkosKitaAbholungAbholzeitText`
-(`abholung_abholzeit`, `native_max = 5`, `pattern = TIME_PATTERN`).
+(`abholung_abholzeit`, ab 0.34.0 mit Vorbelegung aus der Auscheckzeit, `native_max = 5`, `pattern = TIME_PATTERN`).
+Beide Zeit-Helfer teilen die Basis `_LkosKitaAbholungAutoTimeText` (Klassenattribute `_data_time_key`/`_data_date_key` benennen die Coordinator-Schlüssel `checkin_*` bzw. `checkout_*`).
 
 ## `button.py`
 

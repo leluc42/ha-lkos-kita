@@ -420,7 +420,14 @@ wird aus den Kalenderdaten abgeleitet (`StartDate` des `CheckinStatus`-Items,
 früheste Eincheckzeit des Tages); ein eigener Wert wird nie überschrieben. Nach
 dem Absenden und um Mitternacht beginnt das Feld wieder leer und füllt sich
 automatisch. Die Annahme, dass `StartDate` die Eincheckzeit ist, ist nicht für
-alle Einrichtungen bestätigt. Die Abholzeit wird nicht automatisch gesetzt.
+alle Einrichtungen bestätigt. 
+
+**Abholzeit-Vorbelegung:** Nach dem Auschecken wird **Abholung Abholzeit**
+analog aus dem `EndDate` des `CheckinStatus`-Items (nur Status `CheckedOut`,
+bei mehreren Check-ins die späteste Zeit) vorbelegt; ein eigener Wert wird nie
+überschrieben, Reset wie bei der Bringzeit. Solange das Kind eingecheckt ist,
+bleibt das Feld leer. Die Annahme, dass `EndDate` die Auscheckzeit ist, ist
+nicht für alle Einrichtungen bestätigt.
 
 **Warum nicht live bestätigt:** Der gebaute Request (`POST
 /users/{UserId}/schedule/overrides`, JSON `Type`, `DayOfTheWeek`, `Arrive`,

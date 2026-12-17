@@ -74,7 +74,7 @@ async def async_setup_entry(
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungKommentarText(hass, entry.entry_id, username, child=child))
         for cls in _ABHOLUNG_CLASSES:
-            extra: dict[str, Any] = {"coordinator": coordinator} if cls is LkosKitaAbholungAnkunftText else {}
+            extra: dict[str, Any] = {"coordinator": coordinator} if issubclass(cls, _LkosKitaAbholungAutoTimeText) else {}
             entities.append(
                 cls(
                     hass,
@@ -185,22 +185,20 @@ class LkosKitaAbholungKommentarText(_LkosKitaAbholungText):
     _helper_kind = HELPER_ABHOLUNG_KOMMENTAR
 
 
-class LkosKitaAbholungAnkunftText(_LkosKitaAbholungText):
-    """text.<kind>_abholung_ankunft - "Abholung Bringzeit" (Arrive), HH:MM.
+class _LkosKitaAbholungAutoTimeText(_LkosKitaAbholungText):
+    """Time helper (HH:MM) prefilled from the coordinator data (no extra API call).
 
-    Time at which the child is brought to the Kita that day. Prefilled with
-    today's check-in time from the coordinator data (no extra API call) as
-    long as the user has not typed anything. A user value is never
+    Subclasses name the coordinator keys in ``_data_time_key`` / ``_data_date_key``.
+    The value is prefilled as long as the user has not typed anything. A user value is never
     overwritten. Reset (empty, auto-fill again) after a dry run and at
     00:00:05. Never restored after a restart: the value comes from the
     coordinator data again.
     """
 
-    entity_description = ABHOLUNG_ANKUNFT_DESCRIPTION
-    _attr_translation_key = "abholung_ankunft"
     _attr_native_max = 5
     _attr_pattern = TIME_PATTERN
-    _helper_kind = HELPER_ABHOLUNG_ANKUNFT
+    _data_time_key: str
+    _data_date_key: str
 
     def __init__(
         self,
@@ -235,7 +233,7 @@ class LkosKitaAbholungAnkunftText(_LkosKitaAbholungText):
         self.async_on_remove(async_track_time_change(self.hass, _midnight, hour=0, minute=0, second=5))
 
     def _checkin_time_today(self) -> str | None:
-        """Today's check-in time from the coordinator data, else None (fail-open)."""
+        """Today's value from the coordinator data, else None (fail-open)."""
         try:
             data = getattr(self._coordinator, "data", None)
             if not isinstance(data, dict) or self._child_id is None:
@@ -243,8 +241,8 @@ class LkosKitaAbholungAnkunftText(_LkosKitaAbholungText):
             child_data = (data.get("children") or {}).get(str(self._child_id))
             if not isinstance(child_data, dict):
                 return None
-            value = child_data.get("checkin_time")
-            if child_data.get("checkin_date") != dt_util.now().date().isoformat():
+            value = child_data.get(self._data_time_key)
+            if child_data.get(self._data_date_key) != dt_util.now().date().isoformat():
                 return None
             if not isinstance(value, str) or not _HHMM.match(value):
                 return None
@@ -283,14 +281,32 @@ class LkosKitaAbholungAnkunftText(_LkosKitaAbholungText):
         self._write_state()
 
 
-class LkosKitaAbholungAbholzeitText(_LkosKitaAbholungText):
-    """text.<kind>_abholung_abholzeit - optional pickup time HH:MM."""
+class LkosKitaAbholungAnkunftText(_LkosKitaAbholungAutoTimeText):
+    """text.<kind>_abholung_ankunft - "Abholung Bringzeit" (Arrive), HH:MM.
+
+    Time at which the child is brought to the Kita that day; prefilled with
+    today's check-in time.
+    """
+
+    entity_description = ABHOLUNG_ANKUNFT_DESCRIPTION
+    _attr_translation_key = "abholung_ankunft"
+    _helper_kind = HELPER_ABHOLUNG_ANKUNFT
+    _data_time_key = "checkin_time"
+    _data_date_key = "checkin_date"
+
+
+class LkosKitaAbholungAbholzeitText(_LkosKitaAbholungAutoTimeText):
+    """text.<kind>_abholung_abholzeit - "Abholung Abholzeit" (Leave), HH:MM.
+
+    Pickup time; prefilled with today's check-out time (EndDate of a
+    CheckedOut item) as long as the user has not typed anything.
+    """
 
     entity_description = ABHOLUNG_ABHOLZEIT_DESCRIPTION
     _attr_translation_key = "abholung_abholzeit"
-    _attr_native_max = 5
-    _attr_pattern = TIME_PATTERN
     _helper_kind = HELPER_ABHOLUNG_ABHOLZEIT
+    _data_time_key = "checkout_time"
+    _data_date_key = "checkout_date"
 
 
 _ABHOLUNG_CLASSES = (
