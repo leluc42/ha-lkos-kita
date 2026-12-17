@@ -32,3 +32,28 @@ def summarize_pickup_persons(raw: Any) -> dict[str, Any] | None:
             name = name[: MAX_NAME_LENGTH - 1].rstrip() + "\u2026"
         persons.append({"name": name})
     return {"count": len(persons), "persons": persons}
+
+
+def pickup_person_ids(raw: Any) -> dict[str, int]:
+    """Map pickup-person name -> ProxyId from the raw ``GetPickupPersons`` list.
+
+    Used only internally to resolve a selected name into the ``ProxyId`` of
+    the (dry-run) override body; the id is never exposed in entity
+    attributes or notifications. Entries without usable name or integer id
+    are skipped; on duplicate names the first one wins (names are the only
+    thing the user sees, so a duplicate could not be told apart anyway).
+    """
+    result: dict[str, int] = {}
+    if not isinstance(raw, list):
+        return result
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        name = text(entry.get("name"))
+        ident = entry.get("id")
+        if name is None or isinstance(ident, bool) or not isinstance(ident, int):
+            continue
+        if len(name) > MAX_NAME_LENGTH:
+            name = name[: MAX_NAME_LENGTH - 1].rstrip() + "\u2026"
+        result.setdefault(name, ident)
+    return result

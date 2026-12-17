@@ -12,17 +12,26 @@ from typing import Any
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
+    ABHOLUNG_NO_PERSON,
     CONF_USERNAME,
     KRANKMELDUNG_CAUSE_OPTIONS,
     KRANKMELDUNG_DEFAULT_TYPE,
     KRANKMELDUNG_TYPE_OPTIONS,
 )
 from .coordinator import LkosKitaConfigEntry
-from .entity import HELPER_GRUND, HELPER_TYP, register_krankmeldung_helper, resolve_child_device_context
+from .entity import (
+    HELPER_ABHOLUNG_PERSON,
+    HELPER_GRUND,
+    HELPER_TYP,
+    register_krankmeldung_helper,
+    resolve_child_device_context,
+)
+from .pickups import pickup_person_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +44,11 @@ GRUND_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_grund",
     name="Krankheit",
     icon="mdi:clipboard-pulse-outline",
+)
+ABHOLUNG_PERSON_DESCRIPTION = SelectEntityDescription(
+    key="abholung_person",
+    name="Abholung Person",
+    icon="mdi:account-arrow-left-outline",
 )
 
 
@@ -60,6 +74,15 @@ async def async_setup_entry(
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungTypSelect(hass, entry.entry_id, username, child=child))
             entities.append(LkosKitaKrankmeldungGrundSelect(hass, entry.entry_id, username, child=child))
+        entities.append(
+            LkosKitaAbholungPersonSelect(
+                hass, entry.entry_id, username, coordinator=coordinator, legacy_child_name=legacy_child_name
+            )
+        )
+        for child in children[1:]:
+            entities.append(
+                LkosKitaAbholungPersonSelect(hass, entry.entry_id, username, coordinator=coordinator, child=child)
+            )
 
     async_add_entities(entities)
 
@@ -143,3 +166,69 @@ class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._attr_current_option = None
+
+
+class LkosKitaAbholungPersonSelect(SelectEntity):
+    """select.<kind>_abholung_person - names from the cached GetPickupPersons list.
+
+    Options = "keine Auswahl" + the names of the coordinator's last good
+    pickup-person list (account-wide, same for all children); they follow
+    the list when it changes. Fail-open: no/empty list -> only "keine
+    Auswahl" (the free-text helper still works). The ProxyId behind a name
+    is resolved internally by services.py and never shown here; no extra
+    attributes. Default "keine Auswahl", never restored.
+    """
+
+    _attr_has_entity_name = True
+    entity_description = ABHOLUNG_PERSON_DESCRIPTION
+    _attr_translation_key = "abholung_person"
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        username: str,
+        coordinator: Any,
+        child: dict[str, Any] | None = None,
+        legacy_child_name: str | None = None,
+    ) -> None:
+        device_identifier, device_info, _child_id = resolve_child_device_context(
+            entry_id, username, child=child, legacy_child_name=legacy_child_name
+        )
+        self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
+        self._attr_device_info = device_info
+        self._coordinator = coordinator
+        self._entry_id = entry_id
+        self._device_identifier = device_identifier
+        self._attr_current_option = ABHOLUNG_NO_PERSON
+        register_krankmeldung_helper(hass, entry_id, device_identifier, HELPER_ABHOLUNG_PERSON, self)
+
+    @property
+    def options(self) -> list[str]:
+        getter = getattr(self._coordinator, "cached_pickup_persons", None)
+        names = [n for n in pickup_person_ids(getter() if getter else None) if n != ABHOLUNG_NO_PERSON]
+        return [ABHOLUNG_NO_PERSON, *names]
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        add_listener = getattr(self._coordinator, "async_add_listener", None)
+        if add_listener is not None:
+            self.async_on_remove(add_listener(self._handle_coordinator_update))
+
+    def _handle_coordinator_update(self) -> None:
+        """Drop a selection that is no longer in the refreshed list."""
+        if self._attr_current_option not in self.options:
+            self._attr_current_option = ABHOLUNG_NO_PERSON
+        self.async_write_ha_state()
+
+    async def async_select_option(self, option: str) -> None:
+        if option not in self.options:
+            raise ServiceValidationError(
+                f"'{option}' steht nicht in der aktuellen Abholpersonen-Liste."
+            )
+        self._attr_current_option = option
+        self.async_write_ha_state()
+
+    async def async_reset_to_default(self) -> None:
+        self._attr_current_option = ABHOLUNG_NO_PERSON
+        self.async_write_ha_state()

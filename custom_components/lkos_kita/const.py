@@ -104,3 +104,15 @@ KRANKMELDUNG_DEFAULT_CAUSE = KRANKMELDUNG_CAUSE_OPTIONS[0]
 # week covers a typical "I forgot to report Monday's illness until
 # Friday" case without allowing arbitrarily old dates through.
 KRANKMELDUNG_MAX_PAST_DAYS = 7
+
+
+# --- Abholung (abweichende Abholung, DRY-RUN only) ---
+# "keine Auswahl" option of the Abholung Person select (an empty select
+# option is not representable in HA); never a real person.
+ABHOLUNG_NO_PERSON = "keine Auswahl"
+# A deviating pickup may be announced at most this many days ahead.
+ABHOLUNG_MAX_FUTURE_DAYS = 60
+# ASSUMPTION (not live confirmed): PickupOverride.Type is the enum
+# ScheduleDays$PickupType (None, Pickup, Bus, CanLeaveBy, MustLeaveBy,
+# AfternoonActivity); "Pickup" is the closest fit for "someone else picks up".
+ABHOLUNG_OVERRIDE_TYPE = "Pickup"

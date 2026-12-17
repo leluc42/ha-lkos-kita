@@ -318,6 +318,15 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "pickup_persons", lambda: self.client.get_pickup_persons(user_id)
         )
 
+    def cached_pickup_persons(self) -> Any:
+        """Last good raw ``GetPickupPersons`` result (no I/O), else ``None``.
+
+        Read by the Abholung helper entities/dry run; fail-open: an
+        unavailable or empty list simply leaves free text as the only way.
+        """
+        cached = self.__dict__.get("_slow_cache", {}).get("pickup_persons")
+        return cached[1] if cached else None
+
     async def async_fetch_absence_history(self, child_id: int, absence_type: str) -> Any:
         """Absence history of one child/type (Cause/Comment), fail-open.
 

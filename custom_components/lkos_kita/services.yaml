@@ -54,3 +54,59 @@ krankmeldung_dry_run:
       required: false
       selector:
         text:
+
+abholung_dry_run:
+  name: Abholung (Dry-Run, nichts wird gesendet)
+  description: >-
+    EXPERIMENTELL / DRY-RUN-ONLY: Baut den Request für eine abweichende
+    Abholung an einem einzelnen Tag (POST /users/{UserId}/schedule/overrides,
+    Alt-API-Form) und zeigt ihn nur als Benachrichtigung an. Es wird KEIN
+    echter HTTP-Request gesendet. Nicht live bestätigt: Der Body ist aus der
+    App-Analyse abgeleitet, die aktuelle App nutzt ein Server-Formular - siehe
+    README, Abschnitt "Experimentelle abweichende Abholung (Dry-Run)".
+  fields:
+    device_id:
+      name: Kind
+      description: Das Kind (bzw. dessen Gerät), für das die Abholung vorbereitet wird.
+      required: true
+      selector:
+        device:
+          integration: lkos_kita
+    date:
+      name: Datum
+      description: Tag der abweichenden Abholung (heute bis höchstens 60 Tage voraus).
+      required: true
+      selector:
+        date:
+    person:
+      name: Abholperson (optional)
+      description: >-
+        Name aus der Abholpersonen-Liste (siehe Sensor Abholpersonen).
+        Entweder Abholperson oder Freitext, nicht beides.
+      required: false
+      selector:
+        text:
+    alternate:
+      name: Freitext (optional)
+      description: Abweichende Person als Freitext (Alternate).
+      required: false
+      selector:
+        text:
+    comment:
+      name: Kommentar (optional)
+      description: Freitext-Kommentar.
+      required: false
+      selector:
+        text:
+    arrive:
+      name: Ankunft (optional)
+      description: Uhrzeit im Format HH:MM, leer erlaubt.
+      required: false
+      selector:
+        text:
+    leave:
+      name: Abholzeit (optional)
+      description: Uhrzeit im Format HH:MM (nicht vor der Ankunft), leer erlaubt.
+      required: false
+      selector:
+        text:

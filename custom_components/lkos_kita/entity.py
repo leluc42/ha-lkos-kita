@@ -109,3 +109,22 @@ def get_krankmeldung_helpers(
 ) -> dict[str, Any]:
     """Return ``{"typ": entity, "grund": entity, ...}`` for one child's device."""
     return _registry(hass).get((entry_id, device_identifier), {})
+
+
+# --- Abholung (deviating pickup, dry run) helper kinds ---
+# Same registry as the Krankmeldung helpers (register_krankmeldung_helper /
+# get_krankmeldung_helpers), only with distinct kind keys.
+HELPER_ABHOLUNG_DATUM = "abholung_datum"
+HELPER_ABHOLUNG_PERSON = "abholung_person"
+HELPER_ABHOLUNG_FREITEXT = "abholung_freitext"
+HELPER_ABHOLUNG_KOMMENTAR = "abholung_kommentar"
+HELPER_ABHOLUNG_ANKUNFT = "abholung_ankunft"
+HELPER_ABHOLUNG_ABHOLZEIT = "abholung_abholzeit"
+ABHOLUNG_HELPER_KINDS = (
+    HELPER_ABHOLUNG_DATUM,
+    HELPER_ABHOLUNG_PERSON,
+    HELPER_ABHOLUNG_FREITEXT,
+    HELPER_ABHOLUNG_KOMMENTAR,
+    HELPER_ABHOLUNG_ANKUNFT,
+    HELPER_ABHOLUNG_ABHOLZEIT,
+)

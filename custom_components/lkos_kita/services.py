@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import re
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -34,8 +35,17 @@ import voluptuous as vol
 from homeassistant.components.persistent_notification import async_create as _notify_create
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import async_get as _dr_async_get
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, HEADER_METADATA, KRANKMELDUNG_MAX_PAST_DAYS
+from .const import (
+    ABHOLUNG_MAX_FUTURE_DAYS,
+    ABHOLUNG_NO_PERSON,
+    ABHOLUNG_OVERRIDE_TYPE,
+    DOMAIN,
+    HEADER_METADATA,
+    KRANKMELDUNG_MAX_PAST_DAYS,
+)
+from .pickups import pickup_person_ids
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
@@ -414,6 +424,260 @@ async def _async_handle_krankmeldung_dry_run(call: "ServiceCall") -> None:
     )
 
 
+# ---------------------------------------------------------------------
+# Abholung (deviating pickup for a single day) - DRY RUN ONLY
+# ---------------------------------------------------------------------
+#
+# Builds the LEGACY-API request ``POST /users/{child}/schedule/overrides``
+# (JSON ``PickupOverride``: Type, DayOfTheWeek, Arrive, Leave, ProxyId,
+# BusName, Alternate, Comment) from the static APK analysis (see
+# docs/recon/lkos-kita-pickup-recon.md). NOT live confirmed: the CURRENT app
+# does not use this body but a server-defined form (GET
+# users/{child}/schedule/attendanceForm?actionType=Override, then multipart
+# POST users/schedule/saveAttendanceForm) whose field names are unknown. A
+# real send path needs a HAR capture of that form first - never call
+# ``_request`` here.
+#
+# Assumptions (marked as such in the notification, README and changelog):
+# - Type: "Pickup" (ScheduleDays$PickupType member; best fit for a person).
+# - DayOfTheWeek: int, .NET convention Sunday=0 .. Saturday=6.
+# - Arrive/Leave: ``yyyy-MM-dd'T'HH:mm:ss`` of the chosen day + time; the
+#   legacy body has no date field, the date can only be carried there.
+
+SERVICE_ABHOLUNG_DRY_RUN = "abholung_dry_run"
+
+ATTR_DATE = "date"
+ATTR_PERSON = "person"
+ATTR_ALTERNATE = "alternate"
+ATTR_ARRIVE = "arrive"
+ATTR_LEAVE = "leave"
+
+ABHOLUNG_SERVICE_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): str,
+        vol.Required(ATTR_DATE): str,
+        vol.Optional(ATTR_PERSON): vol.Any(None, str),
+        vol.Optional(ATTR_ALTERNATE): vol.Any(None, str),
+        vol.Optional(ATTR_COMMENT): vol.Any(None, str),
+        vol.Optional(ATTR_ARRIVE): vol.Any(None, str),
+        vol.Optional(ATTR_LEAVE): vol.Any(None, str),
+    }
+)
+
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def _today() -> date:
+    """Today in HA's configured timezone (not the container's)."""
+    return dt_util.now().date()
+
+
+def _clean(value: str | None) -> str | None:
+    value = (value or "").strip()
+    return value or None
+
+
+def _parse_hhmm(value: str | None, label: str) -> str | None:
+    value = _clean(value)
+    if value is None:
+        return None
+    if not _TIME_RE.match(value):
+        raise ServiceValidationError(
+            f"{label} muss leer sein oder im Format HH:MM stehen (z.B. 07:45)."
+        )
+    return value
+
+
+def _build_abholung_payload(
+    day: date,
+    proxy_id: int | None,
+    alternate: str | None,
+    comment: str | None,
+    arrive: str | None,
+    leave: str | None,
+) -> dict[str, Any]:
+    """PickupOverride body (legacy API form, see section comment above)."""
+    return {
+        "Type": ABHOLUNG_OVERRIDE_TYPE,
+        "DayOfTheWeek": (day.weekday() + 1) % 7,  # Sunday=0 (ASSUMPTION)
+        "Arrive": f"{day.isoformat()}T{arrive}:00" if arrive else None,
+        "Leave": f"{day.isoformat()}T{leave}:00" if leave else None,
+        "ProxyId": proxy_id,
+        "BusName": None,
+        "Alternate": alternate,
+        "Comment": comment,
+    }
+
+
+def _format_abholung_notification(
+    preview: dict[str, Any],
+    child_name: str | None,
+    child_id: int,
+    day: date,
+    person: str | None,
+) -> str:
+    # The ProxyId is resolved internally and never shown; everything else
+    # of the body is shown exactly as built.
+    body = dict(preview["body"])
+    if body.get("ProxyId") is not None:
+        body["ProxyId"] = "<aus Abholperson aufgelöst, nicht angezeigt>"
+    return "\n".join(
+        [
+            "**⚠️ DRY RUN – es wurde NICHTS an die echte LKOS-Kita-API gesendet.**",
+            "",
+            f"Kind: {child_name or 'unbekannt'} (UserId {child_id})",
+            f"Datum: {day.isoformat()}",
+            f"Abholperson: {person or '–'}",
+            "",
+            f"`{preview['method']} {preview['url']}`",
+            "",
+            "**Headers:**",
+            "```",
+            _json.dumps(_redact_headers(preview["headers"]), indent=2, ensure_ascii=False),
+            "```",
+            "",
+            "**Body (PickupOverride, Alt-API-Form):**",
+            "```",
+            _json.dumps(body, indent=2, ensure_ascii=False),
+            "```",
+            "",
+            "**Nicht live bestätigt:** Der Body ist aus der statischen "
+            "App-Analyse abgeleitet. Die aktuelle App nutzt stattdessen ein "
+            "Server-Formular (attendanceForm / saveAttendanceForm, Multipart), "
+            "dessen Feldnamen unbekannt sind. Annahmen: Type=Pickup, "
+            "DayOfTheWeek mit Sonntag=0, Arrive/Leave tragen das Datum. Für "
+            "einen echten Versand ist ein HAR-Mitschnitt nötig.",
+        ]
+    )
+
+
+async def _async_perform_abholung_dry_run(
+    hass: "HomeAssistant",
+    entry: Any,
+    coordinator: Any,
+    child_id: int,
+    child_name: str | None,
+    day: date,
+    person: str | None,
+    alternate: str | None,
+    comment: str | None,
+    arrive: str | None,
+    leave: str | None,
+) -> None:
+    """Shared validation + dry run for the Abholung button and the service.
+
+    Raises ServiceValidationError (German text) before anything is built;
+    the caller keeps its inputs in that case.
+    """
+    today = _today()
+    if day < today:
+        raise ServiceValidationError(
+            "Das Datum der Abholung liegt in der Vergangenheit."
+        )
+    if day > today + timedelta(days=ABHOLUNG_MAX_FUTURE_DAYS):
+        raise ServiceValidationError(
+            f"Das Datum der Abholung liegt mehr als {ABHOLUNG_MAX_FUTURE_DAYS} "
+            "Tage in der Zukunft."
+        )
+
+    person = _clean(person)
+    if person == ABHOLUNG_NO_PERSON:
+        person = None
+    alternate = _clean(alternate)
+    comment = _clean(comment)
+    if person is None and alternate is None:
+        raise ServiceValidationError(
+            "Bitte eine Abholperson auswählen oder einen Freitext "
+            "(abweichende Person) angeben."
+        )
+    if person is not None and alternate is not None:
+        raise ServiceValidationError(
+            "Bitte entweder eine Abholperson oder einen Freitext angeben, "
+            "nicht beides."
+        )
+
+    arrive = _parse_hhmm(arrive, "Ankunft")
+    leave = _parse_hhmm(leave, "Abholzeit")
+    if arrive and leave and leave < arrive:
+        raise ServiceValidationError("Die Abholzeit darf nicht vor der Ankunft liegen.")
+
+    proxy_id: int | None = None
+    if person is not None:
+        getter = getattr(coordinator, "cached_pickup_persons", None)
+        proxy_id = pickup_person_ids(getter() if getter else None).get(person)
+        if proxy_id is None:
+            raise ServiceValidationError(
+                f"Die Abholperson '{person}' steht nicht in der aktuellen "
+                "Abholpersonen-Liste. Bitte neu auswählen oder den Freitext nutzen."
+            )
+
+    payload = _build_abholung_payload(day, proxy_id, alternate, comment, arrive, leave)
+
+    # DRY RUN: only assembles the request, never sends it (see section comment).
+    preview = coordinator.client.build_request_preview(
+        "POST", f"/users/{child_id}/schedule/overrides", json_body=payload
+    )
+
+    _LOGGER.info(
+        "abholung_dry_run DRY RUN (nichts gesendet): %s %s UserId=%s",
+        preview["method"],
+        preview["url"],
+        child_id,
+    )
+
+    _notify_create(
+        hass,
+        _format_abholung_notification(preview, child_name, child_id, day, person),
+        title="LKOS Kita – Abholung (DRY RUN, nichts gesendet)",
+        notification_id=f"lkos_kita_abholung_dry_run_{entry.entry_id}_{child_id}",
+    )
+
+
+async def async_abholung_dry_run_for_identifier(
+    hass: "HomeAssistant",
+    entry_id: str,
+    device_identifier: str,
+    *,
+    day: date,
+    person: str | None,
+    alternate: str | None,
+    comment: str | None,
+    arrive: str | None,
+    leave: str | None,
+) -> None:
+    """Entry point for button.py (own device identifier, no registry lookup)."""
+    entry, coordinator, child_id, child_name = await _resolve_target_by_identifier(
+        hass, entry_id, device_identifier
+    )
+    await _async_perform_abholung_dry_run(
+        hass, entry, coordinator, child_id, child_name,
+        day, person, alternate, comment, arrive, leave,
+    )
+
+
+async def _async_handle_abholung_dry_run(call: "ServiceCall") -> None:
+    data = call.data
+    try:
+        day = date.fromisoformat(data[ATTR_DATE])
+    except (KeyError, ValueError) as err:
+        raise ServiceValidationError(
+            f"Ungültiges date (erwartet YYYY-MM-DD): {err}"
+        ) from err
+
+    entry, coordinator, child_id, child_name = await _resolve_target(
+        call.hass, data[ATTR_DEVICE_ID]
+    )
+    await _async_perform_abholung_dry_run(
+        call.hass, entry, coordinator, child_id, child_name,
+        day,
+        data.get(ATTR_PERSON),
+        data.get(ATTR_ALTERNATE),
+        data.get(ATTR_COMMENT),
+        data.get(ATTR_ARRIVE),
+        data.get(ATTR_LEAVE),
+    )
+
+
 def async_setup_services(hass: "HomeAssistant") -> None:
     """Register this integration's hass-wide services exactly once.
 
@@ -428,4 +692,10 @@ def async_setup_services(hass: "HomeAssistant") -> None:
         SERVICE_KRANKMELDUNG_DRY_RUN,
         _async_handle_krankmeldung_dry_run,
         schema=SERVICE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ABHOLUNG_DRY_RUN,
+        _async_handle_abholung_dry_run,
+        schema=ABHOLUNG_SERVICE_SCHEMA,
     )

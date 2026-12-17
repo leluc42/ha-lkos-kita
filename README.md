@@ -43,6 +43,7 @@ Kalendertermine als HA-Entities ab.
 - [Was beim ersten echten Setup noch zu verifizieren ist](#was-beim-ersten-echten-setup-noch-zu-verifizieren-ist)
 - [Icon / Logo](#icon--logo)
 - [Experimentelle Krankmeldung (Dry-Run)](#experimentelle-krankmeldung-dry-run)
+- [Experimentelle abweichende Abholung (Dry-Run)](#experimentelle-abweichende-abholung-dry-run)
   - [Zwei Bedienwege](#zwei-bedienwege)
 - [Breaking Changes / Migration-Hinweise](#breaking-changes--migration-hinweise)
 - [Entwicklung / Tests](#entwicklung--tests)
@@ -390,6 +391,38 @@ beide senden garantiert nichts an die echte API:
    Alle fünf Helfer-Entities überleben einen HA-Neustart (RestoreEntity) -
    einmal ausgefüllt, muss nach einem Neustart nichts neu eingetippt
    werden.
+
+## Experimentelle abweichende Abholung (Dry-Run)
+
+> ⚠️ **NUR DRY-RUN, NICHT LIVE BESTÄTIGT — es wird NICHTS an die echte API gesendet.**
+
+Seit Version 0.32.0 lässt sich eine abweichende Abholung für **einen einzelnen
+Tag** vorbereiten: Der Service `lkos_kita.abholung_dry_run` und der Button
+**Abholung melden** bauen den Request und zeigen ihn nur in einer
+`persistent_notification` mit „DRY RUN“ im Titel an. Es gibt keinen Code-Pfad,
+der etwas sendet.
+
+**Bedienung (Geräteseite des Kindes):** `date` **Abholung Datum** (Standard
+heute), `select` **Abholung Person** (Namen aus dem Sensor Abholpersonen plus
+„keine Auswahl“), `text` **Abholung Freitext** (abweichende Person ohne
+Eintrag in der Liste), **Abholung Kommentar**, **Abholung Ankunft** und
+**Abholung Abholzeit** (optional, `HH:MM`) und der Button **Abholung melden**.
+Geprüft wird (Button und Service gleich): Datum heute bis 60 Tage voraus,
+genau eines von Abholperson/Freitext, Zeiten leer oder `HH:MM`, Abholzeit nicht
+vor Ankunft. Nach Erfolg setzen sich alle Helfer zurück, bei einem Fehler
+bleiben die Eingaben erhalten. Ist die Abholpersonen-Liste nicht abrufbar,
+funktioniert weiterhin der Freitext.
+
+**Warum nicht live bestätigt:** Der gebaute Request (`POST
+/users/{UserId}/schedule/overrides`, JSON `Type`, `DayOfTheWeek`, `Arrive`,
+`Leave`, `ProxyId`, `BusName`, `Alternate`, `Comment`) ist aus der statischen
+App-Analyse der **alten** API abgeleitet. Die **aktuelle App** nutzt ein
+**Server-Formular** (`GET .../schedule/attendanceForm?actionType=Override`,
+dann Multipart-`POST users/schedule/saveAttendanceForm`), dessen Feldnamen
+unbekannt sind. Außerdem sind `Type=Pickup`, `DayOfTheWeek` (Sonntag=0) und
+das Tragen des Datums in `Arrive`/`Leave` **Annahmen**. Für einen echten
+Versand ist ein HAR-Mitschnitt der App beim Anlegen einer abweichenden
+Abholung nötig. Details: `docs/recon/lkos-kita-pickup-recon.md`.
 
 ## Breaking Changes / Migration-Hinweise
 

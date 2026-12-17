@@ -19,12 +19,15 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_USERNAME
 from .coordinator import LkosKitaConfigEntry
-from .entity import HELPER_BIS, HELPER_VON, register_krankmeldung_helper, resolve_child_device_context
+from .entity import HELPER_ABHOLUNG_DATUM, HELPER_BIS, HELPER_VON, register_krankmeldung_helper, resolve_child_device_context
 
 _LOGGER = logging.getLogger(__name__)
 
 VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Abwesend von")
 BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Abwesend bis")
+ABHOLUNG_DATUM_DESCRIPTION = DateEntityDescription(
+    key="abholung_datum", name="Abholung Datum", icon="mdi:calendar-account"
+)
 
 
 async def async_setup_entry(
@@ -49,6 +52,11 @@ async def async_setup_entry(
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungVonDate(hass, entry.entry_id, username, child=child))
             entities.append(LkosKitaKrankmeldungBisDate(hass, entry.entry_id, username, child=child))
+        entities.append(
+            LkosKitaAbholungDatumDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+        )
+        for child in children[1:]:
+            entities.append(LkosKitaAbholungDatumDate(hass, entry.entry_id, username, child=child))
 
     async_add_entities(entities)
 
@@ -143,4 +151,18 @@ class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):
     entity_description = BIS_DESCRIPTION
     _helper_kind = HELPER_BIS
     _default_offset_days = 1
+    _restore_last_value = False
+
+
+class LkosKitaAbholungDatumDate(_LkosKitaKrankmeldungDateBase):
+    """date.<kind>_abholung_datum. Always today by default; never restored.
+
+    Reuses the Krankmeldung date plumbing (dt_util.now() default, midnight
+    reset at 00:00:05, helper registry) with its own description/kind.
+    """
+
+    entity_description = ABHOLUNG_DATUM_DESCRIPTION
+    _attr_translation_key = "abholung_datum"
+    _attr_icon = "mdi:calendar-account"
+    _helper_kind = HELPER_ABHOLUNG_DATUM
     _restore_last_value = False

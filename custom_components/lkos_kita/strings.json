@@ -67,6 +67,12 @@
           "Covid-19 Quarantäne": "Covid-19 Quarantine",
           "Augenentzündung": "Eye Infection"
         }
+      },
+      "abholung_person": {
+        "name": "Pickup person",
+        "state": {
+          "keine Auswahl": "No selection"
+        }
       }
     },
     "date": {
@@ -75,16 +81,34 @@
       },
       "krankmeldung_bis": {
         "name": "Abwesend bis"
+      },
+      "abholung_datum": {
+        "name": "Pickup date"
       }
     },
     "text": {
       "krankmeldung_kommentar": {
         "name": "Abwesenheitskommentar"
+      },
+      "abholung_freitext": {
+        "name": "Pickup free text"
+      },
+      "abholung_kommentar": {
+        "name": "Pickup comment"
+      },
+      "abholung_ankunft": {
+        "name": "Pickup arrival"
+      },
+      "abholung_abholzeit": {
+        "name": "Pickup time"
       }
     },
     "button": {
       "krankmeldung_dry_run_senden": {
         "name": "Abwesenheit melden"
+      },
+      "abholung_dry_run_senden": {
+        "name": "Report pickup"
       }
     },
     "sensor": {

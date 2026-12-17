@@ -22,6 +22,13 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .const import CONF_USERNAME
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
+    ABHOLUNG_HELPER_KINDS,
+    HELPER_ABHOLUNG_ABHOLZEIT,
+    HELPER_ABHOLUNG_ANKUNFT,
+    HELPER_ABHOLUNG_DATUM,
+    HELPER_ABHOLUNG_FREITEXT,
+    HELPER_ABHOLUNG_KOMMENTAR,
+    HELPER_ABHOLUNG_PERSON,
     HELPER_BIS,
     HELPER_GRUND,
     HELPER_KOMMENTAR,
@@ -30,7 +37,11 @@ from .entity import (
     get_krankmeldung_helpers,
     resolve_child_device_context,
 )
-from .services import async_krankmeldung_dry_run_for_identifier
+from .const import ABHOLUNG_NO_PERSON
+from .services import (
+    async_abholung_dry_run_for_identifier,
+    async_krankmeldung_dry_run_for_identifier,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +49,11 @@ SEND_DESCRIPTION = ButtonEntityDescription(
     key="krankmeldung_dry_run_senden",
     name="Abwesenheit melden",
     icon="mdi:send-clock-outline",
+)
+ABHOLUNG_BUTTON_DESCRIPTION = ButtonEntityDescription(
+    key="abholung_dry_run_senden",
+    name="Abholung melden",
+    icon="mdi:account-arrow-left",
 )
 
 
@@ -59,6 +75,11 @@ async def async_setup_entry(
         )
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, child=child))
+        entities.append(
+            LkosKitaAbholungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name)
+        )
+        for child in children[1:]:
+            entities.append(LkosKitaAbholungDryRunButton(entry.entry_id, username, child=child))
 
     async_add_entities(entities)
 
@@ -131,3 +152,56 @@ class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity):
         # values for correction): put all five helpers back to their defaults.
         for entity in (typ_entity, grund_entity, von_entity, bis_entity, kommentar_entity):
             await entity.async_reset_to_default()
+
+
+class LkosKitaAbholungDryRunButton(ButtonEntity):
+    """button.<kind>_abholung_dry_run_senden ("Abholung melden") - DRY RUN only.
+
+    Reads the six sibling Abholung helpers' current values and runs the
+    same shared logic as the ``lkos_kita.abholung_dry_run`` service.
+    Success resets all six helpers; a ServiceValidationError keeps them.
+    """
+
+    _attr_has_entity_name = True
+    entity_description = ABHOLUNG_BUTTON_DESCRIPTION
+    _attr_translation_key = "abholung_dry_run_senden"
+
+    def __init__(
+        self,
+        entry_id: str,
+        username: str,
+        child: dict[str, Any] | None = None,
+        legacy_child_name: str | None = None,
+    ) -> None:
+        device_identifier, device_info, _child_id = resolve_child_device_context(
+            entry_id, username, child=child, legacy_child_name=legacy_child_name
+        )
+        self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
+        self._attr_device_info = device_info
+        self._entry_id = entry_id
+        self._device_identifier = device_identifier
+
+    async def async_press(self) -> None:
+        helpers = get_krankmeldung_helpers(self.hass, self._entry_id, self._device_identifier)
+        missing = [kind for kind in ABHOLUNG_HELPER_KINDS if kind not in helpers]
+        if missing:
+            raise ServiceValidationError(
+                "Abholung-Helfer-Entities fehlen (noch nicht geladen?): "
+                f"{', '.join(missing)}"
+            )
+
+        person = helpers[HELPER_ABHOLUNG_PERSON].current_option
+        await async_abholung_dry_run_for_identifier(
+            self.hass,
+            self._entry_id,
+            self._device_identifier,
+            day=helpers[HELPER_ABHOLUNG_DATUM].native_value,
+            person=None if person == ABHOLUNG_NO_PERSON else person,
+            alternate=helpers[HELPER_ABHOLUNG_FREITEXT].native_value or None,
+            comment=helpers[HELPER_ABHOLUNG_KOMMENTAR].native_value or None,
+            arrive=helpers[HELPER_ABHOLUNG_ANKUNFT].native_value or None,
+            leave=helpers[HELPER_ABHOLUNG_ABHOLZEIT].native_value or None,
+        )
+
+        for kind in ABHOLUNG_HELPER_KINDS:
+            await helpers[kind].async_reset_to_default()

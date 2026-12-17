@@ -2,6 +2,28 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.32.0] - 2026-12-17
+### Added
+- Abweichende Abholung für einen einzelnen Tag, **ausschließlich als
+  Dry-Run** (es wird nichts an die API gesendet): pro Kind die Helfer
+  `Abholung Datum` (Standard heute, Mitternachts-Reset), `Abholung Person`
+  (Namen aus der gecachten Abholpersonen-Liste plus „keine Auswahl“),
+  `Abholung Freitext`, `Abholung Kommentar`, `Abholung Ankunft`,
+  `Abholung Abholzeit` (HH:MM, optional) und der Button `Abholung melden`;
+  dazu der Service `lkos_kita.abholung_dry_run`. Beide Wege nutzen dieselbe
+  Validierung (Datum heute bis 60 Tage voraus, Person oder Freitext, Zeiten
+  HH:MM, Abholzeit nicht vor Ankunft) und zeigen den Request
+  (`POST /users/{id}/schedule/overrides`) in einer persistenten
+  Benachrichtigung mit „DRY RUN“ im Titel. Die ProxyId der gewählten Person
+  wird intern aufgelöst und nie angezeigt. Nach Erfolg setzen sich die Helfer
+  zurück, bei Fehlern bleiben die Eingaben. Fail-open: ohne Abholpersonen-Liste
+  bleibt der Freitext nutzbar.
+- **Nicht live bestätigt:** Der Body stammt aus der App-Analyse der alten API;
+  die aktuelle App nutzt ein Server-Formular (attendanceForm /
+  saveAttendanceForm). Annahmen: `Type=Pickup`, `DayOfTheWeek` Sonntag=0,
+  Datum über `Arrive`/`Leave`. Für echten Versand ist ein HAR-Mitschnitt nötig.
+- Krankmeldungs-Verhalten unverändert.
+
 ## [0.31.0] - 2026-12-17
 ### Added
 - Kalender: Abwesenheiten vom Typ Krankheit zeigen jetzt Grund und

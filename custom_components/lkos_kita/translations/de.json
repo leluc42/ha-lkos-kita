@@ -67,6 +67,12 @@
           "Covid-19 Quarantäne": "Covid-19 Quarantäne",
           "Augenentzündung": "Augenentzündung"
         }
+      },
+      "abholung_person": {
+        "name": "Abholung Person",
+        "state": {
+          "keine Auswahl": "keine Auswahl"
+        }
       }
     },
     "date": {
@@ -75,16 +81,34 @@
       },
       "krankmeldung_bis": {
         "name": "Abwesend bis"
+      },
+      "abholung_datum": {
+        "name": "Abholung Datum"
       }
     },
     "text": {
       "krankmeldung_kommentar": {
         "name": "Abwesenheitskommentar"
+      },
+      "abholung_freitext": {
+        "name": "Abholung Freitext"
+      },
+      "abholung_kommentar": {
+        "name": "Abholung Kommentar"
+      },
+      "abholung_ankunft": {
+        "name": "Abholung Ankunft"
+      },
+      "abholung_abholzeit": {
+        "name": "Abholung Abholzeit"
       }
     },
     "button": {
       "krankmeldung_dry_run_senden": {
         "name": "Abwesenheit melden"
+      },
+      "abholung_dry_run_senden": {
+        "name": "Abholung melden"
       }
     },
     "sensor": {

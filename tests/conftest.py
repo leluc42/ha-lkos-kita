@@ -470,6 +470,9 @@ class Entity:
     hass = None
     entity_id = None
 
+    async def async_added_to_hass(self):
+        """Real Entity has this no-op hook (mixins call super() on it)."""
+
     def async_write_ha_state(self):
         """No-op in tests; real HA pushes the new state to the state machine."""
 
