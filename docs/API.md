@@ -1,0 +1,111 @@
+# API-Aufrufe der Integration
+
+Übersicht aller HTTP-Aufrufe, die `lkos_kita` gegen die App-API der
+LK-Osnabrück-Kita-App (Assemble/Nembørn) macht oder als Dry-Run vorbereitet.
+Quelle ist `custom_components/lkos_kita/api.py`; die Herleitung steht in
+`docs/recon/`. Die API ist inoffiziell und per Reverse-Engineering ermittelt,
+sie kann sich jederzeit ändern.
+
+- Basis-URL: `https://apilkos.nemborn.com`
+- Daten sind JSON, Antworten können mit einem UTF-8-BOM beginnen
+  (der Client entfernt ihn).
+- Datums- und Zeitwerte kommen **ohne Zeitzone**; die Integration
+  interpretiert sie als lokale HA-Zeit.
+- Zugangsdaten, Tokens und Kinddaten gehören nie in Logs oder Berichte.
+  Der Client schwärzt sensible Felder in seinen Debug-Logs.
+
+Statuslegende:
+
+| Status | Bedeutung |
+|---|---|
+| live | Aufruf wurde gegen die echte API beobachtet |
+| App-Analyse | Pfad und Felder aus dem APK-Code abgeleitet, nicht live bestätigt |
+| Dry-Run | wird nur vorbereitet und angezeigt, nie gesendet |
+
+## 1. Anmeldung und Instanz
+
+| Methode | Pfad | Zweck | Status |
+|---|---|---|---|
+| POST | `/auth/logon` | Login mit Benutzername, Passwort und `InstanceGuid`; löst den 2FA-Schritt aus, wenn die Instanz nicht vertraut ist | live |
+| POST | `/auth/challengev2` | Einmalcode per SMS oder E-Mail anfordern | live |
+| PUT | `/auth/challenge` | Einmalcode einreichen, Antwort enthält `SessionToken` | live |
+| POST | `/apps/instances` | neue Geräte-Instanz registrieren | App-Analyse |
+| POST | `/users/{userId}/apps/approvals` | Instanz freigeben (Name „Home Assistant“) | App-Analyse |
+| GET | `/users/me` | Konto, Kinder, Einrichtungen, aktueller Status (`Child.State`) | live |
+
+Jeder Request trägt den Header `Assemble-Metadata` (Plattform, App-Version,
+Token). Der Sitzungstoken wird zusätzlich als Cookie und als
+`X-SessionToken` gesendet; welcher Weg der Server wirklich verlangt, ist
+nicht abschließend geklärt (siehe Modul-Docstring in `api.py`).
+
+## 2. Lesende Abrufe
+
+| Methode | Pfad | Zweck | Status |
+|---|---|---|---|
+| GET | `/calendar/calendaritems/{start}/{end}` | Kalender: Abwesenheit, Ferien, Essensplan, Tagesjournal u. a. | live |
+| GET | `/calendar/details/{itemId}/mealplan` | Essensplan eines Tages | live |
+| GET | `/calendar/details/{itemId}/diary` | Tagesjournal eines Tages | live |
+| GET | `/users/{childId}/dailymessages` | Tagesmitteilungen | live |
+| GET | `/users/{childId}/schedule/attendanceWeeks/{institutionId}` | Anwesenheit der Woche | App-Analyse |
+| GET | `/mailsunread` | Zähler ungelesener Mails | App-Analyse |
+| GET | `/users/{parentId}/bulletin?skip=&take=[&limitToUser={childId}]` | Bulletin-Feed | App-Analyse |
+| GET | `/users/{childId}/holidayperiods` | Ferien der Einrichtung | App-Analyse |
+| GET | `/users/{childId}/vacationperiods` | Urlaubszeiten | App-Analyse |
+| GET | `/institutions/{institutionId}/openinghours` | Öffnungszeiten | App-Analyse |
+| GET | `/users/{parentId}/GetPickupPersons` | hinterlegte Abholpersonen (kontoweit) | App-Analyse |
+| GET | `/users/{childId}/absence?type=Illness\|DayOff` | Abwesenheits-Historie mit Grund und Kommentar | App-Analyse |
+
+`{parentId}` ist die Id des angemeldeten Elternkontos aus `/users/me`,
+`{childId}` die Id des Kindes.
+
+Hinweise zu den Antworten:
+
+- Der Kalender liefert je Tag einen Wrapper mit `CalendarItems`; die
+  Integration entpackt das rekursiv (`flatten_calendar_items`).
+- Das Absence-Item im Kalender enthält **keinen** Grund und keinen Kommentar.
+  Beides kommt nur aus der Absence-Historie und wird dem Kalender-Eintrag
+  über die Id oder, ersatzweise, über Typ, Datum und Kind zugeordnet.
+- `Child.State` entspricht dem Enum `StatusType`: `Unknown`, `CheckedIn`,
+  `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`.
+  Live beobachtet wurde bisher nur `CheckedIn`.
+
+## 3. Schreibende Aufrufe (nur Dry-Run)
+
+Es wird **nichts** an die API gesendet. Der Client baut die Anfrage mit
+`build_request_preview` und zeigt sie als persistente Benachrichtigung
+(„DRY RUN“ im Titel).
+
+| Methode | Pfad | Körper | Auslöser |
+|---|---|---|---|
+| POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId`, `FirstAbsentDay`, `LastAbsentDay`, `Comment`, `Cause` (nur bei `Illness`) | Button „Abwesenheit melden“, Service `lkos_kita.krankmeldung_dry_run` |
+| POST | `/users/{childId}/schedule/overrides` | `Type`, `DayOfTheWeek`, `Arrive`, `Leave`, `ProxyId`, `BusName`, `Alternate`, `Comment` | Button „Abholung melden“, Service `lkos_kita.abholung_dry_run` |
+
+Offen für den echten Versand: Die aktuelle App nutzt für Abholung ein
+serverdefiniertes Formular (`GET users/{child}/schedule/attendanceForm`,
+dann Multipart-`POST users/schedule/saveAttendanceForm`), dessen Feldnamen
+unbekannt sind. Für einen echten Versand ist ein HAR-Mitschnitt der App
+nötig. Werte wie `Type` und `DayOfTheWeek` des Abholungs-Dry-Runs sind
+Annahmen.
+
+## 4. In der App vorhanden, hier nicht genutzt
+
+Aus der Recon bekannt, aber nicht angebunden:
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| POST | `/users/{childId}/nemtjekind/checkin` und `/checkout` (Query `institutionid`) | Ein- und Auschecken, ohne Körper |
+| GET | `/users/{childId}/status` | Anwesenheitsstatus (`StatusType`) |
+| GET | `/users/{id}/schedule`, `/schedule/overrides`, `/schedule/weeks` | Betreuungsplan |
+| POST | `/users/schedule/updateAttendanceForm`, `/cancelAttendance` | Anwesenheit ändern oder stornieren |
+| GET/POST | `/mails`, `/users/{id}/notification` | Mails und Benachrichtigungen |
+| GET | `/users/{id}/gallery` und Media-Endpunkte | Galerie (bewusst ausgeklammert) |
+
+Die vollständige Endpunktliste steht in
+`docs/recon/lkos-kita-api-recon-decompiled.md`, die Lücken-Analyse in
+`docs/recon/lkos-kita-apk-gaps-recon.md` und
+`docs/recon/lkos-kita-pickup-recon.md`.
+
+## 5. Pflege
+
+Neue Aufrufe in `api.py` bitte hier in der passenden Tabelle ergänzen,
+mit Status (live, App-Analyse oder Dry-Run).
