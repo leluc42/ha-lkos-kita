@@ -53,6 +53,7 @@ Device Class.
 | Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
 | Gesamt Tagesmitteilungen (alle Kinder) | `total_daily_messages` | Summe | – | `0` |
 | Anzahl eingecheckter Kinder | `checked_in_children_count` | Zahl (Einheit `Kinder`) | – | `0` |
+| Postfach | `mailbox` | Zahl ungelesener Mails (nicht live bestätigt) | `total`, `unread_source`, `mails` (Betreff, Datum, `read`, Kürzel) | `unknown`, `{}` |
 
 Verfügbarkeit: `available` ist wahr, wenn der Coordinator seinen letzten Poll
 erfolgreich abgeschlossen hat und `coordinator.data` nicht `None` ist.

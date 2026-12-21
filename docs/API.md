@@ -52,6 +52,7 @@ nicht abschließend geklärt (siehe Modul-Docstring in `api.py`).
 | GET | `/users/{childId}/dailymessages` | Tagesmitteilungen | live |
 | GET | `/users/{childId}/schedule/attendanceWeeks/{institutionId}` | Anwesenheit der Woche | App-Analyse |
 | GET | `/mailsunread` | Zähler ungelesener Mails | App-Analyse |
+| GET | `/mails` | interne Mails (Liste), nur lesend; Struktur **nicht live bestätigt** (Felder defensiv gelesen) | App-Analyse |
 | GET | `/users/{parentId}/bulletin?skip=&take=[&limitToUser={childId}]` | Bulletin-Feed | App-Analyse |
 | GET | `/users/{childId}/holidayperiods` | Ferien der Einrichtung | App-Analyse |
 | GET | `/users/{childId}/vacationperiods` | Urlaubszeiten | App-Analyse |

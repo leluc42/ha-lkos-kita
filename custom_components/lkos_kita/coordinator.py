@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
+from .mails import describe_structure
 from .checkin import earliest_checkin_time, latest_checkout_time
 from .const import (
     CONF_SESSION_TOKEN,
@@ -31,6 +32,8 @@ SLOW_TTL_SECONDS = 3600
 SLOW_RETRY_SECONDS = 600
 # Absence history (Cause/Comment for calendar events) is refreshed more often.
 ABSENCE_HISTORY_TTL_SECONDS = 900
+# Mailbox list: at most once per poll interval (fallback when unknown).
+MAIL_TTL_SECONDS = 900
 
 type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]
 
@@ -303,6 +306,25 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         cache[key] = (now + ttl, value)
         return value
 
+    async def _fetch_mailbox(self) -> Any:
+        """GET /mails, strictly fail-open, cached for one poll interval.
+
+        Account-level. Logs only the response structure (type, length, key
+        names of the first entry) at DEBUG, never contents. Structure NOT
+        live-confirmed.
+        """
+
+        async def _get() -> Any:
+            raw = await self.client.get_mails()
+            _LOGGER.debug("Mails response structure: %s", describe_structure(raw))
+            return raw
+
+        ttl = getattr(self, "_mail_ttl", None)
+        if not isinstance(ttl, (int, float)) or ttl <= 0:
+            interval = getattr(self, "update_interval", None)
+            ttl = max(interval.total_seconds() - 5, 1) if interval else MAIL_TTL_SECONDS
+        return await self._cached_slow("mails", _get, ttl=ttl)
+
     async def _fetch_holidays(self, child_id: int) -> dict[str, Any]:
         """Holiday + vacation periods of one child, fail-open, cached 1 h."""
 
@@ -412,6 +434,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             mealplan, diary, calendar_items = await self._fetch_mealplan_and_diary(today)
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
+            mailbox = await self._fetch_mailbox()
             children_data = await self._fetch_all_children_data(today, calendar_items)
         except LkosKitaAuthError as err:
             # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
@@ -428,6 +451,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self._ensure_children()
                 mealplan, diary, calendar_items = await self._fetch_mealplan_and_diary(today)
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
+                mailbox = await self._fetch_mailbox()
                 children_data = await self._fetch_all_children_data(today, calendar_items)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err
@@ -451,6 +475,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "diary": diary,
             "daily_messages": legacy_data.get("daily_messages"),
             "unread_mail": unread_mail,
+            "mailbox": mailbox,
             "attendance_state": legacy_data.get("attendance_state"),
             "attendance_detail": legacy_data.get("attendance_detail"),
             "journal": legacy_data.get("journal"),

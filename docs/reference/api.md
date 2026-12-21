@@ -89,7 +89,7 @@ Bodies aus. Geschwärzt werden rekursiv (Dicts/Listen) die Schlüssel aus
 `_SENSITIVE_FIELDS` (u. a. `password`, `token`, `username`, `name`,
 `displayname`, `mobilephone`, `phone`, `email`, `profileimageurl`) sowie
 Schlüssel, die auf `name` enden oder `phone`, `mail`, `address`, `street`,
-`zip`, `postal`, `city`, `mobile`, `contact` enthalten (`_is_sensitive_key`,
+`zip`, `postal`, `city`, `mobile`, `contact`, `subject`, `body`, `sender`, `recipient` enthalten (`_is_sensitive_key`,
 ohne Beachtung der Groß-/Kleinschreibung).
 
 ## 3. Auth-Abfolge
@@ -156,6 +156,7 @@ reicht den Wert unverändert als String durch (`extract_child_state`).
 | GET | `/calendar/details/{itemId}/diary` | – | Einzel-Item mit `Title`, Textfeldern (`Content`, `Text`, `Teaser`, …), `Media`/`Attachments`, `Recipients` | `{itemId}` aus einem Item mit `ItemType == "Diary"`. Kontoweit. | `get_diary` | `_fetch_mealplan_and_diary` | live (Pfad); Antwortfelder App-Analyse |
 | GET | `/users/{childId}/dailymessages` | – | Liste von `DailyMessage`: `Date`, `Message`, `UserId` (Absender), `InstitutionId`; ein Lesestatus-Feld ist nicht belegt | Mit der Eltern-Id statt der Kind-Id liefert die API 403 (live) | `get_daily_messages` | `_fetch_daily_messages` | live (Pfad und 403); Einträge nie vollständig inspiziert |
 | GET | `/users/{childId}/schedule/attendanceWeeks/{institutionId}` | – | Struktur unbekannt; gesucht wird ein beliebig tief verschachteltes Objekt mit `Date`/`date` = heutiges Datum (`find_attendance_day`) | 403/404 gelten als nicht fatal | `get_attendance_weeks` | `_fetch_attendance_detail` | App-Analyse |
+| GET | `/mails` | – | Liste (Struktur nicht bestätigt; Kandidaten `Subject`/`Title`, `Created`/`Date`, `IsRead`/`Opened`) | kontoweit | `get_mails` | `_fetch_mailbox` (Cache = Poll-Intervall, fail-open) | nicht live bestätigt |
 | GET | `/mailsunread` | – | `Count`/`count` oder reine Zahl (Form nicht bestätigt) | kontoweit | `get_unread_mail_count` | `_async_update_data` | App-Analyse |
 | GET | `/users/{parentId}/bulletin?skip=&take=[&limitToUser={childId}]` | `skip` (Standard 0), `take` (Standard 10), `limitToUser` (nur mit Kind) – im Pfadstring, nicht als `params` | Liste von Feed-Items: `Type`, `Title`, `Teaser`, `PublishDate`, `IsRead` | Der Coordinator ruft mit `child_id` und den Standardwerten auf | `get_bulletin` | `_fetch_bulletin` | App-Analyse |
 | GET | `/users/{childId}/holidayperiods` | – | `HolidayPeriod[]`: `Id`, `Name`, `HolidayStart`, `HolidayEnd`, `Deadline`, `ShowFrom`, `IsComplete` | | `get_holiday_periods` | `_fetch_holidays` | App-Analyse |
@@ -235,7 +236,7 @@ einstellbar 5 bis 240 Minuten) setzt der Reihe nach ab:
    (`_ensure_children`, einmalig solange Kinder bekannt sind).
 2. `GET /calendar/calendaritems/{heute}/{heute}`; falls Items vorhanden:
    `mealplan` und `diary`.
-3. `GET /mailsunread`.
+3. `GET /mailsunread`, danach `GET /mails` (`_fetch_mailbox`, höchstens einmal pro Poll-Intervall, fail-open).
 4. `GET /users/me` (aktueller `Child.State`).
 5. Je Kind: `dailymessages`; `attendanceWeeks` (nur mit Einrichtungs-Id);
    `bulletin`; `holidayperiods` und `vacationperiods` (Cache 1 Stunde);

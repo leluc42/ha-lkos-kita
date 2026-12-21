@@ -30,7 +30,7 @@ Anzeigename.
 - [`config_flow.py`](#config_flowpy)
 - [`entity.py`](#entitypy)
 - [`common.py`](#commonpy)
-- [Logikmodule: `absences.py`, `bulletin.py`, `holidays.py`, `openinghours.py`, `pickups.py`](#logikmodule)
+- [Logikmodule: `absences.py`, `bulletin.py`, `holidays.py`, `mails.py`, `openinghours.py`, `pickups.py`](#logikmodule)
 - [`sensor.py`](#sensorpy)
 - [`calendar.py`](#calendarpy)
 - [`select.py`](#selectpy)
@@ -190,6 +190,7 @@ Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
 | `get_bulletin(user_id: int, child_id: int \| None = None, skip: int = 0, take: int = 10)` | Eltern-Id, optional Kind-Id für `limitToUser`, Paging | Liste von Feed-Items | `_fetch_bulletin` |
 | `get_attendance_weeks(child_id: int, institution_id: int)` | | unbekannte Struktur | `_fetch_attendance_detail` |
 | `get_unread_mail_count()` | – | Dict/Zahl | `_async_update_data` |
+| `get_mails()` | – | Liste (Struktur nicht live bestätigt) | `_fetch_mailbox` |
 | `get_holiday_periods(child_id: int)` | | `HolidayPeriod[]` | `_fetch_holidays` |
 | `get_vacation_periods(child_id: int)` | | `VacationPeriodWrapper[]` | `_fetch_holidays` |
 | `get_opening_hours(institution_id: int)` | | Dict | `_fetch_opening_hours` |
@@ -253,6 +254,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_cached_slow(key, fetch, ttl=SLOW_TTL_SECONDS)` | generischer Cache mit fail-open und Retry (siehe [variables.md](variables.md#cache-und-fail-open-regeln)); `fetch` ist eine Null-Argument-Coroutinefunktion |
 | `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
+| `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
 | `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
 | `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
 | `async_fetch_absence_history(child_id, absence_type)` | Abwesenheits-Historie, 15 Minuten Cache, fail-open. Aufrufer: `LkosKitaCalendar._with_absence_details` |
@@ -424,6 +426,20 @@ Abwesenheits-Historie.
 - Private Helfer: `_hhmm` (extrahiert `H:MM`, prüft 0–23/0–59),
   `_day_text`, `_window`.
 
+### `mails.py`
+
+Struktur der `/mails`-Antwort **nicht live bestätigt**; Schlüssel werden
+case-insensitiv und mit mehreren Kandidaten gelesen.
+
+- `summarize_mailbox(raw, unread_fallback=None) -> dict | None`: `None` ohne
+  erkennbare Liste (Liste oder Dict mit `Mails`/`Items`/…); sonst `unread`,
+  `unread_source` (`list`, wenn ein Gelesen-Feld erkannt wurde, sonst
+  `mailsunread`), `total` und `mails` (neueste 5: `subject`, `date`, `read`,
+  `sender` nur als Kürzel). Nie Body, Ids oder Namen.
+- `unread_count_from(raw) -> int | None`: Zähler aus `/mailsunread`.
+- `describe_structure(raw) -> dict`: Typ, Länge, Schlüsselnamen des ersten
+  Eintrags (DEBUG-Log, keine Inhalte).
+
 ### `pickups.py`
 
 - `_field(entry, key)`: Schlüsselzugriff ohne Beachtung der Groß-/Kleinschreibung
@@ -488,6 +504,13 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
 | `LkosKitaOpenNowBinarySensor` (`binary_sensor.py`) | `_state()` | `compute_open_now(opening_hours, dt_util.now())`; Fehler -> `None`; `is_on`, Attribute `next_open`/`next_close` |
 | `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons` |
+
+### `class LkosKitaMailboxSensor(LkosKitaAggregateSensor)`
+
+Sensor `mailbox` („Postfach“, `translation_key` `mailbox`) auf dem
+Konto-Gerät; `unique_id` `{entry_id}_aggregate_mailbox`. Zustand = Zahl
+ungelesener Mails (`summarize_mailbox`, sonst `/mailsunread`), Attribute
+`total`, `unread_source`, `mails`. Nicht live bestätigt.
 
 ### `class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEntity)`
 

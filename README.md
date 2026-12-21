@@ -96,6 +96,7 @@ aktiven Kinder zusammen, auch schon sinnvoll bei nur einem Kind:
 | `active_children_count` ("Anzahl aktiver Kinder") | Anzahl der aktuell aktiven (nicht-archivierten) Kinder im Account. | 0.6.0 |
 | `total_daily_messages` ("Gesamt Tagesmitteilungen (alle Kinder)") | Summe aller Tagesmitteilungen über alle Kinder hinweg. | 0.6.0 |
 | `checked_in_children_count` ("Anzahl eingecheckter Kinder") | Anzahl der Kinder, die aktuell eingecheckt sind. | 0.6.0 |
+| `mailbox` ("Postfach") | Kontoweit: Anzahl ungelesener interner Mails (`GET /mails`, sonst `/mailsunread`). Attribute `total`, `unread_source` und `mails` = die letzten 5 mit Betreff, Datum, `read` und ggf. Kürzel des Absenders – nie der Inhalt. Struktur der Antwort **nicht live bestätigt** (Felder werden defensiv gelesen); Abruf höchstens einmal pro Poll-Intervall, fail-open. | 0.38.0 |
 
 `mealplan_today`/`diary_today`/`essensplan_text`/`tagesbericht_text` sind
 inhaltlich account-weit identisch (die zugrunde liegende API kennt für

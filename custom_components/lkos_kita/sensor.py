@@ -15,6 +15,7 @@ from .const import CONF_USERNAME, DOMAIN
 from .bulletin import summarize_bulletin
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
+from .mails import summarize_mailbox, unread_count_from
 from .pickups import summarize_pickup_persons
 from .common import local_today
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
@@ -144,6 +145,14 @@ PICKUP_PERSONS_DESCRIPTION = SensorEntityDescription(
     translation_key="pickup_persons",
 )
 
+# Account-level Postfach sensor (GET /mails; structure NOT live-confirmed).
+MAILBOX_DESCRIPTION = SensorEntityDescription(
+    key="mailbox",
+    name="Postfach",
+    icon="mdi:email-multiple-outline",
+    translation_key="mailbox",
+)
+
 # States of Child.State (from /users/me) that count as "present" for icon
 # purposes. "CheckedIn" is the only value live-observed so far. "Sleeping"
 # is included because the official app treats it like CheckedIn (recon:
@@ -261,6 +270,7 @@ async def async_setup_entry(
             LkosKitaAggregateSensor(coordinator, description, entry.entry_id)
             for description in AGGREGATE_SENSOR_DESCRIPTIONS
         )
+        entities.append(LkosKitaMailboxSensor(coordinator, MAILBOX_DESCRIPTION, entry.entry_id))
 
     async_add_entities(entities)
 
@@ -812,6 +822,40 @@ class LkosKitaAggregateSensor(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
                 if child_data.get("attendance_state") in _PRESENT_STATES
             )
         return None
+
+
+class LkosKitaMailboxSensor(LkosKitaAggregateSensor):
+    """Account-level Postfach: state = unread mails, attributes = newest 5.
+
+    Source ``GET /mails`` (structure NOT live-confirmed, read defensively in
+    mails.py), unread count from the list when a read flag is recognisable,
+    otherwise from ``/mailsunread``. Attributes: ``total``, ``unread_source``
+    and ``mails`` (subject, date, read, sender initials if present) - never
+    mail bodies. Lives on the account-level device like the aggregates.
+    """
+
+    def _summary(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        return summarize_mailbox(data.get("mailbox"), unread_fallback=data.get("unread_mail"))
+
+    @property
+    def native_value(self) -> Any:
+        summary = self._summary()
+        if summary is not None:
+            return summary["unread"]
+        data = self.coordinator.data or {}
+        return unread_count_from(data.get("unread_mail"))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        if summary is None:
+            return {}
+        return {
+            "total": summary["total"],
+            "unread_source": summary["unread_source"],
+            "mails": summary["mails"],
+        }
 
 
 # Weekday field-name prefixes used by the mealplan payload (index 0 =

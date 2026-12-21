@@ -124,6 +124,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── bulletin.py                    # Bulletin-Zusammenfassung
 │   ├── holidays.py                    # Ferien/Urlaubszeiten-Zusammenfassung
 │   ├── openinghours.py                # Öffnungszeiten-Zusammenfassung
+│   ├── mails.py                       # Postfach-Zusammenfassung (GET /mails)
 │   ├── pickups.py                     # Abholpersonen (nur Namen), Name → ProxyId
 │   ├── sensor.py                      # Sensor-Plattform
 │   ├── calendar.py                    # Kalender-Plattform
@@ -163,7 +164,10 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_opening_hours_sensor.py   # Öffnungszeiten
     ├── test_open_now_binary_sensor.py # Kita geöffnet
     ├── test_calendar_holidays.py      # Ferien/Urlaub im Kalender
+    ├── test_mailbox_sensor.py         # Postfach
     ├── test_pickup_persons_sensor.py  # Abholpersonen
+    ├── test_pickup_persons_live_shape.py  # Abholpersonen, PascalCase-Felder
+    ├── test_redaction.py              # Log-Schwärzung
     ├── test_calendar.py               # Kalender-Entity
     ├── test_absence_details.py        # Grund/Kommentar aus der Abwesenheits-Historie
     ├── test_multichild.py             # Mehrkind-Verhalten

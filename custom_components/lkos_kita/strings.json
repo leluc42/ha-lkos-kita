@@ -140,6 +140,9 @@
       "opening_hours": {
         "name": "Öffnungszeiten"
       },
+      "mailbox": {
+        "name": "Postfach"
+      },
       "pickup_persons": {
         "name": "Abholpersonen"
       }

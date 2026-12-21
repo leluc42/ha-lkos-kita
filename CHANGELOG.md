@@ -2,6 +2,26 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.38.0] - 2026-12-21
+### Added
+- **Postfach:** Neuer kontoweiter Sensor „Postfach“ (`mailbox`) auf dem
+  Konto-Gerät. Zustand = Anzahl ungelesener interner Mails, Attribute
+  `total`, `unread_source` und `mails` (die letzten 5: Betreff, Datum, `read`,
+  Kürzel des Absenders nur wenn vorhanden – nie der Inhalt). Quelle ist der
+  lesende Abruf `GET /mails` (`api.get_mails`, fail-open, bei 4xx/Timeout kein
+  Fehler, Cache höchstens einmal pro Poll-Intervall); ohne erkennbares
+  Gelesen-Feld wird `/mailsunread` genutzt.
+- Das DEBUG-Log nennt für `/mails` nur Typ, Länge und Schlüsselnamen des
+  ersten Eintrags („Mails response structure“), damit die echte Struktur
+  erkennbar wird.
+- **Hinweis:** Die Struktur der `/mails`-Antwort ist **nicht live bestätigt**;
+  Feldnamen (Betreff, Datum, Gelesen-Flag, Kürzel) werden defensiv mit mehreren
+  Kandidaten gelesen.
+
+### Changed
+- Log-Schwärzung zusätzlich für Schlüssel mit `subject`, `body`, `sender`,
+  `recipient`.
+
 ## [0.37.3] - 2026-12-21
 ### Changed
 - **Letzte Nachricht:** Der Sensor zeigt die neueste Tagesmitteilung auch dann,

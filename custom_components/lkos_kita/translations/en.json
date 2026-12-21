@@ -122,6 +122,9 @@
       "opening_hours": {
         "name": "Opening hours"
       },
+      "mailbox": {
+        "name": "Mailbox"
+      },
       "pickup_persons": {
         "name": "Pickup persons"
       }

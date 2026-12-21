@@ -74,6 +74,10 @@ _SENSITIVE_SUBSTRINGS = (
     "city",
     "mobile",
     "contact",
+    "subject",
+    "body",
+    "sender",
+    "recipient",
 )
 _SENSITIVE_SUFFIXES = ("name",)
 
@@ -845,6 +849,13 @@ class LkosKitaApiClient:
     async def get_unread_mail_count(self) -> Any:
         """GET /mailsunread."""
         return await self._request("GET", "/mailsunread")
+
+    async def get_mails(self) -> Any:
+        """GET /mails -> internal mail list (read-only).
+
+        NOT live-confirmed: the response structure is unknown (see mails.py).
+        """
+        return await self._request("GET", "/mails")
 
     async def get_holiday_periods(self, child_id: int) -> Any:
         """GET /users/{childId}/holidayperiods -> ``HolidayPeriod[]``.

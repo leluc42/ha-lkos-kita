@@ -575,7 +575,12 @@ class TestAggregateSensors:
         entry.runtime_data = coordinator
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
-        aggregate = [e for e in collected if isinstance(e, sensor_mod.LkosKitaAggregateSensor)]
+        aggregate = [
+            e
+            for e in collected
+            if isinstance(e, sensor_mod.LkosKitaAggregateSensor)
+            and not isinstance(e, sensor_mod.LkosKitaMailboxSensor)
+        ]
         assert {e._attr_unique_id for e in aggregate} == {
             "entryA_aggregate_active_children_count",
             "entryA_aggregate_total_daily_messages",
@@ -603,7 +608,12 @@ class TestAggregateSensors:
         entry.runtime_data = coordinator
         collected = []
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
-        aggregate = [e for e in collected if isinstance(e, sensor_mod.LkosKitaAggregateSensor)]
+        aggregate = [
+            e
+            for e in collected
+            if isinstance(e, sensor_mod.LkosKitaAggregateSensor)
+            and not isinstance(e, sensor_mod.LkosKitaMailboxSensor)
+        ]
         # Exactly one set of aggregate entities, not one per child.
         assert len(aggregate) == 3
         values = {e.entity_description.key: e.native_value for e in aggregate}

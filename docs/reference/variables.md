@@ -104,6 +104,7 @@ stabil; alle Kinder stehen zusätzlich unter `children`.
 | `mealplan` | `dict \| None` | `get_mealplan(Id des MealPlan-Items von heute)`; `None` ohne Item oder bei nicht fatalem Fehler | kein Cache, je Poll |
 | `diary` | `dict \| None` | `get_diary(Id des Diary-Items von heute)` | kein Cache |
 | `unread_mail` | `dict \| int \| None` | `get_unread_mail_count` | kein Cache |
+| `mailbox` | `list \| dict \| None` | `_fetch_mailbox()` (`GET /mails`, kontoweit, Struktur nicht live bestätigt) | Cache = Poll-Intervall (Schlüssel `mails`), fail-open |
 | `fetched_date` | `str` (`yyyy-mm-dd`) | `dt_util.now().date().isoformat()` (HA-Zeitzone) beim Poll | – |
 | `children` | `dict[str, dict]` | siehe nächste Tabelle; Schlüssel = Kind-Id als String | – |
 
@@ -136,6 +137,7 @@ als `{"id": int, "institution_id": int \| None, "name": str \| None}`),
 
 | Regel | Konstante/Wert | Wirkung |
 |---|---|---|
+| `MAIL_TTL_SECONDS` | `900` | Fallback-Gültigkeit der Postfach-Liste, wenn kein Poll-Intervall bekannt ist (sonst Intervall − 5 s) |
 | `SLOW_TTL_SECONDS` | `3600` | Gültigkeit von Ferien/Urlaub, Öffnungszeiten, Abholpersonen (Cache-Schlüssel `holidays:{child_id}`, `opening_hours:{institution_id}`, `pickup_persons`) |
 | `SLOW_RETRY_SECONDS` | `600` | nach einem Fehlschlag erneuter Versuch frühestens nach 10 Minuten; bis dahin wird der letzte gute Wert (oder `None`) geliefert |
 | `ABSENCE_HISTORY_TTL_SECONDS` | `900` | Gültigkeit der Abwesenheits-Historie (Schlüssel `absence:{child_id}:{type}`) |
@@ -232,6 +234,7 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor (Aggregat) | `active_children_count` | Anzahl aktiver Kinder | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `total_daily_messages` | Gesamt Tagesmitteilungen (alle Kinder) | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `checked_in_children_count` | Anzahl eingecheckter Kinder | – | `LkosKitaAggregateSensor` |
+| sensor (Konto) | `mailbox` | Postfach | `mailbox` | `LkosKitaMailboxSensor` |
 | calendar | – (`_attr_name = None`) | Gerätename | – | `LkosKitaCalendar` |
 | select | `krankmeldung_typ` | Abwesenheitstyp | `krankmeldung_typ` | `LkosKitaKrankmeldungTypSelect` |
 | select | `krankmeldung_grund` | Krankheit | – (siehe Hinweis) | `LkosKitaKrankmeldungGrundSelect` |
@@ -304,6 +307,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `openinghours` | `CLOSED` | `"geschlossen"` | Text für Tage ohne gültiges Öffnen/Schließen |
 | `openinghours` | `_DAYS` | Paare (`Monday`, `Montag`) … (`Sunday`, `Sonntag`) | Zuordnung Feldname-Präfix → deutscher Wochentag |
 | `pickups` | `MAX_NAME_LENGTH` | `100` | Länge eines Abholpersonen-Namens |
+| `mails` | `MAX_RECENT`, `MAX_SUBJECT_LENGTH`, `MAX_INITIALS_LENGTH` | `5`, `100`, `10` | Anzahl der Mails im Attribut, Länge von Betreff und Kürzel |
 | `calendar` | `EVENT_ITEM_TYPES` | `{"Activity", "Invitation", "Playdate", "ParentDialog", "InstitutionHoliday", "Absence"}` | Item-Typen, die zu Kalender-Events werden |
 | `calendar` | `_ABSENCE_TYPE_LABELS` | `{"DayOff": "Frei", "Illness": "Krankheit"}` | Anzeigenamen für `AbsenceType` |
 | `sensor` | `MAX_STATE_LENGTH` | `255` | HA-Grenze für Zustandslängen |
