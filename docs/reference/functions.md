@@ -252,6 +252,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_all_children_data(today, calendar_items=None) -> dict[str, dict]` | frischer `/users/me` je Poll für `State`; je Kind alle Per-Kind-Daten; Schlüssel = `str(child_id)` |
 | `_fetch_bulletin(child_id)` | fail-open (jede `Exception` → `None`); ohne Eltern-Id `None` |
 | `_cached_slow(key, fetch, ttl=SLOW_TTL_SECONDS)` | generischer Cache mit fail-open und Retry (siehe [variables.md](variables.md#cache-und-fail-open-regeln)); `fetch` ist eine Null-Argument-Coroutinefunktion |
+| `_fetch_attendance(child_id, institution_id, today)` | ein `attendanceWeeks`-Abruf -> `(Tag von heute, Rohwochen)`; Rohwochen speisen den Ferien-Fallback |
 | `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
@@ -395,8 +396,19 @@ Abwesenheits-Historie.
 
 ### `holidays.py`
 
-- `summarize_holidays(holiday_raw, vacation_raw, today=None) -> dict | None`:
-  `None`, wenn keiner der beiden Eingänge eine Liste ist. Sonst `count`
+- `vacation_days_from_attendance(attendance_weeks) -> list[date]`: sortierte,
+  eindeutige Tage mit `LokaliseKey` `Attendance_Vacation` (beliebige
+  Verschachtelung, HA-Zeitzone).
+- `fallback_periods(calendar_items, vacation_days, today=None) -> list[dict]`:
+  Ferien ohne zusätzlichen Abruf: Kalender-Items `InstitutionHoliday` (Titel
+  `AdditionalInformation`; Start/Ende in HA-Zeitzone, fehlendes Ende = Start,
+  beides fehlend = `today`) und Urlaubstage, zu Zeiträumen „Urlaub“ verbunden
+  (Wochenenden dazwischen unterbrechen nicht); von Ferien überdeckte
+  Urlaubszeiträume und Duplikate entfallen. Einträge: `kind`, `title`,
+  `start`, `end` (inklusive).
+- `summarize_holidays(holiday_raw, vacation_raw, today=None, fallback=None) -> dict | None`:
+  `fallback` ersetzt die Perioden nur, wenn die API keine geliefert hat.
+  `None`, wenn keiner der beiden Eingänge eine Liste ist und kein Fallback vorliegt. Sonst `count`
   (noch nicht beendete Perioden: Ende, ersatzweise Start, am oder nach
   `today`), `next_title`, `next_from`, `next_to`, `items` (nächste 5 nach
   Startdatum). `today` Standard: `local_today()`. Aufrufer:
@@ -500,7 +512,7 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaMealplanTextSensor` | – | `_pick_todays_meal(data["mealplan"])` |
 | `LkosKitaDiaryTextSensor` | – | `_pick_diary_text(data["diary"])` |
 | `LkosKitaBulletinSensor` | `_summary()` | `summarize_bulletin` |
-| `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"])`; `None`, wenn das Payload kein Dict ist |
+| `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"], fallback=holiday_fallback)`; ein fehlendes Payload gilt als leer |
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
 | `LkosKitaOpenNowBinarySensor` (`binary_sensor.py`) | `_state()` | `compute_open_now(opening_hours, dt_util.now())`; Fehler -> `None`; `is_on`, Attribute `next_open`/`next_close` |
 | `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons` |

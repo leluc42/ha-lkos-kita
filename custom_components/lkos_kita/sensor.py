@@ -666,8 +666,12 @@ class LkosKitaHolidaysSensor(LkosKitaChildEntityBase):
         data = self.coordinator.data or {}
         payload = self._child_payload(data, "holidays")
         if not isinstance(payload, dict):
-            return None
-        return summarize_holidays(payload.get("holiday"), payload.get("vacation"))
+            payload = {}
+        return summarize_holidays(
+            payload.get("holiday"),
+            payload.get("vacation"),
+            fallback=self._child_payload(data, "holiday_fallback"),
+        )
 
     @property
     def native_value(self) -> Any:

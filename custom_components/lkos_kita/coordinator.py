@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
+from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
 from .checkin import earliest_checkin_time, latest_checkout_time
 from .const import (
@@ -227,7 +228,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             child_id = child["id"]
             daily_messages = await self._fetch_daily_messages(child_id)
             attendance_state = state_by_id.get(child_id)
-            attendance_detail = await self._fetch_attendance_detail(
+            attendance_detail, attendance_weeks = await self._fetch_attendance(
                 child_id, child["institution_id"], today
             )
             journal = self.client.extract_journal_events(calendar_items, child_id)
@@ -246,11 +247,20 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 checkout_time = None
             bulletin = await self._fetch_bulletin(child_id)
             holidays = await self._fetch_holidays(child_id)
+            try:
+                holiday_fallback = fallback_periods(
+                    calendar_items,
+                    vacation_days_from_attendance(attendance_weeks),
+                    checkin_today,
+                )
+            except Exception:  # noqa: BLE001 - fail-open, only feeds the Ferien sensor
+                holiday_fallback = []
             opening_hours = await self._fetch_opening_hours(child["institution_id"])
             pickup_persons = await self._fetch_pickup_persons()
             result[str(child_id)] = {
                 "bulletin": bulletin,
                 "holidays": holidays,
+                "holiday_fallback": holiday_fallback,
                 "opening_hours": opening_hours,
                 "pickup_persons": pickup_persons,
                 "name": child["name"],
@@ -388,6 +398,22 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ttl=ABSENCE_HISTORY_TTL_SECONDS,
         )
 
+    async def _fetch_attendance(
+        self, child_id: int, institution_id, today: str
+    ) -> tuple[Any, Any]:
+        """One ``attendanceWeeks`` call -> ``(today's day, raw weeks)``.
+
+        The raw weeks are kept for the holiday fallback (vacation days), so
+        no additional API call is needed. Both ``None`` without institution id
+        or on a non-fatal error.
+        """
+        if institution_id is None:
+            return None, None
+        attendance_weeks = await self._safe_call(
+            self.client.get_attendance_weeks, child_id, institution_id
+        )
+        return self.client.find_attendance_day(attendance_weeks, today), attendance_weeks
+
     async def _fetch_attendance_detail(
         self, child_id: int, institution_id, today: str
     ):
@@ -396,12 +422,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Non-fatal if the endpoint 404s/403s or the institution id is
         unknown - same pattern as mealplan/diary.
         """
-        if institution_id is None:
-            return None
-        attendance_weeks = await self._safe_call(
-            self.client.get_attendance_weeks, child_id, institution_id
-        )
-        return self.client.find_attendance_day(attendance_weeks, today)
+        return (await self._fetch_attendance(child_id, institution_id, today))[0]
 
     async def _fetch_daily_messages(self, child_id: int) -> Any:
         """GET /users/{child_id}/dailymessages, for one specific child."""
@@ -481,6 +502,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "journal": legacy_data.get("journal"),
             "bulletin": legacy_data.get("bulletin"),
             "holidays": legacy_data.get("holidays"),
+            "holiday_fallback": legacy_data.get("holiday_fallback"),
             "opening_hours": legacy_data.get("opening_hours"),
             "pickup_persons": legacy_data.get("pickup_persons"),
             "fetched_date": today,

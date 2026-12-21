@@ -12,7 +12,7 @@ gracefully: unexpected shapes yield ``None``/empty, never an exception.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -78,8 +78,125 @@ def _entry(title: Any, start: datetime | None, end: datetime | None, kind: str) 
     }
 
 
+VACATION_LOKALISE_KEY = "attendance_vacation"
+HOLIDAY_ITEM_TYPE = "institutionholiday"
+FALLBACK_VACATION_TITLE = "Urlaub"
+
+
+def _local_date(value: datetime | None) -> date | None:
+    if value is None:
+        return None
+    return value.astimezone(dt_util.DEFAULT_TIME_ZONE).date()
+
+
+def vacation_days_from_attendance(attendance_weeks: Any) -> list[date]:
+    """Sorted, unique dates of ``Attendance_Vacation`` days in ``attendanceWeeks``.
+
+    Live shape: ``AttendanceDays[]`` with ``Date``, ``Type``, ``LokaliseKey``.
+    The structure is walked defensively (any nesting); unparseable dates are
+    skipped. Never raises.
+    """
+    found: set[date] = set()
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, dict):
+            key = text(node.get("LokaliseKey"))
+            if key is not None and key.lower() == VACATION_LOKALISE_KEY:
+                day = _local_date(parse_dt(node.get("Date")))
+                if day is not None:
+                    found.add(day)
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    _walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    _walk(attendance_weeks)
+    return sorted(found)
+
+
+def _bridges_weekend(previous: date, following: date) -> bool:
+    """True if ``following`` is the next day or only weekend days lie between."""
+    gap = (following - previous).days
+    if gap <= 0:
+        return False
+    return all((previous + timedelta(days=n)).weekday() >= 5 for n in range(1, gap))
+
+
+def fallback_periods(
+    calendar_items: Any, vacation_days: Any, today: date | None = None
+) -> list[dict[str, Any]]:
+    """Holiday periods derived from already fetched data (no API call).
+
+    Used when ``holidayperiods``/``vacationperiods`` are empty. Sources:
+    calendar items of type ``InstitutionHoliday`` (title =
+    ``AdditionalInformation``; ``StartDate``/``EndDate`` converted to the HA
+    time zone, missing end = start, both missing = ``today``, the day the
+    items were fetched for) and consecutive ``vacation_days`` (see
+    :func:`vacation_days_from_attendance`) merged into periods titled
+    "Urlaub"; weekends between two days do not break a period. Vacation
+    periods fully covered by a holiday period are dropped, duplicates removed.
+    Each entry: ``kind``, ``title``, ``start``/``end`` (inclusive dates).
+    """
+    today = today or local_today()
+    periods: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+    for item in calendar_items if isinstance(calendar_items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        item_type = text(item.get("ItemType"))
+        if item_type is None or item_type.lower() != HOLIDAY_ITEM_TYPE:
+            continue
+        first = _local_date(parse_dt(item.get("StartDate")))
+        last = _local_date(parse_dt(item.get("EndDate")))
+        first = first or last or today
+        last = last or first
+        if last < first:
+            continue
+        title = _shorten(text(item.get("AdditionalInformation")))
+        key = ("holiday", title, first, last)
+        if key in seen:
+            continue
+        seen.add(key)
+        periods.append({"kind": "holiday", "title": title, "start": first, "end": last})
+
+    days = sorted({d for d in (vacation_days if isinstance(vacation_days, list) else []) if isinstance(d, date)})
+    runs: list[list[date]] = []
+    for day in days:
+        if runs and _bridges_weekend(runs[-1][-1], day):
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    holiday_spans = [(p["start"], p["end"]) for p in periods]
+    for run in runs:
+        first, last = run[0], run[-1]
+        if any(s <= first and last <= e for s, e in holiday_spans):
+            continue
+        periods.append(
+            {"kind": "vacation", "title": FALLBACK_VACATION_TITLE, "start": first, "end": last}
+        )
+    return periods
+
+
+def _fallback_items(
+    fallback: Any,
+) -> list[tuple[datetime | None, datetime | None, dict[str, Any]]]:
+    out = []
+    for period in fallback if isinstance(fallback, list) else []:
+        if not isinstance(period, dict):
+            continue
+        first, last = period.get("start"), period.get("end")
+        if not isinstance(first, date) or not isinstance(last, date):
+            continue
+        start = datetime.combine(first, time.min, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+        end = datetime.combine(last, time.min, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+        out.append((start, end, _entry(period.get("title"), start, end, period.get("kind") or "holiday")))
+    return out
+
+
 def summarize_holidays(
-    holiday_raw: Any, vacation_raw: Any, today: date | None = None
+    holiday_raw: Any, vacation_raw: Any, today: date | None = None, fallback: Any = None
 ) -> dict[str, Any] | None:
     """Condense holiday + vacation periods for the sensor.
 
@@ -87,13 +204,21 @@ def summarize_holidays(
     unexpected shape -> sensor state unknown). Otherwise ``count`` (periods
     that have not ended yet, i.e. end - or start if there is no end - on or
     after ``today``), ``next_*`` of the earliest one and ``items`` (the
-    next ``MAX_ITEMS`` by start date).
+    next ``MAX_ITEMS`` by start date). ``fallback`` (see
+    :func:`fallback_periods`) replaces the periods only when the API
+    delivered none.
     """
-    if not isinstance(holiday_raw, list) and not isinstance(vacation_raw, list):
+    api_items = _holiday_items(holiday_raw) + _vacation_items(vacation_raw)
+    fallback_items = [] if api_items else _fallback_items(fallback)
+    if (
+        not isinstance(holiday_raw, list)
+        and not isinstance(vacation_raw, list)
+        and not fallback_items
+    ):
         return None
     today = today or local_today()
     upcoming = []
-    for start, end, entry in _holiday_items(holiday_raw) + _vacation_items(vacation_raw):
+    for start, end, entry in api_items or fallback_items:
         last = end or start
         if last is None or last.date() < today:
             continue
@@ -119,11 +244,6 @@ def holiday_periods(holiday_raw: Any, vacation_raw: Any) -> list[dict[str, Any]]
     start are dropped. Aware datetimes are converted to the HA time zone
     first. Never raises; unexpected shapes yield ``[]``.
     """
-
-    def _local_date(value: datetime | None) -> date | None:
-        if value is None:
-            return None
-        return value.astimezone(dt_util.DEFAULT_TIME_ZONE).date()
 
     out: list[dict[str, Any]] = []
     seen: set[tuple[Any, ...]] = set()

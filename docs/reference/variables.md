@@ -123,6 +123,7 @@ zusätzlich flach in `data` (`daily_messages`, `attendance_state`,
 | `attendance_detail` | `dict \| None` | `find_attendance_day(get_attendance_weeks(...), heute)`; `None` ohne Einrichtungs-Id | kein Cache |
 | `journal` | `list[dict]` | `extract_journal_events(calendar_items, child_id)` aus dem bereits geholten Kalender (kein Zusatzaufruf); leer bei fehlendem Kalender | kein Cache |
 | `bulletin` | `list \| None` | `_fetch_bulletin`, fail-open | kein Cache |
+| `holiday_fallback` | `list[dict]` | `fallback_periods(calendar_items von heute, vacation_days_from_attendance(attendanceWeeks))`, kein zusätzlicher Abruf; `[]` bei Fehler | je Poll |
 | `holidays` | `{"holiday": ..., "vacation": ...} \| None` | `_fetch_holidays`; jeder Teil einzeln fail-open (`None` bei Fehler) | 3600 s |
 | `opening_hours` | `dict \| None` | `_fetch_opening_hours(institution_id)`; `None` ohne Einrichtungs-Id | 3600 s |
 | `pickup_persons` | `list \| None` | `_fetch_pickup_persons()`, kontoweit, identisch bei allen Kindern; `None` ohne bekannte Eltern-Id | 3600 s |

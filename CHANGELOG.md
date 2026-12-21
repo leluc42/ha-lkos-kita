@@ -2,6 +2,22 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.39.0] - 2026-12-21
+### Added
+- **Ferien-Fallback:** Liefern `holidayperiods` und `vacationperiods` eine leere
+  Liste, nutzt der Sensor „Ferien und Urlaubszeiten“ stattdessen Ferien aus
+  bereits geholten Daten: Kalender-Items `InstitutionHoliday` (Titel aus
+  `AdditionalInformation`, `StartDate`/`EndDate`, ohne Datum der abgefragte Tag)
+  und `Attendance_Vacation`-Tage aus `attendanceWeeks`, aufeinanderfolgende
+  Tage (Wochenenden überbrückt) zu Zeiträumen „Urlaub“ zusammengefasst.
+  Duplikate und von Ferien überdeckte Urlaubszeiträume entfallen,
+  Datumsangaben werden in der HA-Zeitzone ausgewertet. Es gibt keinen
+  zusätzlichen API-Abruf: der vorhandene `attendanceWeeks`-Abruf liefert jetzt
+  zusätzlich die Rohwochen, die Kalender-Items sind die der Tagesabfrage
+  (nur heute, daher zeigt der Sensor aus dem Kalender höchstens heutige
+  Ferien-Items; weitere Ferien kommen aus den Anwesenheitswochen).
+- Der Kalender (0.37.0) bleibt unverändert und doppelt keine Ereignisse.
+
 ## [0.38.0] - 2026-12-21
 ### Added
 - **Postfach:** Neuer kontoweiter Sensor „Postfach“ (`mailbox`) auf dem

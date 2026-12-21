@@ -161,6 +161,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_last_journal_event_sensor.py  # Letztes Tagesjournal-Ereignis
     ├── test_bulletin_sensor.py        # Bulletin
     ├── test_holidays_sensor.py        # Ferien/Urlaub
+    ├── test_holidays_fallback.py      # Ferien-Fallback (Kalender, Anwesenheit)
     ├── test_opening_hours_sensor.py   # Öffnungszeiten
     ├── test_open_now_binary_sensor.py # Kita geöffnet
     ├── test_calendar_holidays.py      # Ferien/Urlaub im Kalender
