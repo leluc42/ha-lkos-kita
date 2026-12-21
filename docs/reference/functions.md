@@ -426,6 +426,8 @@ Abwesenheits-Historie.
 
 ### `pickups.py`
 
+- `_field(entry, key)`: Schlüsselzugriff ohne Beachtung der Groß-/Kleinschreibung
+  (live `Id`/`Name`, App-Modell `id`/`name`).
 - `summarize_pickup_persons(raw) -> dict | None`: `None`, wenn `raw` keine
   Liste ist; sonst `{"count": n, "persons": [{"name"}]}` (Einträge ohne
   Namen übersprungen, Namen auf 100 Zeichen gekürzt). Aufrufer:

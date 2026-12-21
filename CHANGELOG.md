@@ -2,6 +2,15 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.37.2] - 2026-12-21
+### Fixed
+- **Abholpersonen leer:** Die Live-Antwort von `GetPickupPersons` nutzt
+  PascalCase-Felder (`Id`, `Name`, `ProfileImageId`); der Parser las nur
+  `name`/`id` und überging deshalb alle Einträge (Sensor 0, Select nur „keine
+  Auswahl“). Felder werden jetzt ohne Beachtung der Groß-/Kleinschreibung
+  gelesen. Attribut `persons` enthält weiterhin nur Namen, keine Ids.
+  Entity-IDs unverändert.
+
 ## [0.37.1] - 2026-12-21
 ### Fixed
 - **Log-Schwärzung:** Das DEBUG-Log schwärzt jetzt rekursiv (Dicts und Listen)
