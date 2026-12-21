@@ -41,7 +41,7 @@ Device Class.
 | Tagesmitteilungen | `daily_messages` | Anzahl | `messages` | `unknown` bei Abruffehler |
 | Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
 | Anwesenheitsstatus | `attendance_status` | `Child.State` roh, übersetzt über `translation_key` | `raw` (Anwesenheitstag) | `unknown` |
-| Letzte Nachricht | `last_message` | Text der heutigen neuesten Nachricht | `timestamp`, `sender`, `source`, `read`, `full_text`, `truncated` | `unknown`, `{}` |
+| Letzte Nachricht | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
 | Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
 | Tagesbericht Text | `tagesbericht_text` | Titel oder Text des Berichts | `full_text`, `truncated` | `unknown`, `{}` |

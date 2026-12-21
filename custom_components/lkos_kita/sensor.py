@@ -437,7 +437,7 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
 
 
 class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
-    """Per-child sensor whose state is the TEXT of today's newest message.
+    """Per-child sensor whose state is the TEXT of the newest daily message.
 
     Deliberately a separate entity class next to (not instead of) the
     existing ``daily_messages`` counter sensor: that one keeps its state
@@ -446,22 +446,18 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
     (``daily_messages``) - no additional API call - and exposes the
     newest single message instead.
 
-    Resets daily (0.15.0): only a message whose timestamp falls on
-    TODAY (``local_today()``, HA time zone) is ever considered - an older message
-    (even just from yesterday) must NOT keep showing as "the last
-    message" once a new day has started. Filtering happens on every
-    access (``_newest_message()``), which HA re-evaluates on every
-    coordinator poll (every 15 minutes, see coordinator.py
-    DEFAULT_UPDATE_INTERVAL) - so this naturally re-assesses across
-    midnight with no extra timer/listener needed. A message with no
-    parseable timestamp can never be confirmed as "today's", so it is
-    excluded rather than guessed to be current.
+    Since 0.37.3 the newest message is shown even when it is not from
+    today (live, ``dailymessages`` often holds only older days); the
+    attributes ``message_date`` (ISO date, only if the timestamp parses)
+    and ``is_today`` (compared against ``local_today()``, HA time zone,
+    re-evaluated on every access) tell the two cases apart. The daily
+    reset of 0.15.0 was dropped; ``_filter_messages_for_today`` remains
+    as a pure helper.
 
     State is the message text, truncated to HA's 255-character state
     limit; the untruncated text is always available as the ``full_text``
     attribute, so nothing is ever lost. With no message from today at
-    all (empty list, missing key, malformed payload, or only
-    older/undated messages) the state is ``None`` -> HA shows
+    all (empty list, missing key, malformed payload) the state is ``None`` -> HA shows
     ``unknown`` - and the attributes are empty.
     """
 
@@ -488,6 +484,10 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
         for field in ("timestamp", "sender", "source", "read"):
             if field in message:
                 attrs[field] = message[field]
+        message_day = _message_date(message)
+        if message_day is not None:
+            attrs["message_date"] = message_day.isoformat()
+        attrs["is_today"] = message_day == local_today()
         text = message.get("text")
         if text:
             # Always exposed, not only when truncated: consumers
@@ -500,8 +500,7 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
     def _newest_message(self) -> dict[str, Any] | None:
         data = self.coordinator.data or {}
         raw = self._child_payload(data, "daily_messages")
-        todays_messages = _filter_messages_for_today(_extract_messages(raw))
-        return _pick_newest_message(todays_messages)
+        return _pick_newest_message(_extract_messages(raw))
 
 
 class LkosKitaLastJournalEventSensor(LkosKitaChildEntityBase):

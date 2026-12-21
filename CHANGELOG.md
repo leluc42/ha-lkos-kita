@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.37.3] - 2026-12-21
+### Changed
+- **Letzte Nachricht:** Der Sensor zeigt die neueste Tagesmitteilung auch dann,
+  wenn sie nicht von heute ist (live lagen nur ältere Tage vor, der Sensor
+  stand auf `unknown`). Neue Attribute `message_date` (Datum der Nachricht)
+  und `is_today`. Zustand weiterhin der Text, auf 255 Zeichen gekürzt, voller
+  Text in `full_text`. Der Zähler `daily_messages` ist unverändert.
+
 ## [0.37.2] - 2026-12-21
 ### Fixed
 - **Abholpersonen leer:** Die Live-Antwort von `GetPickupPersons` nutzt
