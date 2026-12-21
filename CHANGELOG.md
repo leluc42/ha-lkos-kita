@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.37.1] - 2026-12-21
+### Fixed
+- **Log-Schwärzung:** Das DEBUG-Log schwärzt jetzt rekursiv (Dicts und Listen)
+  zusätzlich Name, DisplayName, Vor-/Nachnamen (Schlüssel auf `…name`),
+  MobilePhone, Phone, Email, Username, ProfileImageUrl sowie Adress- und
+  Kontaktfelder. Schlüsselnamen, Verschachtelung, Statuscodes, Pfade und
+  Listenlängen bleiben erhalten.
+
 ## [0.37.0] - 2026-12-17
 ### Added
 - **Ferien und Urlaub im Kalender:** Ferienzeiträume (`holidayperiods`) und

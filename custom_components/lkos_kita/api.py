@@ -49,29 +49,80 @@ _LOGGER = logging.getLogger(__name__)
 
 # Field names that must never have their *values* logged, in request bodies
 # and in parsed response bodies. Only presence/length is logged for these.
-_SENSITIVE_FIELDS = {"password", "onetimecode", "sessiontoken", "token", "username"}
+_SENSITIVE_FIELDS = {
+    "password",
+    "onetimecode",
+    "sessiontoken",
+    "token",
+    "username",
+    "name",
+    "displayname",
+    "mobilephone",
+    "phone",
+    "email",
+    "profileimageurl",
+}
+# Key fragments (lower-case) that mark personal/contact data as well, e.g.
+# FirstName, WorkPhone, EmailAddress, StreetName, ZipCode.
+_SENSITIVE_SUBSTRINGS = (
+    "phone",
+    "mail",
+    "address",
+    "street",
+    "zip",
+    "postal",
+    "city",
+    "mobile",
+    "contact",
+)
+_SENSITIVE_SUFFIXES = ("name",)
+
+
+def _is_sensitive_key(key: Any) -> bool:
+    if not isinstance(key, str):
+        return False
+    low = key.lower()
+    return (
+        low in _SENSITIVE_FIELDS
+        or low.endswith(_SENSITIVE_SUFFIXES)
+        or any(frag in low for frag in _SENSITIVE_SUBSTRINGS)
+    )
 
 
 def _redact(obj: Any) -> Any:
     """Return a copy of a JSON-ish body safe to put in debug logs.
 
-    Dict values whose key (case-insensitively) is in `_SENSITIVE_FIELDS` are
-    replaced with a `<redacted len=N>`/`<empty>` marker; everything else is
-    passed through unchanged. Non-dict bodies (e.g. a bare string the server
-    returned instead of JSON) are truncated instead, since we cannot inspect
-    field names on them.
+    Recursive over dicts and lists. Dict values whose key matches
+    `_is_sensitive_key` (case-insensitive) are replaced with a
+    `<redacted len=N>`/`<empty>` marker (`<redacted>` for nested
+    containers); keys, nesting and list lengths are kept. Top-level
+    strings (e.g. a bare non-JSON body) are truncated instead.
     """
     if isinstance(obj, dict):
         redacted = {}
         for key, value in obj.items():
-            if isinstance(key, str) and key.lower() in _SENSITIVE_FIELDS:
-                redacted[key] = f"<redacted len={len(str(value))}>" if value else "<empty>"
+            if _is_sensitive_key(key):
+                if not value:
+                    redacted[key] = "<empty>"
+                elif isinstance(value, (dict, list)):
+                    redacted[key] = "<redacted>"
+                else:
+                    redacted[key] = f"<redacted len={len(str(value))}>"
             else:
-                redacted[key] = value
+                redacted[key] = _redact_nested(value)
         return redacted
+    if isinstance(obj, list):
+        return [_redact_nested(item) for item in obj]
     if isinstance(obj, str):
         return obj[:300] + ("...<truncated>" if len(obj) > 300 else "")
     return obj
+
+
+def _redact_nested(value: Any) -> Any:
+    """Recurse into containers; leave scalar strings untouched."""
+    if isinstance(value, (dict, list)):
+        return _redact(value)
+    return value
 
 
 class LkosKitaApiError(Exception):

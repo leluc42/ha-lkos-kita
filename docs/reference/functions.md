@@ -107,9 +107,16 @@ Asynchroner HTTP-Client und Hilfsfunktionen. HTTP-Seite:
 
 ### `_redact(obj: Any) -> Any`
 
-Kopie eines Bodys für Debug-Logs: Dict-Werte zu Schlüsseln aus
-`_SENSITIVE_FIELDS` werden zu `<redacted len=N>` oder `<empty>`; Strings
-werden auf 300 Zeichen gekürzt (`...<truncated>`); anderes bleibt unverändert.
+Kopie eines Bodys für Debug-Logs, rekursiv über Dicts und Listen: Werte zu
+Schlüsseln, für die `_is_sensitive_key` wahr ist, werden zu
+`<redacted len=N>`, `<empty>` oder (Container) `<redacted>`; Schlüssel,
+Verschachtelung und Listenlängen bleiben. Top-Level-Strings werden auf 300
+Zeichen gekürzt (`...<truncated>`); anderes bleibt unverändert.
+
+### `_is_sensitive_key(key: Any) -> bool`
+
+Schlüsselprüfung (case-insensitiv): in `_SENSITIVE_FIELDS`, Suffix `name`
+oder Fragment aus `_SENSITIVE_SUBSTRINGS`.
 
 ### `class LkosKitaApiClient`
 

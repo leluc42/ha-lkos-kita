@@ -294,7 +294,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 
 | Modul | Name | Wert | Bedeutung |
 |---|---|---|---|
-| `api` | `_SENSITIVE_FIELDS` | `{"password", "onetimecode", "sessiontoken", "token", "username"}` | Schlüssel, deren Werte in Debug-Logs geschwärzt werden |
+| `api` | `_SENSITIVE_FIELDS` | `{"password", "onetimecode", "sessiontoken", "token", "username", "name", "displayname", "mobilephone", "phone", "email", "profileimageurl"}` | Schlüssel, deren Werte in Debug-Logs geschwärzt werden; ergänzt um `_SENSITIVE_SUBSTRINGS`/`_SENSITIVE_SUFFIXES` |
 | `api` | `LkosKitaApiClient._JOURNAL_ITEM_TYPES` | `("SleepRegistration", "HealthStatus")` | `ItemType`-Werte des Tagesjournals |
 | `absences` | `ABSENCE_TYPES` | `("Illness", "DayOff")` | bekannte Abwesenheitstypen |
 | `bulletin` | `MAX_ITEMS` | `5` | Anzahl der Einträge im Attribut `items` |
