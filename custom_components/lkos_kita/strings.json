@@ -174,7 +174,7 @@
       "message": "Please enter a message text."
     },
     "checkin_message_too_long": {
-      "message": "The message is longer than {max} characters."
+      "message": "The message is longer than {max} characters (safety limit of this integration)."
     },
     "checkin_message_date_past": {
       "message": "The date of the message is in the past."

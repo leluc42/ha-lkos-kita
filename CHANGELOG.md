@@ -2,6 +2,18 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.43.1] - 2026-12-22
+### Fixed
+- **Check-in Nachricht (Dry-Run-Body) an den App-Code angeglichen** (aus der
+  statischen App-Analyse abgeleitet, nicht live bestätigt): Der Body-Schlüssel
+  heißt `Date` (nicht `date`); Format `yyyy-MM-ddT00:00:00`, lokaler Tag ohne
+  Zeitzonenangabe; `UserId` = Kind-Id. Es wird weiterhin nichts gesendet.
+### Changed
+- Das Limit von 500 Zeichen ist kein App-Limit, sondern eine reine
+  Schutzgrenze der Integration (Konstante, Doku und Fehlermeldung
+  entsprechend benannt); ein Serverlimit ist offen.
+- Doku: Löschen wäre ein POST mit leerem `Message` (nicht umgesetzt).
+
 ## [0.43.0] - 2026-12-22
 ### Added
 - **Check-in Nachricht (Tagesmitteilung an die Kita), nur lesend und Dry-Run:**

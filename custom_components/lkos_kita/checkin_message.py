@@ -3,7 +3,7 @@
 Read side: ``GET /users/{child}/dailymessages`` (already fetched, no extra
 call). Write side: only the request BODY of ``POST /users/{child}/dailymessages``
 is built here for the dry run; nothing in this module sends anything.
-Source: docs/recon/lkos-kita-checkin-message-recon.md (APK analysis, NOT
+Source: docs/recon/lkos-kita-checkin-messenger-details-recon.md (APK analysis, NOT
 live confirmed).
 """
 from __future__ import annotations
@@ -42,10 +42,12 @@ def todays_checkin_message(raw: Any, today: date | None = None) -> dict[str, Any
 
 
 def build_checkin_message_payload(message: str, child_id: int, day: date) -> dict[str, Any]:
-    """POST body ``{Message, UserId, date}`` (DailyMessageData, from the APK).
+    """POST body ``{Message, UserId, Date}`` (DailyMessageData, from the APK).
 
-    ASSUMPTION (not live confirmed): ``date`` as ``yyyy-MM-ddT00:00:00``
-    (naive local midnight, like the other app dates); the real Gson format
-    is open.
+    From the app code (static analysis, NOT live confirmed): the key is
+    ``Date`` (``@SerializedName("Date")``), format ``yyyy-MM-dd'T'HH:mm:ss``
+    with 00:00:00, no zone/offset (local day); ``UserId`` is the child id.
+    Deleting a message would be the same POST with an empty ``Message``
+    (not implemented).
     """
-    return {"Message": message, "UserId": child_id, "date": f"{day.isoformat()}T00:00:00"}
+    return {"Message": message, "UserId": child_id, "Date": f"{day.isoformat()}T00:00:00"}

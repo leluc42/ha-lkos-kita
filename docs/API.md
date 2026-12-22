@@ -87,7 +87,7 @@ Es wird **nichts** an die API gesendet. Der Client baut die Anfrage mit
 |---|---|---|---|
 | POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId`, `FirstAbsentDay`, `LastAbsentDay`, `Comment`, `Cause` (nur bei `Illness`) | Button „Abwesenheit melden“, Service `lkos_kita.krankmeldung_dry_run` |
 | POST | `/users/{childId}/schedule/overrides` | `Type`, `DayOfTheWeek`, `Arrive`, `Leave`, `ProxyId`, `BusName`, `Alternate`, `Comment` | Button „Abholung melden“, Service `lkos_kita.abholung_dry_run` |
-| POST | `/users/{childId}/dailymessages` | `Message`, `UserId` (= Kind-Id), `date` (Annahme `yyyy-MM-ddT00:00:00`) | Button „Check-in Nachricht melden“, Service `lkos_kita.send_checkin_message` (Dry-Run, nicht live bestätigt, aus der App-Analyse abgeleitet) |
+| POST | `/users/{childId}/dailymessages` | `Message`, `UserId` (= Kind-Id), `Date` (`yyyy-MM-ddT00:00:00`, lokaler Tag ohne Zone; App-Code). 500 Zeichen sind nur eine Schutzgrenze der Integration, kein App-Limit. Löschen wäre ein POST mit leerem `Message` (nicht umgesetzt) | Button „Check-in Nachricht melden“, Service `lkos_kita.send_checkin_message` (Dry-Run, nicht live bestätigt, aus der App-Analyse abgeleitet) |
 
 Offen für den echten Versand: Die aktuelle App nutzt für Abholung ein
 serverdefiniertes Formular (`GET users/{child}/schedule/attendanceForm`,

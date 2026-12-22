@@ -732,9 +732,11 @@ def _format_checkin_message_notification(
             "```",
             "",
             "**Nicht live bestätigt, es wird nichts gesendet:** Der Body ist aus der "
-            "statischen App-Analyse abgeleitet. Das Datumsformat (hier "
-            "yyyy-MM-ddT00:00:00) und die Antwort sind offen, ebenso das "
-            f"Längenlimit ({CHECKIN_MESSAGE_MAX_LENGTH} Zeichen ist eine Annahme). "
+            "statischen App-Analyse abgeleitet (Schlüssel Date, Format "
+            "yyyy-MM-ddT00:00:00 ohne Zeitzone). Die Serverantwort und ein "
+            "serverseitiges Längenlimit sind offen; "
+            f"{CHECKIN_MESSAGE_MAX_LENGTH} Zeichen ist nur eine Schutzgrenze der "
+            "Integration, kein App-Limit. "
             "Für einen echten Versand ist ein HAR-Mitschnitt nötig.",
         ]
     )

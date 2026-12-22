@@ -142,7 +142,7 @@ Dry-Run der Tagesmitteilung an die Kita (nicht live bestätigt, es wird nichts g
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Reset nach Erfolg | Weitere Regeln |
 |---|---|---|---|---|---|---|
-| text | Check-in Nachricht Text | `checkin_message_text` | `str`, max. 500 (Annahme) | `""` | `""` | nicht leer |
+| text | Check-in Nachricht Text | `checkin_message_text` | `str`, max. 500 (Schutzgrenze der Integration) | `""` | `""` | nicht leer |
 | date | Check-in Nachricht Datum | `checkin_message_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute; nicht in der Vergangenheit |
 | button | Check-in Nachricht melden | `checkin_message_dry_run_senden` | – | – | setzt beide Helfer zurück | Dry-Run |
 
@@ -240,13 +240,13 @@ Hinweis zu Datumsbezug: Die Krankmeldungs-Prüfung nutzt `dt_util.now().date()`
 
 ### `lkos_kita.send_checkin_message`
 
-Bereitet `POST /users/{childId}/dailymessages` vor (Body `{Message, UserId, date}`),
+Bereitet `POST /users/{childId}/dailymessages` vor (Body `{Message, UserId, Date}`),
 **nur Dry-Run**, nicht live bestätigt.
 
 | Feld | Pflicht | Typ | Bedeutung/Regeln |
 |---|---|---|---|
 | `device_id` | ja | `str` | Gerät des Kindes |
-| `message` | ja | `str` | nicht leer, höchstens 500 Zeichen (Annahme) |
+| `message` | ja | `str` | nicht leer, höchstens 500 Zeichen (Schutzgrenze der Integration, kein App-Limit) |
 | `date` | nein | `str` `YYYY-MM-DD` | nicht vor heute (`dt_util.now().date()`); ohne Angabe heute |
 
 Fehler sind übersetzte `ServiceValidationError` (`checkin_message_empty`,

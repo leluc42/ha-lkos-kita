@@ -113,6 +113,7 @@ ABHOLUNG_MAX_FUTURE_DAYS = 60
 ABHOLUNG_OVERRIDE_TYPE = "Pickup"
 
 # --- Check-in Nachricht (Tagesmitteilung an die Kita, DRY-RUN only) ---
-# ASSUMPTION (not from the app code, not live confirmed): maximum length of
-# the message text. The app only checks "not empty".
+# Schutzgrenze der Integration (safety limit of this integration): NOT an
+# app limit. The app code has no length limit (only "not empty"); a server
+# limit is unknown. Only prevents absurdly long dry-run input.
 CHECKIN_MESSAGE_MAX_LENGTH = 500

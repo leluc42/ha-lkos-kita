@@ -249,6 +249,15 @@ class TestValidation:
         assert _key(ei) == "checkin_message_too_long"
         assert ei.value.translation_placeholders == {"max": "500"}
 
+    def test_limit_is_integration_guard_not_app_limit(self):
+        import json
+        base = "custom_components/lkos_kita/"
+        for f in ("strings.json", "translations/de.json", "translations/en.json"):
+            msg = json.load(open(base + f))["exceptions"]["checkin_message_too_long"]["message"]
+            assert "Schutzgrenze" in msg or "safety limit" in msg.lower()
+            assert "App" not in msg
+        assert "Schutzgrenze" in open(base + "const.py").read()
+
     async def test_past_rejected_today_ok(self):
         hass, _c, _co = _setup()
         await _dry(hass, day=TODAY)
@@ -281,13 +290,25 @@ class TestPreview:
         monkeypatch.setattr(client, "build_request_preview", spy)
         return cap
 
+    async def test_body_keys_exact_and_no_http(self, monkeypatch):
+        hass, client, _co = _setup()
+        cap = self._spy(monkeypatch, client)
+        await _dry(hass, message="Hallo", day=date(2026, 12, 22))
+        assert set(cap["preview"]["body"]) == {"Message", "UserId", "Date"}
+        assert cap["preview"]["body"]["Date"] == "2026-12-22T00:00:00"
+        assert "Z" not in cap["preview"]["body"]["Date"] and "+" not in cap["preview"]["body"]["Date"]
+
+    def test_payload_builder_keys(self):
+        body = cm_mod.build_checkin_message_payload("x", 7, date(2026, 12, 24))
+        assert body == {"Message": "x", "UserId": 7, "Date": "2026-12-24T00:00:00"}
+
     async def test_body_and_notification(self, monkeypatch):
         hass, client, _co = _setup()
         cap = self._spy(monkeypatch, client)
         await _dry(hass, message="  Bitte Jacke einpacken ", day=date(2026, 12, 23))
         p = cap["preview"]
         assert p["method"] == "POST" and p["url"].endswith("/users/99/dailymessages")
-        assert p["body"] == {"Message": "Bitte Jacke einpacken", "UserId": 99, "date": "2026-12-23T00:00:00"}
+        assert p["body"] == {"Message": "Bitte Jacke einpacken", "UserId": 99, "Date": "2026-12-23T00:00:00"}
         n = hass.notifications[0]
         assert "DRY RUN" in n["title"]
         assert "Bitte Jacke einpacken" in n["message"]
@@ -369,7 +390,7 @@ class TestButton:
         await a.text.async_set_value("fuer Max")
         await b.text.async_set_value("fuer Lena")
         await b.button.async_press()
-        assert bodies == [("/users/5/dailymessages", {"Message": "fuer Lena", "UserId": 5, "date": "2026-12-22T00:00:00"})]
+        assert bodies == [("/users/5/dailymessages", {"Message": "fuer Lena", "UserId": 5, "Date": "2026-12-22T00:00:00"})]
         assert a.text.native_value == "fuer Max"  # unberuehrt
         assert b.text.native_value == ""
 
@@ -418,7 +439,7 @@ class TestService:
             services_mod.CHECKIN_MESSAGE_SERVICE_SCHEMA({"device_id": "d", "message": "Hi"}),
         )
         await services_mod._async_handle_send_checkin_message(call)
-        assert '"date": "2026-12-22T00:00:00"' in hass.notifications[0]["message"]
+        assert '"Date": "2026-12-22T00:00:00"' in hass.notifications[0]["message"]
 
     async def test_service_bad_date(self):
         hass, _c, _co = _setup()

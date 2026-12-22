@@ -472,7 +472,7 @@ case-insensitiv und mit mehreren Kandidaten gelesen.
   (`common.get_ci`); `None` bei Nicht-Liste, ohne Text/Datum. Aufrufer:
   `LkosKitaCheckinMessageSensor`.
 - `build_checkin_message_payload(message, child_id, day) -> dict`: Body
-  `{Message, UserId, date}` mit `date` = `yyyy-MM-ddT00:00:00` (Annahme). Aufrufer:
+  `{Message, UserId, Date}` mit `Date` = `yyyy-MM-ddT00:00:00` (lokaler Tag, ohne Zone; aus dem App-Code, nicht live bestätigt). Aufrufer:
   `services._async_perform_checkin_message_dry_run`.
 
 ### `pickups.py`
@@ -773,7 +773,7 @@ Services und gemeinsame Dry-Run-Logik. Felder und Regeln als Tabelle:
 | `_format_abholung_notification(preview, child_name, child_id, day, person) -> str` | Markdown; `ProxyId` wird als „aus Abholperson aufgelöst, nicht angezeigt“ ersetzt |
 | `_async_perform_abholung_dry_run(hass, entry, coordinator, child_id, child_name, day, person, alternate, comment, arrive, leave) -> None` | validiert (Datum nicht in der Vergangenheit und höchstens 60 Tage voraus, Person oder Freitext genau eins von beiden, Uhrzeiten `HH:MM` und Abholzeit nicht vor Ankunft, Person muss in `cached_pickup_persons()` stehen), baut `build_request_preview("POST", "/users/{child_id}/schedule/overrides")`, loggt und erzeugt die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) |
 | `async_abholung_dry_run_for_identifier(hass, entry_id, device_identifier, *, day, person, alternate, comment, arrive, leave) -> None` | Einstieg für den Abholung-Button |
-| `_async_perform_checkin_message_dry_run(hass, entry, coordinator, child_id, child_name, message, day) -> None` | validiert (Text nicht leer, ≤ 500 Zeichen, Datum nicht vor heute; übersetzte `ServiceValidationError`), baut den Body und zeigt ihn als DRY-RUN-Benachrichtigung; kein HTTP |
+| `_async_perform_checkin_message_dry_run(hass, entry, coordinator, child_id, child_name, message, day) -> None` | validiert (Text nicht leer, ≤ 500 Zeichen (Schutzgrenze, kein App-Limit), Datum nicht vor heute; übersetzte `ServiceValidationError`), baut den Body und zeigt ihn als DRY-RUN-Benachrichtigung; kein HTTP |
 | `async_checkin_message_dry_run_for_identifier(hass, entry_id, device_identifier, *, message, day) -> None` | Einstieg für `LkosKitaCheckinMessageButton` |
 | `_async_handle_send_checkin_message(call) -> None` | Service-Handler `send_checkin_message` (`date` optional, sonst heute) |
 | `_async_handle_abholung_dry_run(call) -> None` | Service-Handler: parst `date`, löst `device_id` auf, übergibt `person`, `alternate`, `comment`, `arrive`, `leave` |

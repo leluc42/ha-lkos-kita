@@ -174,7 +174,7 @@
       "message": "Bitte einen Nachrichtentext eingeben."
     },
     "checkin_message_too_long": {
-      "message": "Die Nachricht ist länger als {max} Zeichen."
+      "message": "Die Nachricht ist länger als {max} Zeichen (Schutzgrenze der Integration)."
     },
     "checkin_message_date_past": {
       "message": "Das Datum der Nachricht liegt in der Vergangenheit."

@@ -459,21 +459,24 @@ Die „Check-in Nachricht“ der App ist die Tagesmitteilung an die Kita
 (`/users/{childId}/dailymessages`). Seit Version 0.43.0 lässt sie sich
 vorbereiten: Der Service `lkos_kita.send_checkin_message` (Felder `device_id`,
 `message`, optional `date`) und der Button **Check-in Nachricht melden** bauen
-den Request `POST /users/{childId}/dailymessages` mit `{Message, UserId, date}`
+den Request `POST /users/{childId}/dailymessages` mit `{Message, UserId, Date}`
 und zeigen ihn nur in einer `persistent_notification` („DRY RUN, nichts
 gesendet“) an. Es gibt keinen Code-Pfad, der etwas sendet.
 
 **Bedienung (Geräteseite des Kindes):** `text` **Check-in Nachricht Text**,
 `date` **Check-in Nachricht Datum** (Standard heute, um 00:00:05 und nach dem
 Absenden zurück auf heute) und der Button **Check-in Nachricht melden**.
-Geprüft wird: Text nicht leer, höchstens 500 Zeichen, Datum nicht in der
-Vergangenheit. Nach Erfolg setzen sich beide Helfer zurück, bei einem Fehler
+Geprüft wird: Text nicht leer, höchstens 500 Zeichen (Schutzgrenze der
+Integration, kein App-Limit), Datum nicht in der Vergangenheit. Nach Erfolg setzen sich beide Helfer zurück, bei einem Fehler
 bleiben die Eingaben erhalten. Der Sensor **Check-in Nachricht heute** zeigt
 die heutige Tagesmitteilung.
 
-**Ungeprüfte Annahmen:** Datumsformat `yyyy-MM-ddT00:00:00` (offen), Antwort des
-Servers (offen), das Längenlimit von 500 Zeichen (die App prüft nur „nicht
-leer“). Für einen echten Versand ist ein HAR-Mitschnitt nötig.
+**Aus dem App-Code abgeleitet, nicht live bestätigt:** Body-Schlüssel `Date`
+(nicht `date`), Format `yyyy-MM-ddT00:00:00` ohne Zeitzone, `UserId` = Kind-Id.
+Offen: Serverantwort, serverseitiges Längenlimit (die App hat keines; die 500
+Zeichen sind nur eine Schutzgrenze der Integration). Löschen wäre ein POST mit
+leerem `Message` (nicht umgesetzt). Für einen echten Versand ist ein
+HAR-Mitschnitt nötig.
 
 ## Breaking Changes / Migration-Hinweise
 

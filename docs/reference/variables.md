@@ -333,7 +333,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `services` | `SERVICE_KRANKMELDUNG_DRY_RUN` | `"krankmeldung_dry_run"` | Service-Name |
 | `services` | `SERVICE_ABHOLUNG_DRY_RUN` | `"abholung_dry_run"` | Service-Name |
 | `services` | `SERVICE_SEND_CHECKIN_MESSAGE` | `"send_checkin_message"` | Service-Name |
-| `const` | `CHECKIN_MESSAGE_MAX_LENGTH` | `500` | Längenlimit der Check-in Nachricht (Annahme, nicht aus der App belegt) |
+| `const` | `CHECKIN_MESSAGE_MAX_LENGTH` | `500` | Schutzgrenze der Integration für die Check-in Nachricht (kein App-Limit, Serverlimit offen) |
 | `services` | `ATTR_DEVICE_ID`, `ATTR_TYPE`, `ATTR_FIRST_ABSENT_DAY`, `ATTR_LAST_ABSENT_DAY`, `ATTR_COMMENT`, `ATTR_CAUSE` | `"device_id"`, `"type"`, `"first_absent_day"`, `"last_absent_day"`, `"comment"`, `"cause"` | Feldnamen des Krankmeldungs-Service |
 | `services` | `ATTR_DATE`, `ATTR_PERSON`, `ATTR_ALTERNATE`, `ATTR_ARRIVE`, `ATTR_LEAVE` | `"date"`, `"person"`, `"alternate"`, `"arrive"`, `"leave"` | zusätzliche Felder des Abholungs-Service (`device_id`, `comment` gemeinsam) |
 | `services` | `ABSENCE_TYPES` | `("Illness", "DayOff")` | erlaubte Werte für `type` |
