@@ -2,6 +2,30 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.41.0] - 2026-12-22
+### Added
+- **Absence-Detail-Fallback:** Live liefern `absence?type=Illness|DayOff` eine
+  leere Liste, deshalb fehlten Grund und Kommentar der Abwesenheits-Ereignisse.
+  Ist die Historie leer oder enthält den Eintrag nicht, ruft der Kalender für
+  Abwesenheiten ohne Grund/Kommentar die Einzelabfrage `GET /absence/{Id}` ab
+  (neu: `api.get_absence`, `coordinator.async_fetch_absence_detail`). Bei leerer
+  Antwort oder Fehler wird mit `AbsenceTypeId` erneut versucht. Mehrtägige
+  Abwesenheiten teilen sich die Id und verursachen einen Abruf; höchstens 10
+  Abrufe je Kalenderanfrage; Cache 6 Stunden, Fehler werden negativ gecacht
+  (Wiederholung nach 10 Minuten); fail-open.
+- `Cause` und `Comment` werden case-insensitiv und mit mehreren möglichen
+  Schlüsselnamen gelesen; `Cause` als Text, Objekt oder Enum-Name, bekannte
+  Gründe werden mit den vorhandenen Übersetzungen auf den deutschen Text
+  abgebildet. Titel „Abwesend: Krankheit (Grund)“, Beschreibung „Kommentar: …“.
+  Antworten, deren `UserId`/`ChildId` ein anderes Kind nennt, werden verworfen.
+- Das DEBUG-Log nennt nur die Struktur („Absence detail response structure“:
+  Typ, Länge, Schlüsselnamen), keine Inhalte.
+- **Hinweis:** Welche Id gilt und wie die Antwort aufgebaut ist, ist **nicht
+  live bestätigt** (nur App-Analyse).
+
+### Changed
+- Log-Schwärzung zusätzlich für Schlüssel mit `comment` und `cause`.
+
 ## [0.40.1] - 2026-12-22
 ### Fixed
 - **Abwesenheiten ganztägig:** Kalender-Ereignisse vom Typ `Absence` erschienen

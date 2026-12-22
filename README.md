@@ -130,6 +130,14 @@ Datum; ist sie nicht eindeutig, bleibt das Ereignis unverändert (Titel
 der Abruf fehl, bleibt der Kalender unberührt. Endpunkt und Id-Zuordnung
 sind nur aus der App-Analyse abgeleitet, nicht live bestätigt.
 
+Seit **0.41.0**: Liefert die Historie live eine leere Liste oder enthält sie
+den Eintrag nicht, fragt der Kalender für Abwesenheiten ohne Grund die
+Einzelabfrage `GET /absence/{Id}` ab (bei leerer Antwort/Fehler mit
+`AbsenceTypeId`), höchstens 10 Abrufe je Kalenderanfrage, 6 Stunden gecacht,
+fail-open. Ob diese Id und die Antwortstruktur stimmen, ist **nicht live
+bestätigt**; das DEBUG-Log nennt nur die Struktur („Absence detail response
+structure“), keine Inhalte.
+
 ### Mehrkind-Support
 
 Seit **0.5.0** löst der Coordinator alle nicht-archivierten Kinder aus

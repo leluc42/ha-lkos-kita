@@ -196,6 +196,7 @@ Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
 | `get_opening_hours(institution_id: int)` | | Dict | `_fetch_opening_hours` |
 | `get_pickup_persons(user_id: int)` | Eltern-Id | `PickupPerson[]` | `_fetch_pickup_persons` |
 | `get_absence_history(child_id: int, absence_type: str)` | `Illness` oder `DayOff` | `Illness[]`-Liste | `async_fetch_absence_history` |
+| `get_absence(absence_id: int \| str)` | Id aus dem Kalender-Item | einzelne Abwesenheit (Struktur nicht live bestätigt) | `async_fetch_absence_detail` |
 
 Alle können dieselben Ausnahmen wie `_request` auslösen.
 
@@ -259,6 +260,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
 | `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
 | `async_fetch_absence_history(child_id, absence_type)` | Abwesenheits-Historie, 15 Minuten Cache, fail-open. Aufrufer: `LkosKitaCalendar._with_absence_details` |
+| `async_fetch_absence_detail(child_id, ids) -> dict` | `Cause`/`Comment` via `get_absence`, probiert `ids` der Reihe nach (`Id`, dann `AbsenceTypeId`); 6 h Cache je Kind und Id-Liste (`ABSENCE_DETAIL_TTL_SECONDS`), ohne brauchbare Antwort Negativ-Cache (`SLOW_RETRY_SECONDS`) und `{}`; DEBUG-Log nur mit Struktur. Aufrufer: `LkosKitaCalendar._with_absence_detail_fallback` |
 | `_fetch_attendance_detail(child_id, institution_id, today)` | `None` ohne Einrichtungs-Id; sonst `find_attendance_day` auf der Antwort (nicht fatal) |
 | `_fetch_daily_messages(child_id)` | `_safe_call(get_daily_messages, child_id)` |
 | `_async_setup()` | einmalig vor dem ersten Refresh: Logon bei fehlendem Token (`LkosKitaAuthError` → `ConfigEntryAuthFailed`, anderer Fehler → `UpdateFailed`), Eltern-Id holen, Kinder auflösen |
@@ -380,8 +382,18 @@ Abwesenheits-Historie.
   mehrere Treffer → kein Merge), sonst gleicher Typ, `Recipients` enthält das
   Kind und das Startdatum liegt in `FirstAbsentDay`..`LastAbsentDay` genau
   eines Eintrags. Aufrufer: `LkosKitaCalendar._with_absence_details`.
+- `extract_detail(raw, child_id) -> dict`: liest `Cause`/`Comment` aus einer
+  `GET /absence/{id}`-Antwort (Dict oder Liste mit einem Dict; Schlüssel
+  case-insensitiv, Kandidaten u. a. `reason`, `note`; `Cause` als Text, Dict
+  oder Enum-Name, bekannte Gründe werden über die `strings.json`-Übersetzungen
+  auf den deutschen Text abgebildet, sonst roh). Fremde `UserId`/`ChildId` →
+  `{}`. Struktur nicht live bestätigt.
+- `detail_candidate_ids(item) -> list[str]`: `Id`, dann `AbsenceTypeId`.
+- `needs_detail(item) -> bool`: Absence ohne `Cause` und `Comment` mit Id.
+- `apply_detail(item, detail) -> dict`: Kopie mit ergänztem `Cause`/`Comment`,
+  nie überschreibend.
 - Private Helfer: `_is_absence`, `_item_type` (`AbsenceType`),
-  `_has_recipient`, `_covers`, `_match`.
+  `_has_recipient`, `_covers`, `_match`, `_norm`, `_cause_lookup`, `_get_ci`.
 
 ### `bulletin.py`
 
@@ -580,13 +592,18 @@ Eine `LkosKitaCalendar` für das Legacy-Kind, eine weitere je zusätzlichem Kind
   `dt_util.now()` (HA-Zeit, zeitzonenbewusst) für das Fenster.
 - `_with_absence_details(flat_items)`: ergänzt Absence-Items fail-open um
   `Cause`/`Comment` (nur wenn das Fenster eine Abwesenheit enthält).
+- `_with_absence_detail_fallback(items, child_id)`: `GET /absence/{id}` für
+  Absence-Items, die nach der Historie weder Grund noch Kommentar haben; ein
+  Abruf je Id-Liste (mehrtägige Abwesenheiten teilen die Id), höchstens
+  `MAX_ABSENCE_DETAIL_LOOKUPS` = 10 je Anfrage, fail-open.
 - `async_get_events(hass, start_date, end_date) -> list[CalendarEvent]`: ruft
   `coordinator.async_fetch_calendar_range` mit `yyyy-mm-dd`-Strings auf,
   flacht ab, ergänzt Absence-Details, filtert je Kind
   (`_event_matches_child`), konvertiert (`item_to_calendar_event`) und
   sortiert nach Beginn. Liefert `[]`, wenn die Antwort keine Liste ist.
   Netzwerk: ein Kalenderabruf plus höchstens ein Historienabruf je
-  Abwesenheitstyp (Cache 15 Minuten).
+  Abwesenheitstyp (Cache 15 Minuten) sowie höchstens 10 Einzelabrufe
+  `absence/{id}` (Cache 6 Stunden).
 
 ### Modulfunktionen
 

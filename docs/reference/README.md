@@ -171,6 +171,8 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_redaction.py              # Log-Schwärzung
     ├── test_calendar.py               # Kalender-Entity
     ├── test_absence_details.py        # Grund/Kommentar aus der Abwesenheits-Historie
+    ├── test_absence_detail_fallback.py # Fallback GET /absence/{id}
+    ├── test_absence_allday.py         # Abwesenheiten ganztägig
     ├── test_multichild.py             # Mehrkind-Verhalten
     ├── test_device_removal.py         # Geräte-Entfernung
     ├── test_krankmeldung_helpers.py   # Krankmeldung-Helfer (Select, Date, Text, Button)

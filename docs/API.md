@@ -59,6 +59,7 @@ nicht abschließend geklärt (siehe Modul-Docstring in `api.py`).
 | GET | `/institutions/{institutionId}/openinghours` | Öffnungszeiten | App-Analyse |
 | GET | `/users/{parentId}/GetPickupPersons` | hinterlegte Abholpersonen (kontoweit; Liste von `{Id, Name, ProfileImageId}`) | live |
 | GET | `/users/{childId}/absence?type=Illness\|DayOff` | Abwesenheits-Historie mit Grund und Kommentar | App-Analyse |
+| GET | `/absence/{id}` | Einzelabwesenheit (Fallback für Grund/Kommentar; Id, dann `AbsenceTypeId`; Struktur nicht live bestätigt) | App-Analyse |
 
 `{parentId}` ist die Id des angemeldeten Elternkontos aus `/users/me`,
 `{childId}` die Id des Kindes.

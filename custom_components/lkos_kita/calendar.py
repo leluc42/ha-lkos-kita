@@ -61,13 +61,22 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .absences import absence_types_in, merge_absence_details
+from .absences import (
+    absence_types_in,
+    apply_detail,
+    detail_candidate_ids,
+    merge_absence_details,
+    needs_detail,
+)
 from .api import flatten_calendar_items
 from .const import CONF_USERNAME, DOMAIN
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 from .holidays import holiday_periods
 
 _LOGGER = logging.getLogger(__name__)
+
+# Upper bound of GET /absence/{id} lookups per calendar request.
+MAX_ABSENCE_DETAIL_LOOKUPS = 10
 
 # See module docstring for the per-ItemType reasoning.
 EVENT_ITEM_TYPES = {
@@ -435,31 +444,65 @@ class LkosKitaCalendar(CalendarEntity):
                 break
         self._event = upcoming
 
+    def _absence_child_id(self) -> int | None:
+        if self._child is not None:
+            return self._child["id"]
+        children = self.coordinator.children
+        return children[0]["id"] if children else None
+
     async def _with_absence_details(self, flat_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Merge Cause/Comment from the absence history into Absence items.
+        """Merge Cause/Comment into Absence items (history first, then detail fallback).
 
         Strictly fail-open: only if the window contains an Absence item is
-        the (cached, see coordinator ``async_fetch_absence_history``)
-        history consulted, and any problem returns ``flat_items`` unchanged.
+        anything fetched, and any problem returns the items unchanged.
         """
+        items = flat_items
         try:
-            types = absence_types_in(flat_items)
-            if not types:
+            if not any(isinstance(i, dict) and i.get("ItemType") == "Absence" for i in items):
                 return flat_items
-            if self._child is not None:
-                child_id = self._child["id"]
-            else:
-                children = self.coordinator.children
-                if not children:
-                    return flat_items
-                child_id = children[0]["id"]
-            histories = {
-                t: await self.coordinator.async_fetch_absence_history(child_id, t) for t in types
-            }
-            return merge_absence_details(flat_items, histories, child_id)
+            child_id = self._absence_child_id()
+            if child_id is None:
+                return flat_items
+            types = absence_types_in(items)
+            if types:
+                histories = {
+                    t: await self.coordinator.async_fetch_absence_history(child_id, t)
+                    for t in types
+                }
+                items = merge_absence_details(items, histories, child_id)
         except Exception:  # noqa: BLE001 - deliberate fail-open
             _LOGGER.debug("Absence detail merge failed (non-fatal)", exc_info=True)
             return flat_items
+        return await self._with_absence_detail_fallback(items, child_id)
+
+    async def _with_absence_detail_fallback(
+        self, items: list[dict[str, Any]], child_id: int
+    ) -> list[dict[str, Any]]:
+        """``GET /absence/{id}`` for Absence items still without Cause/Comment.
+
+        Not live-confirmed. One lookup per distinct id (multi-day absences share
+        it), at most ``MAX_ABSENCE_DETAIL_LOOKUPS`` per request; fail-open.
+        """
+        try:
+            details: dict[tuple[str, ...], dict[str, str]] = {}
+            out = []
+            for item in items:
+                if not needs_detail(item):
+                    out.append(item)
+                    continue
+                key = tuple(detail_candidate_ids(item))
+                if key not in details:
+                    if len(details) >= MAX_ABSENCE_DETAIL_LOOKUPS:
+                        out.append(item)
+                        continue
+                    details[key] = await self.coordinator.async_fetch_absence_detail(
+                        child_id, list(key)
+                    )
+                out.append(apply_detail(item, details[key]))
+            return out
+        except Exception:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("Absence detail fallback failed (non-fatal)", exc_info=True)
+            return items
 
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
