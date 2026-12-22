@@ -69,27 +69,33 @@ KRANKMELDUNG_TYPE_OPTIONS = ("Illness", "DayOff")
 # allowed to default differently, do not "fix" one from the other.
 KRANKMELDUNG_DEFAULT_TYPE = "DayOff"
 
-# AbsenceData.Cause dropdown values, jadx-verified from the official app's
-# R.array.illnesses (German localization), EXACT order as shown there -
-# do not alphabetize or otherwise reorder this list.
-KRANKMELDUNG_CAUSE_OPTIONS = (
-    "Durchfall",
-    "Erbrechen",
-    "Durchfall + Erbrechen",
-    "Eiterflechte",
-    "Erkältung",
-    "Mittelohrentzündung",
-    "Asthmatische Bronchitis",
-    "Lungenentzündung",
-    "Asthma",
-    "Halsentzündung",
-    "Fieber, unbekannte Ursache",
-    "Grippe",
-    "Windpocken",
-    "Sonstiges",
-    "Covid-19 Quarantäne",
-    "Augenentzündung",
-)
+# AbsenceData.Cause: the UI (select options, notification) stays German. The
+# app itself sends the ENGLISH default text of R.array.illnesses (same array
+# position, Locale.ROOT resources), see
+# docs/recon/lkos-kita-pickup-sick-details-recon.md section 2.3 (static APK
+# analysis, NOT live confirmed; whether the server also takes German values
+# is open). Fixed mapping German option -> English API value, EXACT array
+# order - do not alphabetize or reorder. Only the built request body uses
+# the English value.
+KRANKMELDUNG_CAUSE_API = {
+    "Durchfall": "Diarrhea",
+    "Erbrechen": "Vomiting",
+    "Durchfall + Erbrechen": "Diarrhea + vomit",
+    "Eiterflechte": "Impetigo",
+    "Erkältung": "Common cold",
+    "Mittelohrentzündung": "Otitis",
+    "Asthmatische Bronchitis": "Asthmatic bronchitis",
+    "Lungenentzündung": "Pneumonia",
+    "Asthma": "Asthma",
+    "Halsentzündung": "Laryngitis",
+    "Fieber, unbekannte Ursache": "Fever with unknown cause",
+    "Grippe": "Influenza",
+    "Windpocken": "Chickenpox",
+    "Sonstiges": "Other",
+    "Covid-19 Quarantäne": "Covid-19 Quarantine",
+    "Augenentzündung": "Conjunctivitis",
+}
+KRANKMELDUNG_CAUSE_OPTIONS = tuple(KRANKMELDUNG_CAUSE_API)
 KRANKMELDUNG_DEFAULT_CAUSE = KRANKMELDUNG_CAUSE_OPTIONS[0]
 
 # Krankmeldungen are meant to be reported close to when the absence

@@ -177,7 +177,7 @@ Bereitet `POST /users/{childId}/absence` vor.
 | `first_absent_day` | ja | `str` `YYYY-MM-DD` | – | muss ISO-Datum sein; nicht mehr als 7 Tage vor heute (`dt_util.now().date()`) |
 | `last_absent_day` | ja | `str` `YYYY-MM-DD` | – | nicht vor `first_absent_day` |
 | `comment` | nein | `str` | – | Freitext, leer wird zu `null` |
-| `cause` | nein | `str` | – | bei `type = Illness` Pflicht (nicht leer); der Wert wird nicht gegen die 16 Dropdown-Werte geprüft; bei `DayOff` wird er verworfen (`Cause = null`) |
+| `cause` | nein | `str` | – | bei `type = Illness` Pflicht (nicht leer); der Wert muss einer der 16 deutschen Dropdown-Werte sein (sonst `ServiceValidationError`); im Body steht der englische App-Wert (`KRANKMELDUNG_CAUSE_API`); bei `DayOff` wird er verworfen (`Cause` fehlt im Body) |
 
 Fehlertexte sind deutsch (`ServiceValidationError`), z. B. „Abwesend bis darf
 nicht vor Abwesend von liegen.“ und „Bei Krankheit muss ein Grund
@@ -207,7 +207,7 @@ Erzeugter Body (aus `_build_absence_payload`, Kind-Id erfunden):
 ```json
 {"Type": "Illness", "UserId": 1234, "FirstAbsentDay": "2026-12-18T00:00:00",
  "LastAbsentDay": "2026-12-19T00:00:00", "Comment": "Beispielkommentar",
- "Cause": "Erkältung"}
+ "Cause": "Common cold"}
 ```
 
 ### `lkos_kita.abholung_dry_run`
@@ -230,9 +230,11 @@ beides noch keines). Leere oder nur aus Leerzeichen bestehende Werte zählen
 als nicht gesetzt. Der Name wird intern in eine `ProxyId` aufgelöst, die weder
 in Attributen noch in der Benachrichtigung erscheint.
 
-Body: `Type` = `Pickup` (Annahme), `DayOfTheWeek` Sonntag = 0 (Annahme),
-`Arrive`/`Leave` mit Datum des gewählten Tages, `ProxyId`, `BusName` = `null`,
-`Alternate`, `Comment`. Die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`,
+Body (laut App-Code, Altpfad, Server-Akzeptanz unbestätigt): `Id` = 0, `Type` = `Pickup`,
+`DayOfTheWeek` = 0 (konstant wie in der App), `Arrive`/`Leave` mit Datum des
+gewählten Tages (nur wenn gesetzt), `ProxyId` (0 ohne Auswahl), `Alternate`
+(nur bei Freitext), `Comment` (leer als `""`). Kein Namensfeld: der Name der
+Abholperson erscheint nur in der Vorschau. Die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`,
 Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) kennzeichnet diese
 Annahmen und die fehlende Live-Bestätigung.
 

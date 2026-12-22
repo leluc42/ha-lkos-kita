@@ -49,8 +49,8 @@ krankmeldung_dry_run:
     cause:
       name: Grund (optional)
       description: >-
-        AbsenceData.Cause - z.B. eine Krankheitsart, wie im Dropdown der
-        Original-App.
+        Krankheitsart, eine der 16 deutschen Optionen (z.B. Erkältung);
+        im Body steht der englische App-Wert (z.B. Common cold).
       required: false
       selector:
         text:

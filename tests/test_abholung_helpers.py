@@ -336,31 +336,38 @@ class TestPreview:
         assert p["method"] == "POST"
         assert p["url"].endswith("/users/99/schedule/overrides")
         assert p["body"] == {
+            "Id": 0,
             "Type": "Pickup",
-            "DayOfTheWeek": 1,
+            "DayOfTheWeek": 0,
             "Arrive": "2026-12-21T07:45:00",
             "Leave": "2026-12-21T15:30:00",
             "ProxyId": 7002,
-            "BusName": None,
-            "Alternate": None,
             "Comment": "Bitte klingeln",
         }
 
-    async def test_free_text_body_exact_and_sunday_zero(self, monkeypatch):
+    async def test_free_text_body_exact_no_nulls_proxy_zero(self, monkeypatch):
         hass, client, _co = _setup()
         cap = self._spy(monkeypatch, client)
         monkeypatch.setattr(services_mod, "_today", lambda: date(2026, 12, 18))
         await _dry(hass, day=date(2026, 12, 20), alternate="  Oma Beispiel ")
-        assert cap["preview"]["body"] == {
+        body = cap["preview"]["body"]
+        assert body == {
+            "Id": 0,
             "Type": "Pickup",
             "DayOfTheWeek": 0,
-            "Arrive": None,
-            "Leave": None,
-            "ProxyId": None,
-            "BusName": None,
+            "ProxyId": 0,
             "Alternate": "Oma Beispiel",
-            "Comment": None,
+            "Comment": "",
         }
+        assert None not in body.values()
+        assert "BusName" not in body and "Name" not in body
+
+    async def test_person_name_not_in_body(self, monkeypatch):
+        hass, client, _co = _setup()
+        cap = self._spy(monkeypatch, client)
+        await _dry(hass, person="Erika Beispiel", alternate=None)
+        assert "Erika Beispiel" not in str(cap["preview"]["body"])
+        assert "Erika Beispiel" in hass.notifications[0]["message"]
 
     async def test_notification_marks_dry_run_assumptions_and_hides_proxy_id(self):
         hass, _c, _co = _setup()
@@ -372,6 +379,9 @@ class TestPreview:
         assert "tok123" not in n["message"]
         assert "Nicht live bestätigt" in n["message"]
         assert "Server-Formular" in n["message"]
+        assert "Altpfad der App, Server-Akzeptanz unbestätigt" in n["message"]
+        assert "saveAttendanceForm" in n["message"] and "HAR nötig" in n["message"]
+        assert "Sonntag" not in n["message"]
 
     async def test_no_real_request(self, monkeypatch):
         hass, client, _co = _setup()

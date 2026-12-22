@@ -302,7 +302,7 @@ class TestButtonPress:
         # Seit 0.19.0: bei DayOff wird cause bewusst ignoriert (siehe
         # services.py), unabhängig davon, was im Grund-Dropdown noch
         # ausgewählt ist - ein Krankheitsgrund ist bei Urlaub nicht sinnvoll.
-        assert body["Cause"] is None
+        assert "Cause" not in body
         assert body["FirstAbsentDay"] == "2026-12-20T00:00:00"
         assert body["LastAbsentDay"] == "2026-12-22T00:00:00"
         assert body["Comment"] == "Starkes Fieber, 39.5"
@@ -315,7 +315,7 @@ class TestButtonPress:
         hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")])
         typ, grund, von, bis, kommentar, button = self._setup_full_child(hass, "entryA", [_child(99, "Max")])
         await typ.async_select_option("Illness")
-        await grund.async_select_option("Fieber")
+        await grund.async_select_option("Grippe")
         await von.async_set_value(date.today() - timedelta(days=2))
         await bis.async_set_value(date.today() + timedelta(days=6))
         await kommentar.async_set_value("Husten")

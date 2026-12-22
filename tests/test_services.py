@@ -84,7 +84,7 @@ def _valid_data(**overrides):
         "first_absent_day": "2026-12-20",
         "last_absent_day": "2026-12-22",
         "comment": "Fieber",
-        "cause": "Erkaeltung",
+        "cause": "Erkältung",
     }
     data.update(overrides)
     return data
@@ -186,7 +186,8 @@ class TestKrankmeldungDryRunSingleChild:
         assert body["FirstAbsentDay"] == "2026-12-20T00:00:00"
         assert body["LastAbsentDay"] == "2026-12-22T00:00:00"
         assert body["Comment"] == "Fieber"
-        assert body["Cause"] == "Erkaeltung"
+        assert body["Cause"] == "Common cold"
+        assert "AbsenceTypeId" not in body and "Recipients" not in body
 
     @pytest.mark.asyncio
     async def test_headers_include_same_auth_prep_as_reads(self, monkeypatch):
@@ -432,8 +433,8 @@ class TestKrankmeldungDryRunErrors:
         await hass.services.async_call(DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN, data)
 
         body = captured["preview"]["body"]
-        assert body["Comment"] is None
-        assert body["Cause"] is None
+        assert body["Comment"] == ""
+        assert "Cause" not in body
 
 
 # ---------------------------------------------------------------------
@@ -452,3 +453,83 @@ class TestServiceRegistration:
         async_setup_services(hass)
         handler_after = hass.services._services[(DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN)]
         assert handler_before is handler_after
+
+
+# ---------------------------------------------------------------------
+# 0.43.2: Cause mapping German option -> English app default value
+
+_CAUSE_TABLE = [
+    ("Durchfall", "Diarrhea"),
+    ("Erbrechen", "Vomiting"),
+    ("Durchfall + Erbrechen", "Diarrhea + vomit"),
+    ("Eiterflechte", "Impetigo"),
+    ("Erkältung", "Common cold"),
+    ("Mittelohrentzündung", "Otitis"),
+    ("Asthmatische Bronchitis", "Asthmatic bronchitis"),
+    ("Lungenentzündung", "Pneumonia"),
+    ("Asthma", "Asthma"),
+    ("Halsentzündung", "Laryngitis"),
+    ("Fieber, unbekannte Ursache", "Fever with unknown cause"),
+    ("Grippe", "Influenza"),
+    ("Windpocken", "Chickenpox"),
+    ("Sonstiges", "Other"),
+    ("Covid-19 Quarantäne", "Covid-19 Quarantine"),
+    ("Augenentzündung", "Conjunctivitis"),
+]
+
+
+class TestCauseMapping:
+    def test_table_covers_all_16_options_in_order(self):
+        from custom_components.lkos_kita import const
+
+        assert len(const.KRANKMELDUNG_CAUSE_OPTIONS) == 16
+        assert list(const.KRANKMELDUNG_CAUSE_API.items()) == _CAUSE_TABLE
+        assert tuple(const.KRANKMELDUNG_CAUSE_API) == const.KRANKMELDUNG_CAUSE_OPTIONS
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("german,english", _CAUSE_TABLE)
+    async def test_each_option_maps_in_body_and_preview(self, monkeypatch, german, english):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")], "entryA")
+        captured = {}
+        original = client.build_request_preview
+
+        def spy(method, path, json_body=None, params=None):
+            captured["preview"] = original(method, path, json_body=json_body, params=params)
+            return captured["preview"]
+
+        monkeypatch.setattr(client, "build_request_preview", spy)
+        await hass.services.async_call(
+            DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN, _valid_data(cause=german)
+        )
+        assert captured["preview"]["body"]["Cause"] == english
+        msg = hass.notifications[0]["message"]
+        assert german in msg and english in msg
+
+    @pytest.mark.asyncio
+    async def test_unknown_option_raises_german_error(self):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")], "entryA")
+        with pytest.raises(ServiceValidationError) as ei:
+            await hass.services.async_call(
+                DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN, _valid_data(cause="Common cold")
+            )
+        assert "Grund" in str(ei.value)
+        assert getattr(hass, "notifications", []) == []
+
+    @pytest.mark.asyncio
+    async def test_dayoff_with_cause_omits_cause_and_empty_comment_is_empty_string(self, monkeypatch):
+        hass, client, entry = _make_hass_with_entry("entryA", [_child(99, "Max")], "entryA")
+        captured = {}
+        original = client.build_request_preview
+
+        def spy(method, path, json_body=None, params=None):
+            captured["preview"] = original(method, path, json_body=json_body, params=params)
+            return captured["preview"]
+
+        monkeypatch.setattr(client, "build_request_preview", spy)
+        await hass.services.async_call(
+            DOMAIN, SERVICE_KRANKMELDUNG_DRY_RUN,
+            _valid_data(type="DayOff", cause="Grippe", comment=""),
+        )
+        body = captured["preview"]["body"]
+        assert set(body) == {"Type", "UserId", "FirstAbsentDay", "LastAbsentDay", "Comment"}
+        assert body["Comment"] == ""

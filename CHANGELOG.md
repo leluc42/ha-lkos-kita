@@ -2,6 +2,27 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.43.2] - 2026-12-22
+### Changed
+- **Krankmeldung-Dry-Run an den App-Code angeglichen** (statische Analyse,
+  nicht live bestätigt, es wird nichts gesendet): Body nur noch
+  `{Type, UserId, FirstAbsentDay, LastAbsentDay, Comment, Cause}` (kein
+  `AbsenceTypeId`, kein `Recipients`). `Comment` leer als `""`. `Cause` wird
+  über eine feste Zuordnung der 16 deutschen Auswahl-Optionen auf die
+  englischen Standardwerte der App gesendet (z. B. Erkältung → `Common
+  cold`); Auswahl und Anzeige bleiben deutsch, die Vorschau zeigt beides.
+  Unbekannter Grund → deutsche Fehlermeldung. Bei `DayOff` fehlt `Cause`.
+- **Abholung-Dry-Run** bleibt beim Altpfad `POST users/{child}/schedule/overrides`,
+  Body jetzt laut App-Code: `Id=0`, `ProxyId` immer als Zahl (0 ohne
+  Auswahl), `DayOfTheWeek` konstant 0 (die Annahme „Sonntag=0“ war unbelegt
+  und entfällt), `Comment` leer als `""`, Nullfelder entfallen, kein
+  `BusName`. Preview und Benachrichtigung: „Altpfad der App,
+  Server-Akzeptanz unbestätigt; die aktuelle App nutzt saveAttendanceForm
+  (Feldnamen unbekannt, HAR nötig)“. Der Name der Abholperson erscheint nur
+  in der Vorschau, nicht im Body.
+- Doku (`docs/API.md`, `docs/reference/`, README) entsprechend korrigiert.
+  Entities und IDs unverändert.
+
 ## [0.43.1] - 2026-12-22
 ### Fixed
 - **Check-in Nachricht (Dry-Run-Body) an den App-Code angeglichen** (aus der

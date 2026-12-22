@@ -190,8 +190,8 @@ Session-Token wird dort geschwärzt (`services._redact_headers`).
 
 | Methode | Pfad | Body | Client-Methode | Aufrufer | Status |
 |---|---|---|---|---|---|
-| POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId` (= Kind-Id), `FirstAbsentDay`, `LastAbsentDay` (`yyyy-MM-ddT00:00:00`), `Comment` (oder `null`), `Cause` (nur bei `Illness`, sonst `null`) | `build_request_preview` | `services._async_perform_krankmeldung_dry_run` ← Service `krankmeldung_dry_run`, `LkosKitaKrankmeldungDryRunButton.async_press` | Dry-Run (DTO `AbsenceData` aus App-Analyse) |
-| POST | `/users/{childId}/schedule/overrides` | `Type` (`Pickup`, Annahme), `DayOfTheWeek` (Sonntag = 0, Annahme), `Arrive`, `Leave` (`yyyy-MM-ddTHH:MM:00` oder `null`), `ProxyId`, `BusName` (immer `null`), `Alternate`, `Comment` | `build_request_preview` | `services._async_perform_abholung_dry_run` ← Service `abholung_dry_run`, `LkosKitaAbholungDryRunButton.async_press` | Dry-Run, nicht live bestätigt |
+| POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId` (= Kind-Id), `FirstAbsentDay`, `LastAbsentDay` (`yyyy-MM-ddT00:00:00`), `Comment` (leer als `""`), `Cause` (nur bei `Illness`, sonst weggelassen; englischer App-Wert über `KRANKMELDUNG_CAUSE_API`, z. B. `Common cold`); kein `AbsenceTypeId`/`Recipients` | `build_request_preview` | `services._async_perform_krankmeldung_dry_run` ← Service `krankmeldung_dry_run`, `LkosKitaKrankmeldungDryRunButton.async_press` | Dry-Run (DTO `AbsenceData` aus App-Code, nicht live bestätigt; Recon `lkos-kita-pickup-sick-details-recon.md`) |
+| POST | `/users/{childId}/schedule/overrides` | `Id` (0), `Type` (`Pickup`), `DayOfTheWeek` (konstant 0 wie in der App), `Arrive`, `Leave` (`yyyy-MM-ddTHH:MM:00`, nur wenn gesetzt), `ProxyId` (immer Zahl, 0 ohne Auswahl), `Alternate` (nur bei Freitext), `Comment` (leer als `""`); Nullfelder werden weggelassen, kein `BusName`, kein Namensfeld | `build_request_preview` | `services._async_perform_abholung_dry_run` ← Service `abholung_dry_run`, `LkosKitaAbholungDryRunButton.async_press` | Dry-Run auf dem Altpfad der App, Server-Akzeptanz unbestätigt, nicht live bestätigt |
 | POST | `/users/{childId}/dailymessages` | `Message` (Text, nicht leer, höchstens 500 Zeichen als Schutzgrenze der Integration, kein App-Limit), `UserId` (= Kind-Id), `Date` (`yyyy-MM-ddT00:00:00`, lokaler Tag ohne Zone; App-Code) | `build_request_preview` | `services._async_perform_checkin_message_dry_run` ← Service `send_checkin_message`, `LkosKitaCheckinMessageButton.async_press` | Dry-Run, nicht live bestätigt (Recon `docs/recon/lkos-kita-checkin-messenger-details-recon.md`); Antwort und Serverlimit offen; Löschen wäre ein POST mit leerem `Message` (nicht umgesetzt); vermutlich ersetzt ein erneuter POST den Eintrag je Kind und Tag |
 
 Offen für einen echten Versand:
@@ -199,10 +199,12 @@ Offen für einen echten Versand:
 - Die aktuelle App nutzt für Abholung laut Recon ein serverdefiniertes
   Formular (`GET users/{child}/schedule/attendanceForm?actionType=Override`,
   danach Multipart-`POST users/schedule/saveAttendanceForm`), dessen
-  Feldnamen unbekannt sind. Der Body oben entspricht der älteren API-Form.
-  Ein HAR-Mitschnitt der App ist Voraussetzung (`recon/lkos-kita-pickup-recon.md`).
-- Annahmen im Abholungs-Body (Kennzeichnung auch in der Benachrichtigung):
-  `Type=Pickup`, `DayOfTheWeek` mit Sonntag = 0, Datum nur in `Arrive`/`Leave`.
+  Feldnamen unbekannt sind. Der Body oben entspricht der älteren API-Form
+  (Altpfad der App, Server-Akzeptanz unbestätigt). Ein HAR-Mitschnitt der App
+  ist Voraussetzung (`recon/lkos-kita-pickup-sick-details-recon.md`).
+- Abholungs-Body (Kennzeichnung auch in der Benachrichtigung): `DayOfTheWeek`
+  ist wie in der App konstant 0 (die frühere Annahme „Sonntag = 0“ war
+  unbelegt und entfällt), Datum nur in `Arrive`/`Leave`.
 - Für die Krankmeldung sind Auth-Transport (Cookie oder Header) und die
   Antwortform (neue Abwesenheits-Id) nicht durch einen Mitschnitt belegt.
 

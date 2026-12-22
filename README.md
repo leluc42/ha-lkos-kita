@@ -332,6 +332,10 @@ aktuell schlicht keinen Code-Pfad, der einen echten Request losschickt.
 Integration), `type` (`Illness`/`DayOff`), `first_absent_day`,
 `last_absent_day` (beide Datumsfelder), optional `comment`, `cause`.
 
+**Grund-Zuordnung (seit 0.43.2, App-Code, nicht live bestätigt):** Die
+Auswahl bleibt deutsch; im Body steht der englische Standardwert der App
+(z. B. Erkältung → `Common cold`). Kein `AbsenceTypeId`, kein `Recipients`.
+
 **Warum nur Dry-Run, und warum das so bleiben muss, bis mehr verifiziert
 ist:** Pfad, Methode, DTO-Felder (`Type`, `UserId`, `FirstAbsentDay`,
 `LastAbsentDay`, `Comment`, `Cause`) und das Datumsformat
@@ -446,10 +450,12 @@ nicht für alle Einrichtungen bestätigt.
 App-Analyse der **alten** API abgeleitet. Die **aktuelle App** nutzt ein
 **Server-Formular** (`GET .../schedule/attendanceForm?actionType=Override`,
 dann Multipart-`POST users/schedule/saveAttendanceForm`), dessen Feldnamen
-unbekannt sind. Außerdem sind `Type=Pickup`, `DayOfTheWeek` (Sonntag=0) und
-das Tragen des Datums in `Arrive`/`Leave` **Annahmen**. Für einen echten
+unbekannt sind. Der Dry-Run nutzt den **Altpfad der App** (Server-Akzeptanz
+unbestätigt); der Body folgt dem App-Code (`Id=0`, `DayOfTheWeek` konstant 0
+wie in der App, `ProxyId` 0 ohne Auswahl, Datum nur in `Arrive`/`Leave`).
+Ein Namensfeld gibt es nicht. Für einen echten
 Versand ist ein HAR-Mitschnitt der App beim Anlegen einer abweichenden
-Abholung nötig. Details: `docs/recon/lkos-kita-pickup-recon.md`.
+Abholung nötig. Details: `docs/recon/lkos-kita-pickup-sick-details-recon.md`.
 
 ## Experimentelle Check-in Nachricht (Dry-Run)
 

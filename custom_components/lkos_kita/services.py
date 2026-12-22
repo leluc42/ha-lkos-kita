@@ -44,6 +44,7 @@ from .const import (
     CHECKIN_MESSAGE_MAX_LENGTH,
     DOMAIN,
     HEADER_METADATA,
+    KRANKMELDUNG_CAUSE_API,
     KRANKMELDUNG_MAX_PAST_DAYS,
 )
 from .checkin_message import build_checkin_message_payload
@@ -207,22 +208,26 @@ def _build_absence_payload(
     comment: str | None,
     cause: str | None,
 ) -> dict[str, Any]:
-    """Build the AbsenceData body exactly as the decompiled DTO defines it.
+    """Build the AbsenceData body as the app code defines it (not live confirmed).
 
-    Field order/names/types mirror ``AbsenceData.java`` 1:1 (see recon):
-    ``Type``, ``UserId``, ``FirstAbsentDay``, ``LastAbsentDay``,
-    ``Comment``, ``Cause``. Dates use the app-wide Gson date format
-    ``yyyy-MM-dd'T'HH:mm:ss`` (no timezone/millis), midnight-anchored like
-    the app's own default.
+    Only ``Type``, ``UserId``, ``FirstAbsentDay``, ``LastAbsentDay``,
+    ``Comment``, ``Cause`` - never ``AbsenceTypeId`` or ``Recipients``.
+    Dates: Gson format ``yyyy-MM-dd'T'HH:mm:ss`` (no zone), midnight here
+    (the app sends "now" for Illness; midnight is assumed to be accepted).
+    ``Comment`` is ``""`` when empty (the app does not omit it). ``Cause`` is
+    the ENGLISH app value for the German option (KRANKMELDUNG_CAUSE_API) and
+    is omitted for DayOff (the app never sets it there).
     """
-    return {
+    body: dict[str, Any] = {
         "Type": absence_type,
         "UserId": child_id,
         "FirstAbsentDay": f"{first_day.isoformat()}T00:00:00",
         "LastAbsentDay": f"{last_day.isoformat()}T00:00:00",
-        "Comment": comment or None,
-        "Cause": cause if absence_type == "Illness" else None,
+        "Comment": comment or "",
     }
+    if absence_type == "Illness":
+        body["Cause"] = KRANKMELDUNG_CAUSE_API[cause] if cause else ""
+    return body
 
 
 def _redact_headers(headers: dict[str, str]) -> dict[str, str]:
@@ -251,13 +256,22 @@ def _redact_headers(headers: dict[str, str]) -> dict[str, str]:
     return redacted
 
 
-def _format_notification(preview: dict[str, Any], child_name: str | None, child_id: int) -> str:
+def _format_notification(
+    preview: dict[str, Any],
+    child_name: str | None,
+    child_id: int,
+    cause_label: str | None = None,
+) -> str:
+    cause_line = []
+    if cause_label and preview["body"].get("Cause"):
+        cause_line = [f"Grund: {cause_label} (API-Wert: {preview['body']['Cause']})"]
     headers_redacted = _redact_headers(preview["headers"])
     return "\n".join(
         [
             "**⚠️ DRY RUN – es wurde NICHTS an die echte LKOS-Kita-API gesendet.**",
             "",
             f"Kind: {child_name or 'unbekannt'} (UserId {child_id})",
+            *cause_line,
             "",
             f"`{preview['method']} {preview['url']}`",
             "",
@@ -271,6 +285,9 @@ def _format_notification(preview: dict[str, Any], child_name: str | None, child_
             _json.dumps(preview["body"], indent=2, ensure_ascii=False),
             "```",
             "",
+            "Der Body (nur Type, UserId, FirstAbsentDay, LastAbsentDay, "
+            "Comment, Cause; Cause als englischer App-Wert) ist aus dem "
+            "App-Code abgeleitet, nicht live bestätigt. "
             "Dieser Dry-Run basiert ausschließlich auf statischer "
             "APK-Dekompilierung (siehe README, Abschnitt 'Experimentelle "
             "Krankmeldung (Dry-Run)'). Auth-Transport (Cookie vs. Header) "
@@ -324,6 +341,12 @@ async def _async_perform_krankmeldung_dry_run(
             "Bei Krankheit muss ein Grund ausgewaehlt werden."
         )
 
+    if absence_type == "Illness" and cause not in KRANKMELDUNG_CAUSE_API:
+        raise ServiceValidationError(
+            f"Unbekannter Grund '{cause}'. Bitte einen der "
+            f"{len(KRANKMELDUNG_CAUSE_API)} Gründe aus der Auswahl wählen."
+        )
+
     payload = _build_absence_payload(
         child_id, absence_type, first_day, last_day, comment, cause
     )
@@ -348,7 +371,9 @@ async def _async_perform_krankmeldung_dry_run(
 
     _notify_create(
         hass,
-        _format_notification(preview, child_name, child_id),
+        _format_notification(
+            preview, child_name, child_id, cause if absence_type == "Illness" else None
+        ),
         title="LKOS Kita – Krankmeldung (DRY RUN, nichts gesendet)",
         notification_id=f"lkos_kita_krankmeldung_dry_run_{entry.entry_id}_{child_id}",
     )
@@ -440,11 +465,15 @@ async def _async_handle_krankmeldung_dry_run(call: "ServiceCall") -> None:
 # real send path needs a HAR capture of that form first - never call
 # ``_request`` here.
 #
-# Assumptions (marked as such in the notification, README and changelog):
-# - Type: "Pickup" (ScheduleDays$PickupType member; best fit for a person).
-# - DayOfTheWeek: int, .NET convention Sunday=0 .. Saturday=6.
-# - Arrive/Leave: ``yyyy-MM-dd'T'HH:mm:ss`` of the chosen day + time; the
-#   legacy body has no date field, the date can only be carried there.
+# Body per docs/recon/lkos-kita-pickup-sick-details-recon.md (Gson like the
+# app; server acceptance of this legacy path is UNCONFIRMED):
+# - Id: 0 (primitive int, always sent); ProxyId: always a number (0 = none).
+# - DayOfTheWeek: constant 0 (the app never sets it; no weekday counting).
+# - Type: "Pickup" (ScheduleDays$PickupType member).
+# - Arrive/Leave: ``yyyy-MM-dd'T'HH:mm:ss`` local; date only carried there.
+# - Comment: "" when empty; null fields (Arrive, Leave, Alternate) omitted;
+#   BusName never set. No name field exists: the person's name is only shown
+#   in the preview, never in the body.
 
 SERVICE_ABHOLUNG_DRY_RUN = "abholung_dry_run"
 
@@ -492,23 +521,27 @@ def _parse_hhmm(value: str | None, label: str) -> str | None:
 
 def _build_abholung_payload(
     day: date,
-    proxy_id: int | None,
+    proxy_id: int,
     alternate: str | None,
     comment: str | None,
     arrive: str | None,
     leave: str | None,
 ) -> dict[str, Any]:
     """PickupOverride body (legacy API form, see section comment above)."""
-    return {
+    body: dict[str, Any] = {
+        "Id": 0,
         "Type": ABHOLUNG_OVERRIDE_TYPE,
-        "DayOfTheWeek": (day.weekday() + 1) % 7,  # Sunday=0 (ASSUMPTION)
-        "Arrive": f"{day.isoformat()}T{arrive}:00" if arrive else None,
-        "Leave": f"{day.isoformat()}T{leave}:00" if leave else None,
-        "ProxyId": proxy_id,
-        "BusName": None,
-        "Alternate": alternate,
-        "Comment": comment,
+        "DayOfTheWeek": 0,
     }
+    if arrive:
+        body["Arrive"] = f"{day.isoformat()}T{arrive}:00"
+    if leave:
+        body["Leave"] = f"{day.isoformat()}T{leave}:00"
+    body["ProxyId"] = proxy_id
+    if alternate:
+        body["Alternate"] = alternate
+    body["Comment"] = comment or ""
+    return body
 
 
 def _format_abholung_notification(
@@ -521,7 +554,7 @@ def _format_abholung_notification(
     # The ProxyId is resolved internally and never shown; everything else
     # of the body is shown exactly as built.
     body = dict(preview["body"])
-    if body.get("ProxyId") is not None:
+    if body.get("ProxyId"):
         body["ProxyId"] = "<aus Abholperson aufgelöst, nicht angezeigt>"
     return "\n".join(
         [
@@ -544,11 +577,12 @@ def _format_abholung_notification(
             "```",
             "",
             "**Nicht live bestätigt:** Der Body ist aus der statischen "
-            "App-Analyse abgeleitet. Die aktuelle App nutzt stattdessen ein "
-            "Server-Formular (attendanceForm / saveAttendanceForm, Multipart), "
-            "dessen Feldnamen unbekannt sind. Annahmen: Type=Pickup, "
-            "DayOfTheWeek mit Sonntag=0, Arrive/Leave tragen das Datum. Für "
-            "einen echten Versand ist ein HAR-Mitschnitt nötig.",
+            "App-Analyse abgeleitet. Pfad: Altpfad der App, Server-Akzeptanz "
+            "unbestätigt; die aktuelle App nutzt saveAttendanceForm "
+            "(Server-Formular, Multipart, Feldnamen unbekannt, HAR nötig). "
+            "DayOfTheWeek ist wie in der App konstant 0, Arrive/Leave tragen "
+            "das Datum, ProxyId 0 = keine Auswahl. Ein Namensfeld gibt es "
+            "nicht: der Name der Abholperson steht nur hier zur Anzeige.",
         ]
     )
 
@@ -603,7 +637,7 @@ async def _async_perform_abholung_dry_run(
     if arrive and leave and leave < arrive:
         raise ServiceValidationError("Die Abholzeit darf nicht vor der Bringzeit liegen.")
 
-    proxy_id: int | None = None
+    proxy_id = 0
     if person is not None:
         getter = getattr(coordinator, "cached_pickup_persons", None)
         proxy_id = pickup_person_ids(getter() if getter else None).get(person)
@@ -684,9 +718,9 @@ async def _async_handle_abholung_dry_run(call: "ServiceCall") -> None:
 # Check-in Nachricht (daily message to the Kita) - DRY RUN ONLY
 # ---------------------------------------------------------------------
 #
-# Builds ``POST /users/{child}/dailymessages`` with ``{Message, UserId, date}``
-# (DailyMessageData from the APK, docs/recon/lkos-kita-checkin-message-recon.md).
-# NOT live confirmed; the date format is an assumption. Never calls
+# Builds ``POST /users/{child}/dailymessages`` with ``{Message, UserId, Date}``
+# (DailyMessageData from the APK, docs/recon/lkos-kita-checkin-messenger-details-recon.md).
+# NOT live confirmed. Never calls
 # ``_request`` - the dry run is the only mode.
 
 SERVICE_SEND_CHECKIN_MESSAGE = "send_checkin_message"

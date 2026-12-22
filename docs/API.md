@@ -85,16 +85,17 @@ Es wird **nichts** an die API gesendet. Der Client baut die Anfrage mit
 
 | Methode | Pfad | Körper | Auslöser |
 |---|---|---|---|
-| POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId`, `FirstAbsentDay`, `LastAbsentDay`, `Comment`, `Cause` (nur bei `Illness`) | Button „Abwesenheit melden“, Service `lkos_kita.krankmeldung_dry_run` |
-| POST | `/users/{childId}/schedule/overrides` | `Type`, `DayOfTheWeek`, `Arrive`, `Leave`, `ProxyId`, `BusName`, `Alternate`, `Comment` | Button „Abholung melden“, Service `lkos_kita.abholung_dry_run` |
+| POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId`, `FirstAbsentDay`, `LastAbsentDay`, `Comment` (leer als `""`), `Cause` (nur bei `Illness`, englischer App-Wert aus fester Zuordnung der 16 deutschen Optionen, z. B. `Common cold`); kein `AbsenceTypeId`, kein `Recipients` (App-Code, nicht live bestätigt) | Button „Abwesenheit melden“, Service `lkos_kita.krankmeldung_dry_run` |
+| POST | `/users/{childId}/schedule/overrides` | `Id` (0), `Type` (`Pickup`), `DayOfTheWeek` (konstant 0 wie in der App), `Arrive`, `Leave` (nur wenn gesetzt), `ProxyId` (0 ohne Auswahl), `Alternate` (nur bei Freitext), `Comment` (leer als `""`); Altpfad der App, Server-Akzeptanz unbestätigt | Button „Abholung melden“, Service `lkos_kita.abholung_dry_run` |
 | POST | `/users/{childId}/dailymessages` | `Message`, `UserId` (= Kind-Id), `Date` (`yyyy-MM-ddT00:00:00`, lokaler Tag ohne Zone; App-Code). 500 Zeichen sind nur eine Schutzgrenze der Integration, kein App-Limit. Löschen wäre ein POST mit leerem `Message` (nicht umgesetzt) | Button „Check-in Nachricht melden“, Service `lkos_kita.send_checkin_message` (Dry-Run, nicht live bestätigt, aus der App-Analyse abgeleitet) |
 
 Offen für den echten Versand: Die aktuelle App nutzt für Abholung ein
 serverdefiniertes Formular (`GET users/{child}/schedule/attendanceForm`,
 dann Multipart-`POST users/schedule/saveAttendanceForm`), dessen Feldnamen
 unbekannt sind. Für einen echten Versand ist ein HAR-Mitschnitt der App
-nötig. Werte wie `Type` und `DayOfTheWeek` des Abholungs-Dry-Runs sind
-Annahmen.
+nötig. Der Abholungs-Dry-Run nutzt den Altpfad `POST users/{child}/schedule/overrides`
+(Body laut App-Code, Server-Akzeptanz unbestätigt); es gibt kein Namensfeld,
+der Name der Abholperson erscheint nur in der Vorschau.
 
 ## 4. In der App vorhanden, hier nicht genutzt
 

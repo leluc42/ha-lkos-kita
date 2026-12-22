@@ -45,7 +45,8 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `PLATFORMS` | `["sensor", "binary_sensor", "calendar", "select", "date", "text", "button"]` | Plattformen, die `async_setup_entry` weiterleitet und `async_unload_entry` entlädt | `__init__` |
 | `KRANKMELDUNG_TYPE_OPTIONS` | `("Illness", "DayOff")` | Optionen des Typ-Selects; beide Werte teilen laut Recon Endpunkt und DTO | `select` |
 | `KRANKMELDUNG_DEFAULT_TYPE` | `"DayOff"` | Standard des Typ-Selects (braucht keinen Grund). Bewusst unabhängig vom Service-Standard `Illness`. | `select` |
-| `KRANKMELDUNG_CAUSE_OPTIONS` | 16 Strings, Reihenfolge fest: `Durchfall`, `Erbrechen`, `Durchfall + Erbrechen`, `Eiterflechte`, `Erkältung`, `Mittelohrentzündung`, `Asthmatische Bronchitis`, `Lungenentzündung`, `Asthma`, `Halsentzündung`, `Fieber, unbekannte Ursache`, `Grippe`, `Windpocken`, `Sonstiges`, `Covid-19 Quarantäne`, `Augenentzündung` | Dropdown-Werte für `AbsenceData.Cause`, aus `R.array.illnesses` der App (jadx). Nicht umsortieren. | `select` |
+| `KRANKMELDUNG_CAUSE_OPTIONS` | 16 Strings, Reihenfolge fest: `Durchfall`, `Erbrechen`, `Durchfall + Erbrechen`, `Eiterflechte`, `Erkältung`, `Mittelohrentzündung`, `Asthmatische Bronchitis`, `Lungenentzündung`, `Asthma`, `Halsentzündung`, `Fieber, unbekannte Ursache`, `Grippe`, `Windpocken`, `Sonstiges`, `Covid-19 Quarantäne`, `Augenentzündung` | Deutsche Dropdown-Werte (= Schlüssel von `KRANKMELDUNG_CAUSE_API`), aus `R.array.illnesses` der App. Nicht umsortieren. | `select` |
+| `KRANKMELDUNG_CAUSE_API` | Dict: deutsche Option → englischer App-Wert (`Durchfall` → `Diarrhea`, `Erkältung` → `Common cold`, `Sonstiges` → `Other`, …, 16 Einträge) | Wert im Body von `AbsenceData.Cause` (App-Code, nicht live bestätigt) | `services` |
 | `KRANKMELDUNG_DEFAULT_CAUSE` | `KRANKMELDUNG_CAUSE_OPTIONS[0]` (`"Durchfall"`) | nur von Tests verwendet; das Grund-Select startet ohne Auswahl | – |
 | `KRANKMELDUNG_MAX_PAST_DAYS` | `7` | Ein Krankmeldungs-Beginn darf höchstens 7 Tage vor heute liegen | `services` |
 | `ABHOLUNG_NO_PERSON` | `"keine Auswahl"` | Platzhalter-Option des Abholperson-Selects (leere Option ist in HA nicht darstellbar); nie eine echte Person | `services`, `select`, `button` |
@@ -361,5 +362,5 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `TimeOfStatus` | nur Uhrzeit, nur innerhalb eines Tages vergleichbar | `sensor._parse_time_of_day` |
 | Öffnungszeiten | nur der `HH:MM`-Teil zählt, keine Zeitzone | `openinghours._hhmm` |
 | Dry-Run-Body Krankmeldung | `yyyy-MM-ddT00:00:00` (Mitternacht, ohne Zeitzone) | `services._build_absence_payload` |
-| Dry-Run-Body Abholung | `yyyy-MM-ddTHH:MM:00`; `DayOfTheWeek = (weekday()+1) % 7` (Sonntag = 0, Annahme) | `services._build_abholung_payload` |
+| Dry-Run-Body Abholung | `yyyy-MM-ddTHH:MM:00`; `DayOfTheWeek` konstant 0 (wie die App) | `services._build_abholung_payload` |
 | Mitternacht-Reset der Helfer | 00:00:05 HA-Zeit (`async_track_time_change`) | `date._LkosKitaKrankmeldungDateBase.async_added_to_hass` |
