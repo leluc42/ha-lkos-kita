@@ -14,7 +14,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
-from .absences import extract_detail
 from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
 from .checkin import earliest_checkin_time, latest_checkout_time
@@ -34,7 +33,6 @@ SLOW_TTL_SECONDS = 3600
 SLOW_RETRY_SECONDS = 600
 # Absence history (Cause/Comment for calendar events) is refreshed more often.
 ABSENCE_HISTORY_TTL_SECONDS = 900
-ABSENCE_DETAIL_TTL_SECONDS = 6 * 3600
 # Mailbox list: at most once per poll interval (fallback when unknown).
 MAIL_TTL_SECONDS = 900
 
@@ -572,39 +570,3 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except LkosKitaApiError as err:
             _LOGGER.debug("Non-fatal endpoint error: %s", err)
             return None
-
-    async def async_fetch_absence_detail(self, child_id: int, ids: list[str]) -> dict[str, str]:
-        """Cause/Comment of one absence via ``GET /absence/{id}``, fail-open.
-
-        NOT live-confirmed. Tries ``ids`` in order (calendar ``Id``, then
-        ``AbsenceTypeId``) until a response yields a Cause or Comment. Cached
-        6 h per child and id list; if nothing usable came back (errors, empty
-        or foreign records) the failure is negative-cached (retry after
-        ``SLOW_RETRY_SECONDS``) and ``{}`` is returned. Logs only structure.
-        """
-        if not ids:
-            return {}
-
-        async def _fetch() -> dict[str, str]:
-            last_error: Exception | None = None
-            for absence_id in ids:
-                try:
-                    raw = await self.client.get_absence(absence_id)
-                except Exception as err:  # noqa: BLE001 - try the next id
-                    last_error = err
-                    continue
-                _LOGGER.debug(
-                    "Absence detail response structure (not live-confirmed): %s",
-                    describe_structure(raw),
-                )
-                detail = extract_detail(raw, child_id)
-                if detail:
-                    return detail
-            raise last_error or LkosKitaApiError("no usable absence detail")
-
-        result = await self._cached_slow(
-            f"absence_detail:{child_id}:{'/'.join(ids)}",
-            _fetch,
-            ttl=ABSENCE_DETAIL_TTL_SECONDS,
-        )
-        return result if isinstance(result, dict) else {}

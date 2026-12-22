@@ -164,7 +164,7 @@ reicht den Wert unverändert als String durch (`extract_child_state`).
 | GET | `/institutions/{institutionId}/openinghours` | – | ein Objekt mit `MondayOpen`/`MondayClose` … `SundayOpen`/`SundayClose` (Zeit-Strings) | | `get_opening_hours` | `_fetch_opening_hours` | App-Analyse |
 | GET | `/users/{parentId}/GetPickupPersons` | – | `PickupPerson[]`: `id`, `name`, `ProfileImageId` | kontoweit; nur `name` und `id` werden benutzt, nie angezeigt (`id`) bzw. nur der Name | `get_pickup_persons` | `_fetch_pickup_persons` | App-Analyse |
 | GET | `/users/{childId}/absence?type=Illness\|DayOff` | `type` im Pfadstring | `Id`, `Type`, `Cause`, `Comment`, `Duration`, `FirstAbsentDay`, `LastAbsentDay`, `ReturningDate`, `UserId` | einzige Quelle für `Cause` und `Comment` einer Abwesenheit (das Kalender-Item hat beides nicht) | `get_absence_history` | `async_fetch_absence_history` ← `LkosKitaCalendar._with_absence_details` | App-Analyse |
-| GET | `/absence/{id}` | `id` im Pfad: zuerst `Id` des Kalender-Items, bei leerer Antwort/Fehler `AbsenceTypeId` | Struktur **nicht live bestätigt**; erwartet wie die Historie `Cause`, `Comment`, `FirstAbsentDay`, `LastAbsentDay`, `Type`; gelesen werden `Cause`/`Comment` (und Varianten) | Fallback, wenn die Historie leer ist oder den Eintrag nicht enthält; Antworten mit fremder `UserId`/`ChildId` werden verworfen | `get_absence` | `async_fetch_absence_detail` ← `LkosKitaCalendar._with_absence_detail_fallback` | App-Analyse, nicht live bestätigt |
+| GET | `/absence/{id}` | – | **live: HTTP 405** („does not support http method GET“), der Pfad kennt nur PUT/DELETE | wird seit 0.41.1 nicht mehr aufgerufen (der Fallback aus 0.41.0 wurde entfernt) | – | – | live widerlegt |
 
 Kalender-Items, die die Integration auswertet:
 

@@ -121,7 +121,7 @@ aus `NBUrlHandler`. HTTP-Methode ist angegeben, wo aus dem Code ablesbar (Volley
 ### 3.4 Anwesenheit / Abholung / Urlaub
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/absence/%d`, `/users/%d/absence` | Abwesenheiten |
+| GET | `/absence/%d`, `/users/%d/absence` | Abwesenheiten. **Korrektur (live 2026-12-22):** `GET /absence/{id}` antwortet mit HTTP 405 (nur PUT/DELETE); `GET /users/{id}/absence?type=Illness\|DayOff` liefert live `[]` |
 | GET | `${BaseUrl}/users/${ChildObjectId}/schedule/attendanceWeeks/${InstitutionObjectId}` | Anwesenheits-Wochenübersicht |
 | GET | `/users/%d/schedule`, `/schedule/overrides`, `/schedule/weeks`, `/schedule/weeks/%d` | Betreuungsplan |
 | POST | `${BaseUrl}/users/schedule/saveAttendanceForm`, `updateAttendanceForm`, `cancelAttendance` | Anwesenheit ändern/stornieren |

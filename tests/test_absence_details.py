@@ -323,3 +323,16 @@ async def test_calendar_without_known_child_skips_history():
     events = await entity.async_get_events(None, *_window())
     assert [e.summary for e in events] == ["Abwesend: Krankheit"]
     assert coord.client.hist_calls == []
+
+
+# --- 0.41.1: kein Einzelabruf GET /absence/{id} (live 405) -----------------------
+
+
+def test_no_single_absence_detail_fallback_remains():
+    client_cls = sys.modules["custom_components.lkos_kita.api"].LkosKitaApiClient
+    coord_cls = sys.modules["custom_components.lkos_kita.coordinator"].LkosKitaCoordinator
+    cal_cls = sys.modules["custom_components.lkos_kita.calendar"].LkosKitaCalendar
+    assert not hasattr(client_cls, "get_absence")
+    assert not hasattr(coord_cls, "async_fetch_absence_detail")
+    assert not hasattr(cal_cls, "_with_absence_detail_fallback")
+    assert not hasattr(absences, "extract_detail")

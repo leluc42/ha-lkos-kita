@@ -907,16 +907,6 @@ class LkosKitaApiClient:
         """
         return await self._request("GET", f"/users/{child_id}/absence?type={absence_type}")
 
-    async def get_absence(self, absence_id: int | str) -> Any:
-        """GET /absence/{id} -> single absence (``Illness``-like record).
-
-        Static-only finding (APK recon, NOT live-confirmed): which id is the
-        right one (calendar ``Id`` or ``AbsenceTypeId``) and the response
-        structure are unknown. Expected fields as in the history:
-        ``Cause``, ``Comment``, ``FirstAbsentDay``, ``LastAbsentDay``, ``Type``.
-        """
-        return await self._request("GET", f"/absence/{absence_id}")
-
 
 def _parse_json_body(text: str) -> Any:
     """Parse a response body as JSON, tolerating a leading UTF-8 BOM.

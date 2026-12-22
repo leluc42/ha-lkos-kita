@@ -142,8 +142,6 @@ als `{"id": int, "institution_id": int \| None, "name": str \| None}`),
 | `SLOW_TTL_SECONDS` | `3600` | Gültigkeit von Ferien/Urlaub, Öffnungszeiten, Abholpersonen (Cache-Schlüssel `holidays:{child_id}`, `opening_hours:{institution_id}`, `pickup_persons`) |
 | `SLOW_RETRY_SECONDS` | `600` | nach einem Fehlschlag erneuter Versuch frühestens nach 10 Minuten; bis dahin wird der letzte gute Wert (oder `None`) geliefert |
 | `ABSENCE_HISTORY_TTL_SECONDS` | `900` | Gültigkeit der Abwesenheits-Historie (Schlüssel `absence:{child_id}:{type}`) |
-| `ABSENCE_DETAIL_TTL_SECONDS` | `21600` | Gültigkeit von `GET /absence/{id}` (Schlüssel `absence_detail:{child_id}:{ids}`); Fehler/leer: `SLOW_RETRY_SECONDS` |
-| `MAX_ABSENCE_DETAIL_LOOKUPS` (`calendar.py`) | `10` | Einzelabrufe `absence/{id}` je Kalenderanfrage |
 
 Cache-Zeitbasis ist `time.monotonic()`. Der Cache liegt im Dict `_slow_cache`
 (`key -> (gültig bis, Wert)`) und überlebt keinen Neustart/Reload.

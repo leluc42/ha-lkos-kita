@@ -2,6 +2,24 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.41.1] - 2026-12-22
+### Fixed
+- **Absence-Detail-Fallback aus 0.41.0 entfernt:** Das DEBUG-Log zeigt, dass
+  `GET /absence/{id}` live mit HTTP 405 antwortet („does not support http
+  method 'GET'“, der Pfad kennt nur PUT/DELETE). Der Fallback brachte nichts
+  und verursachte je Abwesenheit zwei sinnlose Anfragen (`Id`, dann
+  `AbsenceTypeId`) mit Wiederholung nach 10 Minuten. Entfernt:
+  `api.get_absence`, `coordinator.async_fetch_absence_detail`, die
+  Kalender-Aufrufe und die zugehörigen Tests. Grund und Kommentar kommen
+  weiterhin nur über die Historie, die live aber `[]` liefert.
+- Bleiben unverändert: ganztägige Abwesenheits-Ereignisse (0.40.1),
+  Zusammenführung von Grund/Kommentar aus der Historie (falls sie einmal
+  Daten liefert) und die Log-Schwärzung von `comment`/`cause`.
+
+### Changed
+- Doku: `GET /absence/{id}` ist als „live: 405, nur PUT/DELETE“ gekennzeichnet,
+  die Recon-Tabelle ist korrigiert.
+
 ## [0.41.0] - 2026-12-22
 ### Added
 - **Absence-Detail-Fallback:** Live liefern `absence?type=Illness|DayOff` eine
