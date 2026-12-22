@@ -57,6 +57,9 @@ _SENSITIVE_FIELDS = {
     "username",
     "name",
     "displayname",
+    "message",
+    "lastmessage",
+    "text",
     "mobilephone",
     "phone",
     "email",
@@ -858,6 +861,32 @@ class LkosKitaApiClient:
         NOT live-confirmed: the response structure is unknown (see mails.py).
         """
         return await self._request("GET", "/mails")
+
+    async def get_messenger_threads(self) -> Any:
+        """GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups (read-only).
+
+        Thread list with the latest message per thread (``threadId``,
+        ``siteId``, ``lastMessage``, ``lastMessageDate``, ``hasUnreadMessage``).
+        Static-only finding (APK recon), NOT live-confirmed; no query
+        parameters. The thread-history endpoint is deliberately not wrapped
+        here: it might mark messages as read for the staff.
+        """
+        return await self._request(
+            "GET", "/ContactBook/GetLatestMessagesForProxyChildrenAndGroups"
+        )
+
+    async def get_messenger_badges(self, parent_id: int, child_ids: list[int]) -> Any:
+        """GET /users/bagdecount/{parentId}?childIds=..&childIds=.. (read-only).
+
+        Unread counters (``MessengerThreads[].UnreadMessagesCount``,
+        ``UnreadNemPostCount``). Static-only finding (APK recon, the path
+        really is spelled "bagde"); ``childIds`` is a repeated parameter,
+        omitted without children. NOT live-confirmed.
+        """
+        path = f"/users/bagdecount/{parent_id}"
+        if child_ids:
+            path += "?" + "&".join(f"childIds={cid}" for cid in child_ids)
+        return await self._request("GET", path)
 
     async def get_holiday_periods(self, child_id: int) -> Any:
         """GET /users/{childId}/holidayperiods -> ``HolidayPeriod[]``.

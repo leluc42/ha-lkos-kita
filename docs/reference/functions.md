@@ -187,6 +187,8 @@ Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
 | `get_mealplan(item_id: str)` | Id eines `MealPlan`-Items (kein Datum) | Wochen-Dict | `_fetch_mealplan_and_diary` |
 | `get_diary(item_id: str)` | Id eines `Diary`-Items | Dict | `_fetch_mealplan_and_diary` |
 | `get_daily_messages(child_id: int)` | **Kind**-Id (Eltern-Id → 403) | Liste | `_fetch_daily_messages` |
+| `get_messenger_threads()` | – | Thread-Liste (roh) | `_fetch_messenger` |
+| `get_messenger_badges(parent_id: int, child_ids: list[int])` | Eltern-Id, Kind-Ids (wiederholter Parameter `childIds`) | Zähler-Objekt (roh) | `_fetch_messenger` |
 | `get_bulletin(user_id: int, child_id: int \| None = None, skip: int = 0, take: int = 10)` | Eltern-Id, optional Kind-Id für `limitToUser`, Paging | Liste von Feed-Items | `_fetch_bulletin` |
 | `get_attendance_weeks(child_id: int, institution_id: int)` | | unbekannte Struktur | `_fetch_attendance_detail` |
 | `get_unread_mail_count()` | – | Dict/Zahl | `_async_update_data` |
@@ -256,6 +258,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
+| `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`); Ergebnis `{"threads", "badges", "child_ids"}` |
 | `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
 | `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
 | `async_fetch_absence_history(child_id, absence_type)` | Abwesenheits-Historie, 15 Minuten Cache, fail-open. Aufrufer: `LkosKitaCalendar._with_absence_details` |
@@ -396,6 +399,11 @@ Abwesenheits-Historie.
 - Private Helfer: `_parse_published` (wie `common.parse_dt`, eigenes Duplikat),
   `_text`, `_shorten`.
 
+### `messenger.py`
+
+- `summarize_messenger(raw_threads, raw_badges, child_id=None, known_child_ids=()) -> dict`: nie `None`, nie Ausnahme. `{"unread", "unread_source" (badge/threads/none), "latest" ({"message" ≤ 255, "full_text", "date", "sender", "sender_is_staff", "unread"} oder None), "threads" (neueste 10)}`. Felder case-insensitiv (`common.get_ci`); `lastMessage` als Text oder Objekt; Datum ohne Zeitzone → `dt_util.DEFAULT_TIME_ZONE`; neueste zuerst, undatierte am Ende. Kind-Zuordnung über `objectId`. Aufrufer: `LkosKitaMessengerUnreadSensor`, `LkosKitaMessengerLastSensor`.
+- `describe_structure(raw)`: Typ, Länge, Schlüsselnamen (nie Werte) für das DEBUG-Log.
+
 ### `holidays.py`
 
 - `vacation_days_from_attendance(attendance_weeks) -> list[date]`: sortierte,
@@ -514,6 +522,7 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaMealplanTextSensor` | – | `_pick_todays_meal(data["mealplan"])` |
 | `LkosKitaDiaryTextSensor` | – | Zustand `_pick_diary_text(data["diary"])` (Titel), `full_text` aus `_pick_diary_full_text` |
 | `LkosKitaBulletinSensor` | `_summary()` | `summarize_bulletin` |
+| `LkosKitaMessengerUnreadSensor` / `LkosKitaMessengerLastSensor` (Basis `_MessengerSensorBase`) | `_summary()` | `summarize_messenger(data["messenger"])`; Legacy-Kind = erste bekannte Kind-Id |
 | `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"], fallback=holiday_fallback)`; ein fehlendes Payload gilt als leer |
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
 | `LkosKitaOpenNowBinarySensor` (`binary_sensor.py`) | `_state()` | `compute_open_now(opening_hours, dt_util.now())`; Fehler -> `None`; `is_on`, Attribute `next_open`/`next_close` |

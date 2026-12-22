@@ -17,6 +17,7 @@ from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa:
 from .common import get_ci
 from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
+from .messenger import describe_structure as describe_messenger_structure
 from .checkin import earliest_checkin_time, latest_checkout_time
 from .const import (
     CONF_SESSION_TOKEN,
@@ -336,6 +337,37 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ttl = max(interval.total_seconds() - 5, 1) if interval else MAIL_TTL_SECONDS
         return await self._cached_slow("mails", _get, ttl=ttl)
 
+    async def _fetch_messenger(self) -> dict[str, Any]:
+        """Messenger thread list + badge counts, read-only, fail-open.
+
+        Account-level, cached for one poll interval minus 5 s (like the
+        mailbox); after a failure (403/404/timeout/anything) the next try
+        happens after ``SLOW_RETRY_SECONDS`` (negative cache). Only the
+        response structure is logged at DEBUG, never contents. The thread
+        history endpoint is never called. Structure NOT live-confirmed.
+        """
+        ttl = getattr(self, "_mail_ttl", None)
+        if not isinstance(ttl, (int, float)) or ttl <= 0:
+            interval = getattr(self, "update_interval", None)
+            ttl = max(interval.total_seconds() - 5, 1) if interval else MAIL_TTL_SECONDS
+        child_ids = [c["id"] for c in getattr(self, "_children", [])]
+
+        async def _threads() -> Any:
+            raw = await self.client.get_messenger_threads()
+            _LOGGER.debug("Messenger threads structure: %s", describe_messenger_structure(raw))
+            return raw
+
+        async def _badges() -> Any:
+            raw = await self.client.get_messenger_badges(self._user_id, child_ids)
+            _LOGGER.debug("Messenger badges structure: %s", describe_messenger_structure(raw))
+            return raw
+
+        threads = await self._cached_slow("messenger_threads", _threads, ttl=ttl)
+        badges = None
+        if self._user_id is not None:
+            badges = await self._cached_slow("messenger_badges", _badges, ttl=ttl)
+        return {"threads": threads, "badges": badges, "child_ids": child_ids}
+
     async def _fetch_holidays(self, child_id: int) -> dict[str, Any]:
         """Holiday + vacation periods of one child, fail-open, cached 1 h."""
 
@@ -457,6 +489,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             mealplan, diary, calendar_items = await self._fetch_mealplan_and_diary(today)
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
             mailbox = await self._fetch_mailbox()
+            messenger = await self._fetch_messenger()
             children_data = await self._fetch_all_children_data(today, calendar_items)
         except LkosKitaAuthError as err:
             # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
@@ -474,6 +507,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 mealplan, diary, calendar_items = await self._fetch_mealplan_and_diary(today)
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
                 mailbox = await self._fetch_mailbox()
+                messenger = await self._fetch_messenger()
                 children_data = await self._fetch_all_children_data(today, calendar_items)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err
@@ -498,6 +532,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "daily_messages": legacy_data.get("daily_messages"),
             "unread_mail": unread_mail,
             "mailbox": mailbox,
+            "messenger": messenger,
             "attendance_state": legacy_data.get("attendance_state"),
             "attendance_detail": legacy_data.get("attendance_detail"),
             "journal": legacy_data.get("journal"),

@@ -54,6 +54,8 @@ nicht abschließend geklärt (siehe Modul-Docstring in `api.py`).
 | GET | `/mailsunread` | Zähler ungelesener Mails | App-Analyse |
 | GET | `/mails` | interne Mails (Liste), nur lesend; Struktur **nicht live bestätigt** (Felder defensiv gelesen) | App-Analyse |
 | GET | `/users/{parentId}/bulletin?skip=&take=[&limitToUser={childId}]` | Bulletin-Feed | App-Analyse |
+| GET | `/ContactBook/GetLatestMessagesForProxyChildrenAndGroups` | Messenger: Thread-Liste mit letzter Nachricht (kontoweit, kein Query); Struktur **nicht live bestätigt** | App-Analyse |
+| GET | `/users/bagdecount/{parentId}?childIds={id}&childIds={id}` | Messenger: Ungelesen-Zähler (`MessengerThreads[].UnreadMessagesCount`); Pfad heißt wirklich „bagde“, `childIds` wiederholter Parameter; **nicht live bestätigt** | App-Analyse |
 | GET | `/users/{childId}/holidayperiods` | Ferien der Einrichtung | App-Analyse |
 | GET | `/users/{childId}/vacationperiods` | Urlaubszeiten | App-Analyse |
 | GET | `/institutions/{institutionId}/openinghours` | Öffnungszeiten | App-Analyse |

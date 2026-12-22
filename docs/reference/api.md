@@ -159,6 +159,8 @@ reicht den Wert unverändert als String durch (`extract_child_state`).
 | GET | `/mails` | – | Liste (Struktur nicht bestätigt; Kandidaten `Subject`/`Title`, `Created`/`Date`, `IsRead`/`Opened`) | kontoweit | `get_mails` | `_fetch_mailbox` (Cache = Poll-Intervall, fail-open) | nicht live bestätigt |
 | GET | `/mailsunread` | – | `Count`/`count` oder reine Zahl (Form nicht bestätigt) | kontoweit | `get_unread_mail_count` | `_async_update_data` | App-Analyse |
 | GET | `/users/{parentId}/bulletin?skip=&take=[&limitToUser={childId}]` | `skip` (Standard 0), `take` (Standard 10), `limitToUser` (nur mit Kind) – im Pfadstring, nicht als `params` | Liste von Feed-Items: `Type`, `Title`, `Teaser`, `PublishDate`, `IsRead` | Der Coordinator ruft mit `child_id` und den Standardwerten auf | `get_bulletin` | `_fetch_bulletin` | App-Analyse |
+| GET | `/ContactBook/GetLatestMessagesForProxyChildrenAndGroups` | – (kein Query) | Liste: `threadId`, `siteId`, `objectId`, `lastMessage`, `lastMessageDate`, `hasUnreadMessage` (camel-/PascalCase, `lastMessage` ggf. Objekt mit `message`, `publishDateTime`, `publisherName`, `publisherIsEmployee`) | kontoweit; der Thread-Verlauf (`GetContactBookByChatId`) wird bewusst **nie** abgerufen (könnte serverseitig als gelesen markieren) | `get_messenger_threads` | `_fetch_messenger` (Cache = Poll-Intervall − 5 s, fail-open) | nicht live bestätigt |
+| GET | `/users/bagdecount/{parentId}?childIds={id}&childIds={id}` | `childIds` wiederholt, im Pfadstring; ohne Kinder entfällt der Query | Objekt: `MessengerThreads[]` (`ChatId`, `UnreadMessagesCount`), `UnreadNemPostCount` | `{parentId}` = Eltern-Id aus `/users/me` | `get_messenger_badges` | `_fetch_messenger` | nicht live bestätigt |
 | GET | `/users/{childId}/holidayperiods` | – | `HolidayPeriod[]`: `Id`, `Name`, `HolidayStart`, `HolidayEnd`, `Deadline`, `ShowFrom`, `IsComplete` | | `get_holiday_periods` | `_fetch_holidays` | App-Analyse |
 | GET | `/users/{childId}/vacationperiods` | – | `VacationPeriodWrapper[]`: `ChildId`, `VacationPeriods[]` (`VacationPeriodId`, `VacationPeriodName`, `Days[]` mit `DayId`, `InstitutionId`, `date`) | kein Start/Ende, `holidays.py` nimmt ersten und letzten Tag aus `Days` | `get_vacation_periods` | `_fetch_holidays` | App-Analyse |
 | GET | `/institutions/{institutionId}/openinghours` | – | ein Objekt mit `MondayOpen`/`MondayClose` … `SundayOpen`/`SundayClose` (Zeit-Strings) | | `get_opening_hours` | `_fetch_opening_hours` | App-Analyse |
@@ -238,6 +240,7 @@ einstellbar 5 bis 240 Minuten) setzt der Reihe nach ab:
 2. `GET /calendar/calendaritems/{heute}/{heute}`; falls Items vorhanden:
    `mealplan` und `diary`.
 3. `GET /mailsunread`, danach `GET /mails` (`_fetch_mailbox`, höchstens einmal pro Poll-Intervall, fail-open).
+   Danach `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}` (`_fetch_messenger`, ebenso Cache = Poll-Intervall − 5 s, fail-open, nach Fehler 10 Minuten Pause).
 4. `GET /users/me` (aktueller `Child.State`).
 5. Je Kind: `dailymessages`; `attendanceWeeks` (nur mit Einrichtungs-Id);
    `bulletin`; `holidayperiods` und `vacationperiods` (Cache 1 Stunde);

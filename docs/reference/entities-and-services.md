@@ -46,6 +46,8 @@ Device Class.
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
 | Tagesbericht Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
 | Bulletin | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
+| Messenger ungelesen | `messenger_unread` | Summe `UnreadMessagesCount` der Threads des Kindes, sonst Anzahl Threads mit `hasUnreadMessage`; ohne Daten `0` | `unread_source` (`badge`/`threads`/`none`) | `0` |
+| Messenger letzte Nachricht | `messenger_last_message` | Text der neuesten Nachricht (≤ 255 Zeichen) | `message_date`, `sender` (Anzeigename), `sender_is_staff`, `unread`, `full_text` (≤ 2000), `threads` (neueste 10: `message` ≤ 200, `date`, `unread`, `sender`, `sender_is_staff`; keine Ids) | `unknown`, `{}` |
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden (Fallback seit 0.39.0 aus `InstitutionHoliday` und `Attendance_Vacation`, wenn die Perioden-Endpunkte leer sind) | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
 | Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |
 | Kita geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
@@ -65,6 +67,7 @@ Weitere Hinweise:
   kontoweit identisch auf jedem Kind.
 - `pickup_persons` und `pickup_person_names` sind kontoweit identisch auf jedem Kind.
 - `bulletin`, `holidays`, `opening_hours`, `pickup_persons`, `unread_mail`
+- `messenger_unread`, `messenger_last_message` (0.42.0): Threads mit `objectId` eines bekannten Kindes gehören nur diesem Kind, Threads ohne passende `objectId` (Gruppen, Feld fehlt) erscheinen bei jedem Kind. Struktur nicht live bestätigt.
   stammen aus der App-Analyse; die Antwortformen sind nicht live bestätigt.
 
 ## Kalender

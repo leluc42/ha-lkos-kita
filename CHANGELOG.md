@@ -2,7 +2,34 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.41.3] - 2026-12-22
+## [0.42.0] - 2026-12-22
+### Added
+- **Messenger lesend (Kita-Nachrichten der App):** zwei neue Sensoren je Kind,
+  `Messenger ungelesen` (Summe der Zähler der Threads des Kindes, sonst Anzahl
+  Threads mit ungelesener Nachricht; ohne Daten `0`, Attribut `unread_source`)
+  und `Messenger letzte Nachricht` (Zustand = Text der neuesten Nachricht, auf
+  255 Zeichen gekürzt; Attribute `message_date`, `sender`, `sender_is_staff`,
+  `unread`, `full_text`, `threads` mit den neuesten 10 Threads, Text auf 200
+  Zeichen gekürzt, keine Ids). Ohne Daten `unknown`, nie ein Fehler.
+- Neue API-Aufrufe (nur lesend, aus der App-Analyse, **nicht live bestätigt**):
+  `get_messenger_threads` (`GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups`,
+  ohne Query) und `get_messenger_badges` (`GET /users/bagdecount/{parentId}?childIds=…`,
+  wiederholter Parameter). Der Thread-Verlauf (`GetContactBookByChatId`) wird
+  bewusst nie abgerufen, da er serverseitig als gelesen markieren könnte;
+  keine schreibenden Endpunkte.
+- Coordinator `_fetch_messenger`: ein Abruf pro Poll (Cache = Poll-Intervall
+  minus 5 s), fail-open bei 403/404/Timeout/jedem Fehler, Negativ-Cache
+  (Wiederholung nach 10 Minuten). Das DEBUG-Log zeigt nur die Struktur (Typ,
+  Länge, Schlüsselnamen), nie Inhalte.
+- Neues Modul `messenger.py` (reine Logik): case-insensitives Lesen, Sortierung
+  nach Datum, Kürzung, Zeitzone über `dt_util.DEFAULT_TIME_ZONE` (Datumswerte
+  sind zeitzonenlos). Kind-Zuordnung über `objectId`; Threads ohne passende
+  `objectId` (Gruppen, Feld fehlt) erscheinen bei jedem Kind.
+### Changed
+- Log-Redaction erweitert um `message`, `lastMessage`, `publisherName`, `text`.
+- Entity-IDs und unique_ids bestehender Entities unverändert.
+
+## [0.41.3]## [0.41.3] - 2026-12-22
 ### Fixed
 - **Feldnamen case-insensitiv:** Die Live-API liefert PascalCase, mehrere
   Leser prüften nur eine Schreibweise (gleiche Fehlerklasse wie bei den

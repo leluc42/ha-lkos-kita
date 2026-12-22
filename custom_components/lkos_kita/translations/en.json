@@ -130,6 +130,12 @@
       },
       "pickup_person_names": {
         "name": "Pickup person names"
+      },
+      "messenger_unread": {
+        "name": "Messenger unread"
+      },
+      "messenger_last_message": {
+        "name": "Messenger latest message"
       }
     }
   }

@@ -148,6 +148,12 @@
       },
       "pickup_person_names": {
         "name": "Abholpersonen Namen"
+      },
+      "messenger_unread": {
+        "name": "Messenger ungelesen"
+      },
+      "messenger_last_message": {
+        "name": "Messenger letzte Nachricht"
       }
     }
   }

@@ -124,6 +124,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── bulletin.py                    # Bulletin-Zusammenfassung
 │   ├── holidays.py                    # Ferien/Urlaubszeiten-Zusammenfassung
 │   ├── openinghours.py                # Öffnungszeiten-Zusammenfassung
+│   ├── messenger.py                   # Messenger-Zusammenfassung (Thread-Liste, Zähler)
 │   ├── mails.py                       # Postfach-Zusammenfassung (GET /mails)
 │   ├── pickups.py                     # Abholpersonen (nur Namen), Name → ProxyId
 │   ├── sensor.py                      # Sensor-Plattform
@@ -159,6 +160,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_attendance_status_sensor.py   # Anwesenheitsstatus
     ├── test_last_message_sensor.py    # Letzte Nachricht
     ├── test_last_journal_event_sensor.py  # Letztes Tagesjournal-Ereignis
+    ├── test_messenger.py              # Messenger: API, Logik, Coordinator, Sensoren
     ├── test_bulletin_sensor.py        # Bulletin
     ├── test_diary_text.py             # Tagesbericht: html_to_text, lesbarer Text, kein doppeltes HTML
     ├── test_holidays_sensor.py        # Ferien/Urlaub

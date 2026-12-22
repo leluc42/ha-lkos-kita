@@ -123,6 +123,7 @@ zusätzlich flach in `data` (`daily_messages`, `attendance_state`,
 | `attendance_detail` | `dict \| None` | `find_attendance_day(get_attendance_weeks(...), heute)`; `None` ohne Einrichtungs-Id | kein Cache |
 | `journal` | `list[dict]` | `extract_journal_events(calendar_items, child_id)` aus dem bereits geholten Kalender (kein Zusatzaufruf); leer bei fehlendem Kalender | kein Cache |
 | `bulletin` | `list \| None` | `_fetch_bulletin`, fail-open | kein Cache |
+| `messenger` (nur kontoweit flach in `data`) | `{"threads", "badges", "child_ids"}` | `_fetch_messenger`, fail-open (`threads`/`badges` `None` bei Fehler) | Poll-Intervall − 5 s |
 | `holiday_fallback` | `list[dict]` | `fallback_periods(calendar_items von heute, vacation_days_from_attendance(attendanceWeeks))`, kein zusätzlicher Abruf; `[]` bei Fehler | je Poll |
 | `holidays` | `{"holiday": ..., "vacation": ...} \| None` | `_fetch_holidays`; jeder Teil einzeln fail-open (`None` bei Fehler) | 3600 s |
 | `opening_hours` | `dict \| None` | `_fetch_opening_hours(institution_id)`; `None` ohne Einrichtungs-Id | 3600 s |
@@ -138,6 +139,7 @@ als `{"id": int, "institution_id": int \| None, "name": str \| None}`),
 
 | Regel | Konstante/Wert | Wirkung |
 |---|---|---|
+| Messenger (`messenger_threads`, `messenger_badges`) | Poll-Intervall − 5 s (Fallback `MAIL_TTL_SECONDS`) | Cache über `_cached_slow`; nach Fehler 600 s Pause (Negativ-Cache) |
 | `MAIL_TTL_SECONDS` | `900` | Fallback-Gültigkeit der Postfach-Liste, wenn kein Poll-Intervall bekannt ist (sonst Intervall − 5 s) |
 | `SLOW_TTL_SECONDS` | `3600` | Gültigkeit von Ferien/Urlaub, Öffnungszeiten, Abholpersonen (Cache-Schlüssel `holidays:{child_id}`, `opening_hours:{institution_id}`, `pickup_persons`) |
 | `SLOW_RETRY_SECONDS` | `600` | nach einem Fehlschlag erneuter Versuch frühestens nach 10 Minuten; bis dahin wird der letzte gute Wert (oder `None`) geliefert |
@@ -301,6 +303,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `api` | `_SENSITIVE_FIELDS` | `{"password", "onetimecode", "sessiontoken", "token", "username", "name", "displayname", "mobilephone", "phone", "email", "profileimageurl"}` | Schlüssel, deren Werte in Debug-Logs geschwärzt werden; ergänzt um `_SENSITIVE_SUBSTRINGS`/`_SENSITIVE_SUFFIXES` |
 | `api` | `LkosKitaApiClient._JOURNAL_ITEM_TYPES` | `("SleepRegistration", "HealthStatus")` | `ItemType`-Werte des Tagesjournals |
 | `absences` | `ABSENCE_TYPES` | `("Illness", "DayOff")` | bekannte Abwesenheitstypen |
+| `messenger` | `MAX_THREADS` / `MAX_THREAD_TEXT` / `MAX_STATE_LENGTH` / `MAX_FULL_TEXT_LENGTH` | `10` / `200` / `255` / `2000` | Threads im Attribut, Kürzung je Thread, Zustandslänge, `full_text` |
 | `bulletin` | `MAX_ITEMS` | `5` | Anzahl der Einträge im Attribut `items` |
 | `bulletin` | `MAX_TEASER_LENGTH` | `200` | Teaser-Länge inklusive Auslassungszeichen |
 | `holidays` | `MAX_ITEMS` | `5` | Anzahl der Einträge in `items` |

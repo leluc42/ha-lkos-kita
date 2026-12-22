@@ -16,6 +16,7 @@ from .bulletin import summarize_bulletin
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
 from .mails import summarize_mailbox, unread_count_from
+from .messenger import summarize_messenger
 from .pickups import summarize_pickup_persons
 from .common import get_ci, html_to_text, local_today
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
@@ -152,6 +153,21 @@ PICKUP_PERSON_NAMES_DESCRIPTION = SensorEntityDescription(
     name="Abholpersonen Namen",
     icon="mdi:account-details",
     translation_key="pickup_person_names",
+)
+
+# Per-child Messenger sensors (GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups
+# + GET /users/bagdecount; structure NOT live-confirmed).
+MESSENGER_UNREAD_DESCRIPTION = SensorEntityDescription(
+    key="messenger_unread",
+    name="Messenger ungelesen",
+    icon="mdi:message-badge-outline",
+    translation_key="messenger_unread",
+)
+MESSENGER_LAST_DESCRIPTION = SensorEntityDescription(
+    key="messenger_last_message",
+    name="Messenger letzte Nachricht",
+    icon="mdi:message-text-outline",
+    translation_key="messenger_last_message",
 )
 
 # Account-level Postfach sensor (GET /mails; structure NOT live-confirmed).
@@ -674,6 +690,71 @@ class LkosKitaBulletinSensor(LkosKitaChildEntityBase):
         return {key: value for key, value in summary.items() if key != "unread"}
 
 
+class _MessengerSensorBase(LkosKitaChildEntityBase):
+    """Shared access to the account-level messenger payload, per child."""
+
+    def _summary(self) -> dict[str, Any]:
+        data = self.coordinator.data or {}
+        payload = data.get("messenger")
+        if not isinstance(payload, dict):
+            payload = {}
+        ids = [i for i in (payload.get("child_ids") or []) if isinstance(i, int)]
+        if self._child is not None:
+            child_id = self._child.get("id")
+        else:
+            child_id = ids[0] if ids else None
+        return summarize_messenger(
+            payload.get("threads"), payload.get("badges"), child_id=child_id, known_child_ids=ids
+        )
+
+
+class LkosKitaMessengerUnreadSensor(_MessengerSensorBase):
+    """Per-child unread Messenger count (read-only, structure NOT live-confirmed).
+
+    State = sum of ``UnreadMessagesCount`` of this child's threads, else the
+    number of threads with ``hasUnreadMessage``; without data ``0``.
+    Attribute ``unread_source`` is ``badge``/``threads``/``none``.
+    """
+
+    @property
+    def native_value(self) -> Any:
+        return self._summary()["unread"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"unread_source": self._summary()["unread_source"]}
+
+
+class LkosKitaMessengerLastSensor(_MessengerSensorBase):
+    """Per-child latest Messenger message (read-only, structure NOT live-confirmed).
+
+    State = text of the newest message cut to 255 characters; ``unknown``
+    without data. Attributes: ``message_date``, ``sender`` (display name),
+    ``sender_is_staff``, ``unread``, ``full_text`` and ``threads`` (newest 10,
+    message cut to 200 characters). No ids.
+    """
+
+    @property
+    def native_value(self) -> Any:
+        latest = self._summary()["latest"]
+        return latest["message"] if latest else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        latest = summary["latest"]
+        if not latest:
+            return {}
+        return {
+            "message_date": latest["date"],
+            "sender": latest["sender"],
+            "sender_is_staff": latest["sender_is_staff"],
+            "unread": latest["unread"],
+            "full_text": latest["full_text"],
+            "threads": summary["threads"],
+        }
+
+
 class LkosKitaHolidaysSensor(LkosKitaChildEntityBase):
     """Per-child Ferien/Urlaubszeiten sensor: state = number of upcoming periods.
 
@@ -806,6 +887,8 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaMealplanTextSensor, MEALPLAN_TEXT_DESCRIPTION),
     (LkosKitaDiaryTextSensor, DIARY_TEXT_DESCRIPTION),
     (LkosKitaBulletinSensor, BULLETIN_DESCRIPTION),
+    (LkosKitaMessengerUnreadSensor, MESSENGER_UNREAD_DESCRIPTION),
+    (LkosKitaMessengerLastSensor, MESSENGER_LAST_DESCRIPTION),
     (LkosKitaHolidaysSensor, HOLIDAYS_DESCRIPTION),
     (LkosKitaOpeningHoursSensor, OPENING_HOURS_DESCRIPTION),
     (LkosKitaPickupPersonsSensor, PICKUP_PERSONS_DESCRIPTION),

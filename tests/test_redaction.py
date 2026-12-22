@@ -37,7 +37,7 @@ def test_list_top_level_and_case_insensitive():
 
 
 def test_unrelated_values_untouched():
-    assert _redact({"Message": "hi", "Date": "2026-01-01"}) == {"Message": "hi", "Date": "2026-01-01"}
+    assert _redact({"Title": "hi", "Date": "2026-01-01"}) == {"Title": "hi", "Date": "2026-01-01"}
 
 
 def test_cause_and_comment_values_redacted_keys_kept():
