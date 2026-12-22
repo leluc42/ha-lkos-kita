@@ -110,7 +110,10 @@ Asynchroner HTTP-Client und Hilfsfunktionen. HTTP-Seite:
 Kopie eines Bodys für Debug-Logs, rekursiv über Dicts und Listen: Werte zu
 Schlüsseln, für die `_is_sensitive_key` wahr ist, werden zu
 `<redacted len=N>`, `<empty>` oder (Container) `<redacted>`; Schlüssel,
-Verschachtelung und Listenlängen bleiben. Top-Level-Strings werden auf 300
+Verschachtelung und Listenlängen bleiben. Zusätzlich (seit 0.42.2) sind `plaintext`, `title`, `subtitle`, `initials`,
+`locations`, `latitude`, `longitude` sensibel, und Listen/Dicts unter
+`AppConfigurationSettings` (Konto- und Kind-Ebene) werden durch
+`<settings n=N>` ersetzt. Top-Level-Strings werden auf 300
 Zeichen gekürzt (`...<truncated>`); anderes bleibt unverändert.
 
 ### `_is_sensitive_key(key: Any) -> bool`
@@ -258,7 +261,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
-| `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`); Ergebnis `{"threads", "badges", "child_ids"}` |
+| `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`), je echtem Abruf genau eine Zeile `Messenger threads structure: …` bzw. `Messenger badges structure: …` (seit 0.42.2 auch bei Fehlern: `fetch failed (…)`, über `_log_structure`); Ergebnis `{"threads", "badges", "child_ids"}` |
 | `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
 | `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
 | `async_fetch_absence_history(child_id, absence_type)` | Abwesenheits-Historie, 15 Minuten Cache, fail-open. Aufrufer: `LkosKitaCalendar._with_absence_details` |

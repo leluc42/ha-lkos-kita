@@ -337,6 +337,21 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ttl = max(interval.total_seconds() - 5, 1) if interval else MAIL_TTL_SECONDS
         return await self._cached_slow("mails", _get, ttl=ttl)
 
+    @staticmethod
+    async def _log_structure(label: str, call) -> Any:
+        """Await ``call``; log exactly one structure line (also on failure).
+
+        Without the failure line a 403/404 left no trace at all under the
+        "structure" search term (only the generic "Optional fetch ... failed").
+        """
+        try:
+            raw = await call
+        except Exception as err:  # noqa: BLE001 - re-raised, only logged
+            _LOGGER.debug("%s structure: fetch failed (%r)", label, err)
+            raise
+        _LOGGER.debug("%s structure: %s", label, describe_messenger_structure(raw))
+        return raw
+
     async def _fetch_messenger(self) -> dict[str, Any]:
         """Messenger thread list + badge counts, read-only, fail-open.
 
@@ -353,14 +368,15 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         child_ids = [c["id"] for c in getattr(self, "_children", [])]
 
         async def _threads() -> Any:
-            raw = await self.client.get_messenger_threads()
-            _LOGGER.debug("Messenger threads structure: %s", describe_messenger_structure(raw))
-            return raw
+            return await self._log_structure(
+                "Messenger threads", self.client.get_messenger_threads()
+            )
 
         async def _badges() -> Any:
-            raw = await self.client.get_messenger_badges(self._user_id, child_ids)
-            _LOGGER.debug("Messenger badges structure: %s", describe_messenger_structure(raw))
-            return raw
+            return await self._log_structure(
+                "Messenger badges",
+                self.client.get_messenger_badges(self._user_id, child_ids),
+            )
 
         threads = await self._cached_slow("messenger_threads", _threads, ttl=ttl)
         badges = None

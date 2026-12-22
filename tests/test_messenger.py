@@ -499,3 +499,27 @@ def test_translation_files_have_messenger_names():
         data = json.loads(f.read_text(encoding="utf-8"))
         for key in ("messenger_unread", "messenger_last_message"):
             assert data["entity"]["sensor"][key]["name"]
+
+
+@pytest.mark.asyncio
+async def test_structure_line_exactly_once_per_real_fetch_with_summary(caplog):
+    client = _Client([_thread(text="GEHEIM")], {"MessengerThreads": [{"ChatId": "GEHEIM"}]})
+    c = _coord(client, interval=900)
+    with caplog.at_level(logging.DEBUG, logger="custom_components.lkos_kita"):
+        await c._fetch_messenger()
+        await c._fetch_messenger()  # Cache-Treffer: keine weitere Zeile
+    msgs = [r.getMessage() for r in caplog.records]
+    assert sum(m.startswith("Messenger threads structure: ") for m in msgs) == 1
+    assert sum(m.startswith("Messenger badges structure: ") for m in msgs) == 1
+    assert any("list" in m and "length" in m for m in msgs if m.startswith("Messenger threads"))
+
+
+@pytest.mark.asyncio
+async def test_structure_line_also_logged_when_fetch_fails(caplog):
+    c = _coord(_Client(exc=LkosKitaApiError("403", status_code=403)))
+    with caplog.at_level(logging.DEBUG, logger="custom_components.lkos_kita"):
+        await c._fetch_messenger()
+    msgs = [r.getMessage() for r in caplog.records]
+    assert sum(m.startswith("Messenger threads structure: ") for m in msgs) == 1
+    assert sum(m.startswith("Messenger badges structure: ") for m in msgs) == 1
+    assert any("failed" in m and "403" in m for m in msgs if m.startswith("Messenger threads structure"))

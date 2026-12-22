@@ -2,6 +2,19 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.42.2] - 2026-12-22
+### Changed
+- **Log-Datenschutz:** Die Debug-Schwärzung deckt jetzt auch `PlainText`,
+  `Title`, `Subtitle`, `Initials`, `Locations`, `Latitude` und `Longitude` ab
+  (z. B. Klarname des Kindes in `MessengerThreads[].Title.PlainText`).
+- **Log-Lesbarkeit:** `AppConfigurationSettings` (Konto- und Kind-Ebene) der
+  `/users/me`-Antwort werden im Log nur noch als `<settings n=…>` gezählt.
+### Fixed
+- **Messenger-Strukturzeilen:** `Messenger threads structure: …` und
+  `Messenger badges structure: …` werden je echtem Abruf genau einmal
+  geschrieben, auch wenn der Abruf fehlschlägt (`fetch failed (…)`). Bisher
+  fehlte die Zeile bei 403/404/Timeout komplett.
+
 ## [0.42.1] - 2026-12-22
 ### Changed
 - **Bulletin vollständig:** Der Bulletin-Sensor zeigt im Attribut `items` jetzt

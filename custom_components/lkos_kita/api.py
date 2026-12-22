@@ -64,7 +64,16 @@ _SENSITIVE_FIELDS = {
     "phone",
     "email",
     "profileimageurl",
+    "plaintext",
+    "title",
+    "subtitle",
+    "initials",
+    "locations",
+    "latitude",
+    "longitude",
 }
+# Settings lists (roughly 100 entries per child) are only counted in logs.
+_COUNTED_FIELDS = {"appconfigurationsettings"}
 # Key fragments (lower-case) that mark personal/contact data as well, e.g.
 # FirstName, WorkPhone, EmailAddress, StreetName, ZipCode.
 _SENSITIVE_SUBSTRINGS = (
@@ -110,7 +119,9 @@ def _redact(obj: Any) -> Any:
     if isinstance(obj, dict):
         redacted = {}
         for key, value in obj.items():
-            if _is_sensitive_key(key):
+            if isinstance(key, str) and key.lower() in _COUNTED_FIELDS and isinstance(value, (list, dict)):
+                redacted[key] = f"<settings n={len(value)}>"
+            elif _is_sensitive_key(key):
                 if not value:
                     redacted[key] = "<empty>"
                 elif isinstance(value, (dict, list)):

@@ -37,7 +37,7 @@ def test_list_top_level_and_case_insensitive():
 
 
 def test_unrelated_values_untouched():
-    assert _redact({"Title": "hi", "Date": "2026-01-01"}) == {"Title": "hi", "Date": "2026-01-01"}
+    assert _redact({"Kind": "hi", "Date": "2026-01-01"}) == {"Kind": "hi", "Date": "2026-01-01"}
 
 
 def test_cause_and_comment_values_redacted_keys_kept():
@@ -45,3 +45,50 @@ def test_cause_and_comment_values_redacted_keys_kept():
     text = repr(out)
     assert "Husten" not in text and "Arzttermin" not in text
     assert set(out) == {"Id", "Cause", "Comment"}
+
+
+def test_messenger_title_initials_locations_redacted():
+    body = {
+        "MessengerThreads": [
+            {
+                "ChatId": "chat-1",
+                "ObjectId": "obj-1",
+                "Title": {"PlainText": "Kim Beispiel", "Markup": "x"},
+                "Subtitle": "Gruppe Sonne",
+                "Initials": "KB",
+                "Portrait": {"MediaId": "media-1"},
+                "Locations": [{"Id": "00000000-0000-0000-0000-000000000001", "Latitude": 52.1, "Longitude": 8.2}],
+                "Latitude": 52.1,
+                "Longitude": 8.2,
+                "PlainText": "Hallo Welt",
+            }
+        ]
+    }
+    out = _redact(body)
+    text = repr(out)
+    for secret in ("Kim", "Beispiel", "Sonne", "KB", "00000000", "52.1", "8.2", "Hallo"):
+        assert secret not in text
+    thread = out["MessengerThreads"][0]
+    assert thread["ChatId"] == "chat-1" and thread["ObjectId"] == "obj-1"
+    assert thread["Portrait"] == {"MediaId": "media-1"}
+    assert set(thread) == set(body["MessengerThreads"][0])
+
+
+def test_redaction_is_case_insensitive_for_new_keys():
+    out = _redact({"title": "T", "plaintext": "P", "INITIALS": "I", "locations": [1], "LATITUDE": 1.5})
+    assert "T'" not in repr(out) and "P'" not in repr(out)
+    assert out["locations"] == "<redacted>"
+
+
+def test_app_configuration_settings_replaced_by_count_on_all_levels():
+    settings = [{"Key": f"k{i}", "Value": "v"} for i in range(5)]
+    body = {
+        "Id": 1,
+        "AppConfigurationSettings": settings,
+        "Children": [{"Id": 2, "appconfigurationsettings": settings[:3], "Status": "ok"}],
+    }
+    out = _redact(body)
+    assert out["AppConfigurationSettings"] == "<settings n=5>"
+    assert out["Children"][0]["appconfigurationsettings"] == "<settings n=3>"
+    assert out["Children"][0]["Status"] == "ok" and out["Id"] == 1
+    assert "k0" not in repr(out)

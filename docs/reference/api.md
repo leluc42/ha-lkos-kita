@@ -84,10 +84,10 @@ Re-Logon und, falls das scheitert, zu `ConfigEntryAuthFailed`; alle anderen
 nicht fatal (`LkosKitaCoordinator._safe_call`). Details in
 [functions.md](functions.md#coordinatorpy).
 
-**Logging:** Debug-Logs geben nur Header-Namen und mit `_redact` geschwärzte
+**Logging:** `AppConfigurationSettings` in der `/users/me`-Antwort erscheinen nur als `<settings n=N>`. Debug-Logs geben nur Header-Namen und mit `_redact` geschwärzte
 Bodies aus. Geschwärzt werden rekursiv (Dicts/Listen) die Schlüssel aus
 `_SENSITIVE_FIELDS` (u. a. `password`, `token`, `username`, `name`,
-`displayname`, `mobilephone`, `phone`, `email`, `profileimageurl`) sowie
+`displayname`, `plaintext`, `title`, `subtitle`, `initials`, `locations`, `latitude`, `longitude`, `mobilephone`, `phone`, `email`, `profileimageurl`) sowie
 Schlüssel, die auf `name` enden oder `phone`, `mail`, `address`, `street`,
 `zip`, `postal`, `city`, `mobile`, `contact`, `subject`, `body`, `sender`, `recipient` enthalten (`_is_sensitive_key`,
 ohne Beachtung der Groß-/Kleinschreibung).
