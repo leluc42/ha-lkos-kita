@@ -8,7 +8,7 @@ nor Comment. All data below is invented.
 """
 import copy
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import aiohttp
@@ -260,7 +260,7 @@ async def test_calendar_shows_cause_and_comment_from_history():
     events = await entity.async_get_events(None, *_window())
     assert events[0].summary == "Abwesend: Krankheit (Husten)"
     assert "Kommentar: Arzttermin" in events[0].description
-    assert events[0].start.tzinfo is not None and events[0].end.tzinfo is not None
+    assert type(events[0].start) is date and type(events[0].end) is date  # ganztägig
 
 
 @pytest.mark.asyncio

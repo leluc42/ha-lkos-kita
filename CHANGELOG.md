@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.40.1] - 2026-12-22
+### Fixed
+- **Abwesenheiten ganztägig:** Kalender-Ereignisse vom Typ `Absence` erschienen
+  als 00:00–01:00-Termine. Sie sind jetzt ganztägige Ereignisse (`date`, Ende
+  exklusiv, wie die Ferien-Ereignisse seit 0.37.0), ausgewertet in der
+  HA-Zeitzone. Ein `EndDate` genau um 00:00 Uhr zählt als exklusiv, jedes
+  andere Ende gehört zu seinem Tag. `uid` und Titel bleiben unverändert.
+
 ## [0.40.0] - 2026-12-22
 ### Added
 - **Neuer Sensor „Abholpersonen Namen“** (`pickup_person_names`, EN „Pickup

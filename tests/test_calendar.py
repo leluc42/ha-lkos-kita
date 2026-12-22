@@ -11,7 +11,7 @@ gracefully instead of raising.
 """
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -170,8 +170,9 @@ class TestItemToCalendarEventRecognizedTypes:
         assert event.summary == "Abwesend: Frei"
         assert event.description == "AbsenceType: DayOff"
         assert event.uid == 1700001
-        assert event.start == datetime.fromisoformat("2026-12-14T00:00:00").replace(tzinfo=timezone.utc)
-        assert event.end == datetime.fromisoformat("2026-12-14T23:59:59").replace(tzinfo=timezone.utc)
+        # Abwesenheiten sind ganztägig (0.40.1): date, Ende exklusiv
+        assert event.start == date(2026, 12, 14)
+        assert event.end == date(2026, 12, 15)
 
     def test_absence_illness_shown_fully_german_with_cause_and_comment(self):
         """Regression: 'Illness' used to fall through to the raw English

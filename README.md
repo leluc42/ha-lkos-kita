@@ -85,7 +85,7 @@ unten):
 | `binary_sensor.*` `open_now` ("Kita geöffnet") | An, solange die Einrichtung laut Öffnungszeiten jetzt geöffnet ist (HA-Zeitzone), sonst aus; `unknown` ohne Öffnungszeiten. Attribute `next_open`, `next_close`. Ferien/Schließtage werden nicht berücksichtigt. Datenbasis wie `opening_hours`, nicht live bestätigt. | 0.36.0 |
 | `pickup_persons` ("Abholpersonen") | State = Anzahl der hinterlegten Abholpersonen. Attribut `persons` = Liste mit **Namen** (aus Datenschutzgründen keine Telefonnummern, Ids oder sonstige Kontaktdaten; die App-Daten enthalten zudem keine Beziehungsangabe). Die Liste gehört zum Elternkonto und ist daher bei jedem Kind gleich. Abruf höchstens einmal pro Stunde; bei Fehler `unknown`. Endpunkt `/users/{id}/GetPickupPersons` live bestätigt (Felder `Id`, `Name`, `ProfileImageId`). | 0.30.0 |
 | `pickup_person_names` ("Abholpersonen Namen") | State = Namen kommagetrennt (auf 255 Zeichen gekürzt, `…`), ohne Personen `keine`. Attribut `names` = Liste der Namen (keine Ids). Gleiche Daten wie „Abholpersonen“, kein zusätzlicher Abruf. Der Sensor „Abholpersonen“ hat zusätzlich das Attribut `names_text`. | 0.40.0 |
-| `calendar.*` | Siehe [Kalender-Entität](#kalender-entität) unten. Seit 0.37.0 zusätzlich ganztägige Ereignisse „Ferien: …“/„Urlaub: …“ aus den Ferien-Daten des Kindes. | 0.4.0 |
+| `calendar.*` | Siehe [Kalender-Entität](#kalender-entität) unten. Seit 0.37.0 zusätzlich ganztägige Ereignisse „Ferien: …“/„Urlaub: …“ aus den Ferien-Daten des Kindes. Abwesenheiten sind seit 0.40.1 ganztägig. | 0.4.0 |
 
 ### Entities account-weit / Aggregat
 

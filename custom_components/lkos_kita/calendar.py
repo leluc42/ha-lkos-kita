@@ -181,6 +181,24 @@ def _parse_dt(value: Any) -> datetime | None:
     return parsed
 
 
+def _all_day_range(start: datetime, end: datetime | None) -> tuple[date, date]:
+    """Absence start/end -> all-day (first day, exclusive end day) in HA's time zone.
+
+    An end at exactly 00:00 counts as exclusive (``..T00:00:00`` of the next
+    day), any other end time (e.g. ``23:59:59``) belongs to its own day.
+    Missing/earlier end -> a single day.
+    """
+    tz = dt_util.DEFAULT_TIME_ZONE
+    first = start.astimezone(tz).date()
+    if end is None:
+        return first, first + timedelta(days=1)
+    local_end = end.astimezone(tz)
+    last_excl = local_end.date() if local_end.time() == time.min else local_end.date() + timedelta(days=1)
+    if last_excl <= first:
+        last_excl = first + timedelta(days=1)
+    return first, last_excl
+
+
 def item_to_calendar_event(item: Any) -> CalendarEvent | None:
     """Convert one raw ``/calendar/calendaritems`` entry into a CalendarEvent.
 
@@ -201,7 +219,9 @@ def item_to_calendar_event(item: Any) -> CalendarEvent | None:
     if start is None:
         return None
     end = _parse_dt(item.get("EndDate") or item.get("endDate"))
-    if end is None or end <= start:
+    if item_type == "Absence":
+        start, end = _all_day_range(start, end)
+    elif end is None or end <= start:
         end = start + timedelta(hours=1)
 
     try:

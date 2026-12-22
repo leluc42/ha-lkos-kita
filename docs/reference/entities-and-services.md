@@ -89,6 +89,8 @@ wenn ein vorhandenes Ereignis gleiche Tage und den Titel im `summary` hat.
 | `InstitutionHoliday` | `Title`, sonst `Kita geschlossen` | `AdditionalInformation` |
 | `Absence` | `Title`, sonst `Abwesend: Frei` (`DayOff`), `Abwesend: Krankheit` (`Illness`), bei `Illness` mit Grund `Abwesend: Krankheit ({Cause})`, unbekannter Typ roh, ohne Typ `Abwesend` | `AbsenceType: {Typ}` (bekannte Typen) und `Kommentar: {Comment}` |
 
+`Absence`-Ereignisse sind seit 0.40.1 ganztägig (`date`, `end` exklusiv; ein Ende genau um 00:00 Uhr zählt als exklusiv, jedes andere Ende gehört zu seinem Tag; `uid` und Titel unverändert).
+
 `Cause`/`Comment` kommen aus der Abwesenheits-Historie (nur wenn das Fenster
 eine Abwesenheit enthält, fail-open). Start-/Endzeiten ohne Zeitzone werden
 mit der HA-Zeitzone versehen. Der `GET /calendar/calendaritems` ist nicht

@@ -592,9 +592,10 @@ Eine `LkosKitaCalendar` für das Legacy-Kind, eine weitere je zusätzlichem Kind
 
 | Funktion | Beschreibung |
 |---|---|
-| `item_to_calendar_event(item) -> CalendarEvent \| None` | Item → Event für `EVENT_ITEM_TYPES`; `None` bei Nicht-Dict, anderem Typ oder fehlendem `StartDate`; fehlendes oder nicht späteres `EndDate` → Start + 1 Stunde; `uid` = `Id`. Nie Ausnahmen |
+| `item_to_calendar_event(item) -> CalendarEvent \| None` | Item → Event für `EVENT_ITEM_TYPES`; `None` bei Nicht-Dict, anderem Typ oder fehlendem `StartDate`; fehlendes oder nicht späteres `EndDate` → Start + 1 Stunde (nicht bei `Absence`); `Absence` → ganztägig (`date`, Ende exklusiv, siehe `_all_day_range`); `uid` = `Id`. Nie Ausnahmen |
 | `_item_title(item, item_type) -> str` | `Title`, sonst Typ-Fallback: `Spieltermin: {Host} + {Gäste}`, `Kita geschlossen`, `Abwesend: {Label}` (bei `Illness` mit Grund `Abwesend: Krankheit ({Cause})`), sonst der Typname |
 | `_item_description(item, item_type) -> str \| None` | `ContentHtml` (`Invitation`), `AdditionalInformation` (`InstitutionHoliday`), bei `Absence` `AbsenceType: …` (nur bekannte Typen) und `Kommentar: …` |
+| `_all_day_range(start, end) -> tuple[date, date]` | `Absence`: erster Tag und exklusiver Endtag in HA-Zeitzone; Ende genau 00:00 ist exklusiv, sonst gehört der Endtag dazu; ohne/vor Start → ein Tag |
 | `_parse_dt(value) -> datetime \| None` | wie `common.parse_dt` (eigene Kopie) |
 | `_event_matches_child(item, child_name) -> bool` | `True` für das Legacy-Kind (`child_name` leer), für Items ohne `Recipients` und bei Namensgleichheit eines Empfängers |
 | `holiday_events(periods, start, end, existing) -> list[CalendarEvent]` | ganztägige Events `Ferien: {Titel}`/`Urlaub: {Titel}` (ohne Titel nur Präfix) für Perioden im Fenster `[start, end)`; `end` exklusiv (letzter Tag + 1); Perioden mit gleichen Tagen und im `summary` enthaltenem Titel eines vorhandenen Events entfallen; `uid` = `lkos-{kind}-{von}-{bis}` |
