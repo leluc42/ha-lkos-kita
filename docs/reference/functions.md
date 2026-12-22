@@ -337,6 +337,7 @@ Reine Hilfsfunktionen für die Logikmodule (Import von
 | `parse_dt(value) -> datetime \| None` | `datetime` oder ISO-String → zeitzonenbewusstes `datetime`; Suffix `Z` → UTC; naive Werte erhalten `dt_util.DEFAULT_TIME_ZONE` (angehängt, nicht verschoben); alles Unparsebare → `None`; nie Ausnahmen |
 | `text(value) -> str \| None` | `str`/`int`/`float` → getrimmter String; `None`, `bool`, Container, leer → `None` |
 | `local_today() -> date` | `dt_util.now().date()` (HA-Zeitzone) |
+| `html_to_text(value) -> str` | HTML → Klartext (nur `html.parser`): Block-Tags und `<br>` als Zeilenumbruch, `<li>` als `- `, Tags weg, Entities dekodiert, `script`/`style` verworfen, Leerzeichen und Leerzeilen zusammengefasst; `""` bei `None`/Nicht-String/Fehler (fail-open) |
 
 Aufrufer: `absences`, `holidays`, `openinghours`, `pickups`.
 

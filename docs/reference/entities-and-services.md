@@ -36,7 +36,7 @@ Device Class.
 | Anzeigename | Key | Zustand | Wichtige Attribute | Standard/leer |
 |---|---|---|---|---|
 | Essensplan heute | `mealplan_today` | Platzhalter (`verfügbar`) bzw. Kurztext | `title`, `text`, `meals`, …, `raw` | `unknown` ohne Mealplan |
-| Tagesbericht heute | `diary_today` | wie oben | wie oben | `unknown` |
+| Tagesbericht heute | `diary_today` | wie oben | wie oben; seit 0.41.2 ist `text` bereinigter Klartext aus `Content` (HTML), `raw` enthält `Content` nicht mehr | `unknown` |
 | Tagesjournal | `daily_journal` | Anzahl Ereignisse (Einheit `Ereignisse`) | `events` | `0` ohne Ereignisse (die Liste ist immer vorhanden); `unknown` nur, wenn `journal` keine Liste ist |
 | Tagesmitteilungen | `daily_messages` | Anzahl | `messages` | `unknown` bei Abruffehler |
 | Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
@@ -44,7 +44,7 @@ Device Class.
 | Letzte Nachricht | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
 | Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
-| Tagesbericht Text | `tagesbericht_text` | Titel oder Text des Berichts | `full_text`, `truncated` | `unknown`, `{}` |
+| Tagesbericht Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
 | Bulletin | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden (Fallback seit 0.39.0 aus `InstitutionHoliday` und `Attendance_Vacation`, wenn die Perioden-Endpunkte leer sind) | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
 | Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |

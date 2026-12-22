@@ -17,7 +17,7 @@ from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
 from .mails import summarize_mailbox, unread_count_from
 from .pickups import summarize_pickup_persons
-from .common import local_today
+from .common import html_to_text, local_today
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -173,6 +173,9 @@ _PRESENT_STATES = {"CheckedIn", "checkedin", "Sleeping"}
 # attributes have no such limit - hence the truncate-state/full-text-
 # attribute split in LkosKitaLastMessageSensor.
 MAX_STATE_LENGTH = 255
+# Cap for the ``full_text`` attribute of the Tagesbericht Text sensor (HA's
+# recorder drops attribute sets above 16 KiB; the bare text stays well below).
+MAX_FULL_TEXT_LENGTH = 8000
 
 # Account-level aggregate sensors: unlike SENSOR_DESCRIPTIONS above, these
 # are not per-child - they summarize across ALL currently-active (non-
@@ -450,7 +453,15 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
             # empty), never raises; the state (native_value, the count)
             # is unaffected either way.
             attrs["messages"] = _extract_messages(raw)
-        if isinstance(raw, dict):
+        if key == "diary_today":
+            # Content is HTML: expose it only as cleaned text, not twice.
+            attrs.pop("text", None)
+            clean = _pick_diary_full_text(raw, include_title=False)
+            if clean:
+                attrs["text"] = clean
+            if isinstance(raw, dict):
+                attrs["raw"] = {k: v for k, v in raw.items() if k != "Content"}
+        elif isinstance(raw, dict):
             attrs["raw"] = raw
         return attrs
 
@@ -625,10 +636,13 @@ class LkosKitaDiaryTextSensor(LkosKitaChildEntityBase):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
-        text = _pick_diary_text(data.get("diary"))
+        text = _pick_diary_full_text(data.get("diary"))
         if not text:
             return {}
-        return {"full_text": text, "truncated": len(text) > MAX_STATE_LENGTH}
+        return {
+            "full_text": text[:MAX_FULL_TEXT_LENGTH],
+            "truncated": len(text) > MAX_STATE_LENGTH,
+        }
 
 
 class LkosKitaBulletinSensor(LkosKitaChildEntityBase):
@@ -965,6 +979,22 @@ def _pick_diary_text(payload: Any) -> str | None:
     if title:
         return title
     return _first_str(payload, _TEXT_FIELDS)
+
+
+def _pick_diary_full_text(payload: Any, include_title: bool = True) -> str | None:
+    """Readable diary text: cleaned ``Content``, else ``Teaser``/other text field, else title.
+
+    The diary body is HTML (``Content``); ``html_to_text`` turns it into plain
+    text. Fields whose cleaned text is empty are skipped. ``None`` for a
+    non-dict payload or when nothing readable is left. Never raises.
+    """
+    if not isinstance(payload, dict):
+        return None
+    for field in _TEXT_FIELDS:
+        cleaned = html_to_text(payload.get(field))
+        if cleaned:
+            return cleaned
+    return _first_str(payload, _TITLE_FIELDS) if include_title else None
 
 
 def _truncate_for_state(text: str | None) -> tuple[str | None, bool]:

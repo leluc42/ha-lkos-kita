@@ -119,7 +119,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── coordinator.py                 # DataUpdateCoordinator, Caches, Re-Logon
 │   ├── config_flow.py                 # Login-Flow (Passwort, OTP) und Options-Flow
 │   ├── entity.py                      # Geräte-Kontext und Helper-Registry
-│   ├── common.py                      # gemeinsame Parser (parse_dt, text, local_today)
+│   ├── common.py                      # gemeinsame Parser (parse_dt, text, local_today, html_to_text)
 │   ├── absences.py                    # Cause/Comment aus Historie in Kalender-Items mergen
 │   ├── bulletin.py                    # Bulletin-Zusammenfassung
 │   ├── holidays.py                    # Ferien/Urlaubszeiten-Zusammenfassung
@@ -160,6 +160,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_last_message_sensor.py    # Letzte Nachricht
     ├── test_last_journal_event_sensor.py  # Letztes Tagesjournal-Ereignis
     ├── test_bulletin_sensor.py        # Bulletin
+    ├── test_diary_text.py             # Tagesbericht: html_to_text, lesbarer Text, kein doppeltes HTML
     ├── test_holidays_sensor.py        # Ferien/Urlaub
     ├── test_holidays_fallback.py      # Ferien-Fallback (Kalender, Anwesenheit)
     ├── test_opening_hours_sensor.py   # Öffnungszeiten
