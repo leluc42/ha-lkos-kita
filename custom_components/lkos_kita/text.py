@@ -16,13 +16,14 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_USERNAME
+from .const import CHECKIN_MESSAGE_MAX_LENGTH, CONF_USERNAME
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     HELPER_ABHOLUNG_ABHOLZEIT,
     HELPER_ABHOLUNG_ANKUNFT,
     HELPER_ABHOLUNG_FREITEXT,
     HELPER_ABHOLUNG_KOMMENTAR,
+    HELPER_CHECKIN_MESSAGE_TEXT,
     HELPER_KOMMENTAR,
     register_krankmeldung_helper,
     resolve_child_device_context,
@@ -49,6 +50,10 @@ ABHOLUNG_ANKUNFT_DESCRIPTION = TextEntityDescription(
 )
 ABHOLUNG_ABHOLZEIT_DESCRIPTION = TextEntityDescription(
     key="abholung_abholzeit", name="Abholung Abholzeit", icon="mdi:clock-out"
+)
+
+CHECKIN_MESSAGE_TEXT_DESCRIPTION = TextEntityDescription(
+    key="checkin_message_text", name="Check-in Nachricht Text", icon="mdi:message-text-outline"
 )
 
 # Empty or HH:MM (server-side validation in services.py is authoritative).
@@ -86,6 +91,10 @@ async def async_setup_entry(
             )
             for child in children[1:]:
                 entities.append(cls(hass, entry.entry_id, username, child=child, **extra))
+
+        entities.append(LkosKitaCheckinMessageText(hass, entry.entry_id, username, legacy_child_name=legacy_child_name))
+        for child in children[1:]:
+            entities.append(LkosKitaCheckinMessageText(hass, entry.entry_id, username, child=child))
 
     async_add_entities(entities)
 
@@ -315,3 +324,16 @@ _ABHOLUNG_CLASSES = (
     LkosKitaAbholungAnkunftText,
     LkosKitaAbholungAbholzeitText,
 )
+
+
+class LkosKitaCheckinMessageText(_LkosKitaAbholungText):
+    """text.<kind>_checkin_message_text - Text der Check-in Nachricht (dry run).
+
+    Same plumbing as the Abholung text helpers (empty default, never
+    restored, reset after a dry run); only the length limit differs.
+    """
+
+    entity_description = CHECKIN_MESSAGE_TEXT_DESCRIPTION
+    _attr_translation_key = "checkin_message_text"
+    _helper_kind = HELPER_CHECKIN_MESSAGE_TEXT
+    _attr_native_max = CHECKIN_MESSAGE_MAX_LENGTH

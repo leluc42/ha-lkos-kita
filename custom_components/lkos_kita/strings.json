@@ -84,6 +84,9 @@
       },
       "abholung_datum": {
         "name": "Pickup date"
+      },
+      "checkin_message_datum": {
+        "name": "Check-in message date"
       }
     },
     "text": {
@@ -101,6 +104,9 @@
       },
       "abholung_abholzeit": {
         "name": "Pickup time"
+      },
+      "checkin_message_text": {
+        "name": "Check-in message text"
       }
     },
     "button": {
@@ -109,6 +115,9 @@
       },
       "abholung_dry_run_senden": {
         "name": "Report pickup"
+      },
+      "checkin_message_dry_run_senden": {
+        "name": "Report check-in message"
       }
     },
     "binary_sensor": {
@@ -154,7 +163,27 @@
       },
       "messenger_last_message": {
         "name": "Messenger letzte Nachricht"
+      },
+      "checkin_message_today": {
+        "name": "Check-in message today"
       }
+    }
+  },
+  "exceptions": {
+    "checkin_message_empty": {
+      "message": "Please enter a message text."
+    },
+    "checkin_message_too_long": {
+      "message": "The message is longer than {max} characters."
+    },
+    "checkin_message_date_past": {
+      "message": "The date of the message is in the past."
+    },
+    "checkin_message_date_invalid": {
+      "message": "Invalid date (expected YYYY-MM-DD): {error}"
+    },
+    "checkin_message_helpers_missing": {
+      "message": "Check-in message helper entities are missing (not loaded yet?): {missing}"
     }
   }
 }

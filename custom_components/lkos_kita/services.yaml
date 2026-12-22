@@ -110,3 +110,33 @@ abholung_dry_run:
       required: false
       selector:
         text:
+
+send_checkin_message:
+  name: Check-in Nachricht (Dry-Run, nichts wird gesendet)
+  description: >-
+    EXPERIMENTELL / DRY-RUN-ONLY: Baut den Request für eine Check-in Nachricht
+    (Tagesmitteilung an die Kita, POST /users/{UserId}/dailymessages mit
+    {Message, UserId, date}) und zeigt ihn nur als Benachrichtigung an. Es wird
+    NICHTS gesendet. Nicht live bestätigt: Der Body ist aus der App-Analyse
+    abgeleitet, das Datumsformat ist offen.
+  fields:
+    device_id:
+      name: Kind
+      description: Das Kind (bzw. dessen Gerät), für das die Nachricht vorbereitet wird.
+      required: true
+      selector:
+        device:
+          integration: lkos_kita
+    message:
+      name: Nachricht
+      description: Text der Check-in Nachricht (nicht leer, höchstens 500 Zeichen, Annahme).
+      required: true
+      selector:
+        text:
+          multiline: true
+    date:
+      name: Datum
+      description: Tag der Nachricht (heute oder später); ohne Angabe heute.
+      required: false
+      selector:
+        date:

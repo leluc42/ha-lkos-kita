@@ -22,7 +22,11 @@ class ConfigEntryAuthFailed(Exception):
 
 
 class HomeAssistantError(Exception):
-    pass
+    def __init__(self, *args, translation_domain=None, translation_key=None, translation_placeholders=None):
+        super().__init__(*args)
+        self.translation_domain = translation_domain
+        self.translation_key = translation_key
+        self.translation_placeholders = translation_placeholders
 
 
 class ServiceValidationError(HomeAssistantError):
@@ -341,6 +345,7 @@ _api = _load("custom_components.lkos_kita.api", "api.py")
 
 _checkin = _load("custom_components.lkos_kita.checkin", "checkin.py")
 _common = _load("custom_components.lkos_kita.common", "common.py")
+_checkin_message = _load("custom_components.lkos_kita.checkin_message", "checkin_message.py")
 _bulletin = _load("custom_components.lkos_kita.bulletin", "bulletin.py")
 _holidays = _load("custom_components.lkos_kita.holidays", "holidays.py")
 _openinghours = _load("custom_components.lkos_kita.openinghours", "openinghours.py")

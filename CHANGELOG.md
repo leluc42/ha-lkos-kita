@@ -2,6 +2,25 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.43.0] - 2026-12-22
+### Added
+- **Check-in Nachricht (Tagesmitteilung an die Kita), nur lesend und Dry-Run:**
+  - Sensor `Check-in Nachricht heute` je Kind (Text der heutigen
+    Tagesmitteilung auf 255 Zeichen gekürzt, sonst `keine`; Attribute
+    `message_date`, `full_text`), aus den ohnehin geholten `dailymessages`.
+  - Helfer `Check-in Nachricht Text` und `Check-in Nachricht Datum`
+    (Standard heute, Reset nach dem Absenden und um 00:00:05), Button
+    `Check-in Nachricht melden` und Service `lkos_kita.send_checkin_message`
+    (`device_id`, `message`, optional `date`). Der Dry-Run baut den Body
+    `{Message, UserId, date}` für `POST /users/{childId}/dailymessages` und
+    zeigt ihn als Benachrichtigung („nicht live bestätigt, es wird nichts
+    gesendet“). Es wird kein HTTP-Request gesendet.
+  - Prüfung mit übersetzten Fehlermeldungen: Text nicht leer, höchstens 500
+    Zeichen, Datum nicht in der Vergangenheit.
+  - Ungeprüfte Annahmen: Datumsformat `yyyy-MM-ddT00:00:00`, Längenlimit 500.
+    Recon: `docs/recon/lkos-kita-checkin-message-recon.md`.
+  - Bestehende Entity-IDs und unique_ids bleiben unverändert.
+
 ## [0.42.2] - 2026-12-22
 ### Changed
 - **Log-Datenschutz:** Die Debug-Schwärzung deckt jetzt auch `PlainText`,

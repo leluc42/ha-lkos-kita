@@ -19,10 +19,13 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import CONF_USERNAME
+from .const import CONF_USERNAME, DOMAIN
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     ABHOLUNG_HELPER_KINDS,
+    CHECKIN_MESSAGE_HELPER_KINDS,
+    HELPER_CHECKIN_MESSAGE_DATUM,
+    HELPER_CHECKIN_MESSAGE_TEXT,
     HELPER_ABHOLUNG_ABHOLZEIT,
     HELPER_ABHOLUNG_ANKUNFT,
     HELPER_ABHOLUNG_DATUM,
@@ -40,6 +43,7 @@ from .entity import (
 from .const import ABHOLUNG_NO_PERSON
 from .services import (
     async_abholung_dry_run_for_identifier,
+    async_checkin_message_dry_run_for_identifier,
     async_krankmeldung_dry_run_for_identifier,
 )
 
@@ -54,6 +58,11 @@ ABHOLUNG_BUTTON_DESCRIPTION = ButtonEntityDescription(
     key="abholung_dry_run_senden",
     name="Abholung melden",
     icon="mdi:account-arrow-left",
+)
+CHECKIN_MESSAGE_BUTTON_DESCRIPTION = ButtonEntityDescription(
+    key="checkin_message_dry_run_senden",
+    name="Check-in Nachricht melden",
+    icon="mdi:message-arrow-right-outline",
 )
 
 
@@ -80,6 +89,12 @@ async def async_setup_entry(
         )
         for child in children[1:]:
             entities.append(LkosKitaAbholungDryRunButton(entry.entry_id, username, child=child))
+
+        entities.append(
+            LkosKitaCheckinMessageButton(entry.entry_id, username, legacy_child_name=legacy_child_name)
+        )
+        for child in children[1:]:
+            entities.append(LkosKitaCheckinMessageButton(entry.entry_id, username, child=child))
 
     async_add_entities(entities)
 
@@ -204,4 +219,51 @@ class LkosKitaAbholungDryRunButton(ButtonEntity):
         )
 
         for kind in ABHOLUNG_HELPER_KINDS:
+            await helpers[kind].async_reset_to_default()
+
+
+class LkosKitaCheckinMessageButton(ButtonEntity):
+    """button.<kind>_checkin_message_dry_run_senden ("Check-in Nachricht melden").
+
+    DRY RUN only: reads the text and date helpers and runs the shared logic
+    of ``lkos_kita.send_checkin_message``; nothing is sent. Success resets
+    both helpers, a ServiceValidationError keeps them.
+    """
+
+    _attr_has_entity_name = True
+    entity_description = CHECKIN_MESSAGE_BUTTON_DESCRIPTION
+    _attr_translation_key = "checkin_message_dry_run_senden"
+
+    def __init__(
+        self,
+        entry_id: str,
+        username: str,
+        child: dict[str, Any] | None = None,
+        legacy_child_name: str | None = None,
+    ) -> None:
+        device_identifier, device_info, _child_id = resolve_child_device_context(
+            entry_id, username, child=child, legacy_child_name=legacy_child_name
+        )
+        self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
+        self._attr_device_info = device_info
+        self._entry_id = entry_id
+        self._device_identifier = device_identifier
+
+    async def async_press(self) -> None:
+        helpers = get_krankmeldung_helpers(self.hass, self._entry_id, self._device_identifier)
+        missing = [kind for kind in CHECKIN_MESSAGE_HELPER_KINDS if kind not in helpers]
+        if missing:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="checkin_message_helpers_missing",
+                translation_placeholders={"missing": ", ".join(missing)},
+            )
+        await async_checkin_message_dry_run_for_identifier(
+            self.hass,
+            self._entry_id,
+            self._device_identifier,
+            message=helpers[HELPER_CHECKIN_MESSAGE_TEXT].native_value,
+            day=helpers[HELPER_CHECKIN_MESSAGE_DATUM].native_value,
+        )
+        for kind in CHECKIN_MESSAGE_HELPER_KINDS:
             await helpers[kind].async_reset_to_default()

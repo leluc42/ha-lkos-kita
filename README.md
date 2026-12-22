@@ -44,6 +44,7 @@ Kalendertermine als HA-Entities ab.
 - [Icon / Logo](#icon--logo)
 - [Experimentelle Krankmeldung (Dry-Run)](#experimentelle-krankmeldung-dry-run)
 - [Experimentelle abweichende Abholung (Dry-Run)](#experimentelle-abweichende-abholung-dry-run)
+- [Experimentelle Check-in Nachricht (Dry-Run)](#experimentelle-check-in-nachricht-dry-run)
   - [Zwei Bedienwege](#zwei-bedienwege)
 - [Breaking Changes / Migration-Hinweise](#breaking-changes--migration-hinweise)
 - [Entwicklung / Tests](#entwicklung--tests)
@@ -77,6 +78,7 @@ unten):
 | `last_journal_event` ("Letztes Tagesjournal-Ereignis") | Kurze, lesbare Zusammenfassung des zeitlich neuesten Tagesjournal-Ereignisses (z.B. `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`). | 0.11.0 |
 | `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |
 | `last_message` ("Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.37.3 wird die neueste Mitteilung auch dann gezeigt, wenn sie nicht von heute ist; die Attribute `message_date` (Datum der Nachricht) und `is_today` (Wahrheitswert) unterscheiden das. `unknown` nur, wenn gar keine Mitteilung vorliegt. `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (`message_date`/`is_today` seit 0.37.3) |
+| `checkin_message_today` ("Check-in Nachricht heute") | State = Text der heutigen Tagesmitteilung an die Kita (die „Check-in Nachricht“ der App, HA-Zeit, auf 255 Zeichen gekürzt), sonst `keine`. Attribute `message_date`, `full_text` (nur mit Nachricht). Quelle sind die ohnehin geholten `dailymessages`, kein zusätzlicher Abruf. | 0.43.0 |
 | `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
 | `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
 | `bulletin` ("Bulletin") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (alle abgerufenen Beiträge, bis zu 10, gelesen und ungelesen, mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 (`items` mit allen 10 seit 0.42.1) |
@@ -448,6 +450,30 @@ unbekannt sind. Außerdem sind `Type=Pickup`, `DayOfTheWeek` (Sonntag=0) und
 das Tragen des Datums in `Arrive`/`Leave` **Annahmen**. Für einen echten
 Versand ist ein HAR-Mitschnitt der App beim Anlegen einer abweichenden
 Abholung nötig. Details: `docs/recon/lkos-kita-pickup-recon.md`.
+
+## Experimentelle Check-in Nachricht (Dry-Run)
+
+> ⚠️ **NUR DRY-RUN, NICHT LIVE BESTÄTIGT — es wird NICHTS an die echte API gesendet.**
+
+Die „Check-in Nachricht“ der App ist die Tagesmitteilung an die Kita
+(`/users/{childId}/dailymessages`). Seit Version 0.43.0 lässt sie sich
+vorbereiten: Der Service `lkos_kita.send_checkin_message` (Felder `device_id`,
+`message`, optional `date`) und der Button **Check-in Nachricht melden** bauen
+den Request `POST /users/{childId}/dailymessages` mit `{Message, UserId, date}`
+und zeigen ihn nur in einer `persistent_notification` („DRY RUN, nichts
+gesendet“) an. Es gibt keinen Code-Pfad, der etwas sendet.
+
+**Bedienung (Geräteseite des Kindes):** `text` **Check-in Nachricht Text**,
+`date` **Check-in Nachricht Datum** (Standard heute, um 00:00:05 und nach dem
+Absenden zurück auf heute) und der Button **Check-in Nachricht melden**.
+Geprüft wird: Text nicht leer, höchstens 500 Zeichen, Datum nicht in der
+Vergangenheit. Nach Erfolg setzen sich beide Helfer zurück, bei einem Fehler
+bleiben die Eingaben erhalten. Der Sensor **Check-in Nachricht heute** zeigt
+die heutige Tagesmitteilung.
+
+**Ungeprüfte Annahmen:** Datumsformat `yyyy-MM-ddT00:00:00` (offen), Antwort des
+Servers (offen), das Längenlimit von 500 Zeichen (die App prüft nur „nicht
+leer“). Für einen echten Versand ist ein HAR-Mitschnitt nötig.
 
 ## Breaking Changes / Migration-Hinweise
 

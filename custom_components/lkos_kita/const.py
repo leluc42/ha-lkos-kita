@@ -111,3 +111,8 @@ ABHOLUNG_MAX_FUTURE_DAYS = 60
 # ScheduleDays$PickupType (None, Pickup, Bus, CanLeaveBy, MustLeaveBy,
 # AfternoonActivity); "Pickup" is the closest fit for "someone else picks up".
 ABHOLUNG_OVERRIDE_TYPE = "Pickup"
+
+# --- Check-in Nachricht (Tagesmitteilung an die Kita, DRY-RUN only) ---
+# ASSUMPTION (not from the app code, not live confirmed): maximum length of
+# the message text. The app only checks "not empty".
+CHECKIN_MESSAGE_MAX_LENGTH = 500

@@ -128,3 +128,12 @@ ABHOLUNG_HELPER_KINDS = (
     HELPER_ABHOLUNG_ANKUNFT,
     HELPER_ABHOLUNG_ABHOLZEIT,
 )
+
+
+# --- Check-in Nachricht (Tagesmitteilung, dry run) helper kinds ---
+HELPER_CHECKIN_MESSAGE_TEXT = "checkin_message_text"
+HELPER_CHECKIN_MESSAGE_DATUM = "checkin_message_datum"
+CHECKIN_MESSAGE_HELPER_KINDS = (
+    HELPER_CHECKIN_MESSAGE_TEXT,
+    HELPER_CHECKIN_MESSAGE_DATUM,
+)

@@ -41,10 +41,12 @@ from .const import (
     ABHOLUNG_MAX_FUTURE_DAYS,
     ABHOLUNG_NO_PERSON,
     ABHOLUNG_OVERRIDE_TYPE,
+    CHECKIN_MESSAGE_MAX_LENGTH,
     DOMAIN,
     HEADER_METADATA,
     KRANKMELDUNG_MAX_PAST_DAYS,
 )
+from .checkin_message import build_checkin_message_payload
 from .pickups import pickup_person_ids
 
 if TYPE_CHECKING:
@@ -678,6 +680,135 @@ async def _async_handle_abholung_dry_run(call: "ServiceCall") -> None:
     )
 
 
+# ---------------------------------------------------------------------
+# Check-in Nachricht (daily message to the Kita) - DRY RUN ONLY
+# ---------------------------------------------------------------------
+#
+# Builds ``POST /users/{child}/dailymessages`` with ``{Message, UserId, date}``
+# (DailyMessageData from the APK, docs/recon/lkos-kita-checkin-message-recon.md).
+# NOT live confirmed; the date format is an assumption. Never calls
+# ``_request`` - the dry run is the only mode.
+
+SERVICE_SEND_CHECKIN_MESSAGE = "send_checkin_message"
+ATTR_MESSAGE = "message"
+
+CHECKIN_MESSAGE_SERVICE_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): str,
+        vol.Required(ATTR_MESSAGE): vol.Any(None, str),
+        vol.Optional(ATTR_DATE): vol.Any(None, str),
+    }
+)
+
+
+def _checkin_error(key: str, **placeholders: str) -> ServiceValidationError:
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders=placeholders or None,
+    )
+
+
+def _format_checkin_message_notification(
+    preview: dict[str, Any], child_name: str | None, child_id: int, day: date
+) -> str:
+    return "\n".join(
+        [
+            "**⚠️ DRY RUN – es wird nichts gesendet (nichts an die echte LKOS-Kita-API).**",
+            "",
+            f"Kind: {child_name or 'unbekannt'} (UserId {child_id})",
+            f"Datum: {day.isoformat()}",
+            "",
+            f"`{preview['method']} {preview['url']}`",
+            "",
+            "**Headers:**",
+            "```",
+            _json.dumps(_redact_headers(preview["headers"]), indent=2, ensure_ascii=False),
+            "```",
+            "",
+            "**Body (DailyMessageData):**",
+            "```",
+            _json.dumps(preview["body"], indent=2, ensure_ascii=False),
+            "```",
+            "",
+            "**Nicht live bestätigt, es wird nichts gesendet:** Der Body ist aus der "
+            "statischen App-Analyse abgeleitet. Das Datumsformat (hier "
+            "yyyy-MM-ddT00:00:00) und die Antwort sind offen, ebenso das "
+            f"Längenlimit ({CHECKIN_MESSAGE_MAX_LENGTH} Zeichen ist eine Annahme). "
+            "Für einen echten Versand ist ein HAR-Mitschnitt nötig.",
+        ]
+    )
+
+
+async def _async_perform_checkin_message_dry_run(
+    hass: "HomeAssistant",
+    entry: Any,
+    coordinator: Any,
+    child_id: int,
+    child_name: str | None,
+    message: str | None,
+    day: date,
+) -> None:
+    """Shared validation + dry run for the button and the service."""
+    message = _clean(message)
+    if message is None:
+        raise _checkin_error("checkin_message_empty")
+    if len(message) > CHECKIN_MESSAGE_MAX_LENGTH:
+        raise _checkin_error("checkin_message_too_long", max=str(CHECKIN_MESSAGE_MAX_LENGTH))
+    if day < _today():
+        raise _checkin_error("checkin_message_date_past")
+
+    payload = build_checkin_message_payload(message, child_id, day)
+    # DRY RUN: only assembles the request, never sends it.
+    preview = coordinator.client.build_request_preview(
+        "POST", f"/users/{child_id}/dailymessages", json_body=payload
+    )
+    _LOGGER.info(
+        "send_checkin_message DRY RUN (nichts gesendet): %s %s UserId=%s",
+        preview["method"],
+        preview["url"],
+        child_id,
+    )
+    _notify_create(
+        hass,
+        _format_checkin_message_notification(preview, child_name, child_id, day),
+        title="LKOS Kita – Check-in Nachricht (DRY RUN, nichts gesendet)",
+        notification_id=f"lkos_kita_checkin_message_dry_run_{entry.entry_id}_{child_id}",
+    )
+
+
+async def async_checkin_message_dry_run_for_identifier(
+    hass: "HomeAssistant",
+    entry_id: str,
+    device_identifier: str,
+    *,
+    message: str | None,
+    day: date,
+) -> None:
+    """Entry point for button.py (own device identifier, no registry lookup)."""
+    entry, coordinator, child_id, child_name = await _resolve_target_by_identifier(
+        hass, entry_id, device_identifier
+    )
+    await _async_perform_checkin_message_dry_run(
+        hass, entry, coordinator, child_id, child_name, message, day
+    )
+
+
+async def _async_handle_send_checkin_message(call: "ServiceCall") -> None:
+    data = call.data
+    raw_day = data.get(ATTR_DATE)
+    try:
+        day = date.fromisoformat(raw_day) if raw_day else _today()
+    except ValueError as err:
+        raise _checkin_error("checkin_message_date_invalid", error=str(err)) from err
+    entry, coordinator, child_id, child_name = await _resolve_target(
+        call.hass, data[ATTR_DEVICE_ID]
+    )
+    await _async_perform_checkin_message_dry_run(
+        call.hass, entry, coordinator, child_id, child_name, data.get(ATTR_MESSAGE), day
+    )
+
+
 def async_setup_services(hass: "HomeAssistant") -> None:
     """Register this integration's hass-wide services exactly once.
 
@@ -698,4 +829,10 @@ def async_setup_services(hass: "HomeAssistant") -> None:
         SERVICE_ABHOLUNG_DRY_RUN,
         _async_handle_abholung_dry_run,
         schema=ABHOLUNG_SERVICE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SEND_CHECKIN_MESSAGE,
+        _async_handle_send_checkin_message,
+        schema=CHECKIN_MESSAGE_SERVICE_SCHEMA,
     )

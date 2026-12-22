@@ -19,7 +19,14 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_USERNAME
 from .coordinator import LkosKitaConfigEntry
-from .entity import HELPER_ABHOLUNG_DATUM, HELPER_BIS, HELPER_VON, register_krankmeldung_helper, resolve_child_device_context
+from .entity import (
+    HELPER_ABHOLUNG_DATUM,
+    HELPER_BIS,
+    HELPER_CHECKIN_MESSAGE_DATUM,
+    HELPER_VON,
+    register_krankmeldung_helper,
+    resolve_child_device_context,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,6 +34,9 @@ VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Abwesend v
 BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Abwesend bis")
 ABHOLUNG_DATUM_DESCRIPTION = DateEntityDescription(
     key="abholung_datum", name="Abholung Datum", icon="mdi:calendar-account"
+)
+CHECKIN_MESSAGE_DATUM_DESCRIPTION = DateEntityDescription(
+    key="checkin_message_datum", name="Check-in Nachricht Datum", icon="mdi:calendar-edit"
 )
 
 
@@ -57,6 +67,12 @@ async def async_setup_entry(
         )
         for child in children[1:]:
             entities.append(LkosKitaAbholungDatumDate(hass, entry.entry_id, username, child=child))
+
+        entities.append(
+            LkosKitaCheckinMessageDatumDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+        )
+        for child in children[1:]:
+            entities.append(LkosKitaCheckinMessageDatumDate(hass, entry.entry_id, username, child=child))
 
     async_add_entities(entities)
 
@@ -165,4 +181,18 @@ class LkosKitaAbholungDatumDate(_LkosKitaKrankmeldungDateBase):
     _attr_translation_key = "abholung_datum"
     _attr_icon = "mdi:calendar-account"
     _helper_kind = HELPER_ABHOLUNG_DATUM
+    _restore_last_value = False
+
+
+class LkosKitaCheckinMessageDatumDate(_LkosKitaKrankmeldungDateBase):
+    """date.<kind>_checkin_message_datum. Always today by default; never restored.
+
+    Same behavior as "Abholung Datum" (dt_util.now() default, reset after a
+    dry run and at 00:00:05).
+    """
+
+    entity_description = CHECKIN_MESSAGE_DATUM_DESCRIPTION
+    _attr_translation_key = "checkin_message_datum"
+    _attr_icon = "mdi:calendar-edit"
+    _helper_kind = HELPER_CHECKIN_MESSAGE_DATUM
     _restore_last_value = False

@@ -126,6 +126,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── openinghours.py                # Öffnungszeiten-Zusammenfassung
 │   ├── messenger.py                   # Messenger-Zusammenfassung (Thread-Liste, Zähler)
 │   ├── mails.py                       # Postfach-Zusammenfassung (GET /mails)
+│   ├── checkin_message.py             # Check-in Nachricht: heutige Tagesmitteilung, Body
 │   ├── pickups.py                     # Abholpersonen (nur Namen), Name → ProxyId
 │   ├── sensor.py                      # Sensor-Plattform
 │   ├── calendar.py                    # Kalender-Plattform
@@ -178,6 +179,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_multichild.py             # Mehrkind-Verhalten
     ├── test_device_removal.py         # Geräte-Entfernung
     ├── test_krankmeldung_helpers.py   # Krankmeldung-Helfer (Select, Date, Text, Button)
+    ├── test_checkin_message.py        # Check-in Nachricht: Sensor, Helfer, Button, Service (Dry-Run)
     ├── test_abholung_helpers.py       # Abholung-Helfer, Button und Service
     ├── test_services.py               # Service krankmeldung_dry_run
     └── test_orphaned_entities_doc.py  # Regressionsschutz für die Doku zu verwaisten Entities

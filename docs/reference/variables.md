@@ -184,6 +184,7 @@ ein Dict mit Schlüssel `(entry_id, device_identifier)` und innerem Dict
 | `HELPER_BIS` | `"bis"` | Date Abwesend bis | Krankmeldung |
 | `HELPER_KOMMENTAR` | `"kommentar"` | Text Abwesenheitskommentar | Krankmeldung |
 | `HELPER_ABHOLUNG_DATUM` | `"abholung_datum"` | Date Abholung Datum | Abholung |
+| `HELPER_CHECKIN_MESSAGE_TEXT` / `HELPER_CHECKIN_MESSAGE_DATUM` | `"checkin_message_text"` / `"checkin_message_datum"` | Text Check-in Nachricht Text / Date Check-in Nachricht Datum | Check-in Nachricht (`CHECKIN_MESSAGE_HELPER_KINDS`) |
 | `HELPER_ABHOLUNG_PERSON` | `"abholung_person"` | Select Abholung Person | Abholung |
 | `HELPER_ABHOLUNG_FREITEXT` | `"abholung_freitext"` | Text Abholung Freitext | Abholung |
 | `HELPER_ABHOLUNG_KOMMENTAR` | `"abholung_kommentar"` | Text Abholung Kommentar | Abholung |
@@ -245,6 +246,8 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | date | `krankmeldung_von` | Abwesend von | – | `LkosKitaKrankmeldungVonDate` |
 | date | `krankmeldung_bis` | Abwesend bis | – | `LkosKitaKrankmeldungBisDate` |
 | date | `abholung_datum` | Abholung Datum | `abholung_datum` | `LkosKitaAbholungDatumDate` |
+| date | `checkin_message_datum` | Check-in Nachricht Datum | `checkin_message_datum` | `LkosKitaCheckinMessageDatumDate` |
+| text | `checkin_message_text` | Check-in Nachricht Text | `checkin_message_text` | `LkosKitaCheckinMessageText` |
 | text | `krankmeldung_kommentar` | Abwesenheitskommentar | – | `LkosKitaKrankmeldungKommentarText` |
 | text | `abholung_freitext` | Abholung Freitext | `abholung_freitext` | `LkosKitaAbholungFreitextText` |
 | text | `abholung_kommentar` | Abholung Kommentar | `abholung_kommentar` | `LkosKitaAbholungKommentarText` |
@@ -252,6 +255,8 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | text | `abholung_abholzeit` | Abholung Abholzeit | `abholung_abholzeit` | `LkosKitaAbholungAbholzeitText` |
 | button | `krankmeldung_dry_run_senden` | Abwesenheit melden | – | `LkosKitaKrankmeldungDryRunButton` |
 | button | `abholung_dry_run_senden` | Abholung melden | `abholung_dry_run_senden` | `LkosKitaAbholungDryRunButton` |
+| button | `checkin_message_dry_run_senden` | Check-in Nachricht melden | `checkin_message_dry_run_senden` | `LkosKitaCheckinMessageButton` |
+| sensor (Kind) | `checkin_message_today` | Check-in Nachricht heute | `checkin_message_today` | `LkosKitaCheckinMessageSensor` |
 
 Hinweis: `strings.json` enthält zusätzlich Übersetzungseinträge für
 `select.krankmeldung_grund`, `date.krankmeldung_von`, `date.krankmeldung_bis`,
@@ -327,6 +332,8 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `sensor` | `_JOURNAL_STATUS_LABELS`, `_JOURNAL_INFO_LABELS`, `_JOURNAL_QUALITY_LABELS`, `_JOURNAL_SLEEP_LABELS` | Wörterbücher Englisch → deutsche Anzeige (z. B. `MealTime` → `Essen`, `Breakfast` → `Frühstück`, `Good` → `gut`, `Awake` → `wach`) | Kurztext des Journal-Events |
 | `services` | `SERVICE_KRANKMELDUNG_DRY_RUN` | `"krankmeldung_dry_run"` | Service-Name |
 | `services` | `SERVICE_ABHOLUNG_DRY_RUN` | `"abholung_dry_run"` | Service-Name |
+| `services` | `SERVICE_SEND_CHECKIN_MESSAGE` | `"send_checkin_message"` | Service-Name |
+| `const` | `CHECKIN_MESSAGE_MAX_LENGTH` | `500` | Längenlimit der Check-in Nachricht (Annahme, nicht aus der App belegt) |
 | `services` | `ATTR_DEVICE_ID`, `ATTR_TYPE`, `ATTR_FIRST_ABSENT_DAY`, `ATTR_LAST_ABSENT_DAY`, `ATTR_COMMENT`, `ATTR_CAUSE` | `"device_id"`, `"type"`, `"first_absent_day"`, `"last_absent_day"`, `"comment"`, `"cause"` | Feldnamen des Krankmeldungs-Service |
 | `services` | `ATTR_DATE`, `ATTR_PERSON`, `ATTR_ALTERNATE`, `ATTR_ARRIVE`, `ATTR_LEAVE` | `"date"`, `"person"`, `"alternate"`, `"arrive"`, `"leave"` | zusätzliche Felder des Abholungs-Service (`device_id`, `comment` gemeinsam) |
 | `services` | `ABSENCE_TYPES` | `("Illness", "DayOff")` | erlaubte Werte für `type` |

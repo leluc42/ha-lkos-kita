@@ -192,6 +192,7 @@ Session-Token wird dort geschwärzt (`services._redact_headers`).
 |---|---|---|---|---|---|
 | POST | `/users/{childId}/absence` | `Type` (`Illness`\|`DayOff`), `UserId` (= Kind-Id), `FirstAbsentDay`, `LastAbsentDay` (`yyyy-MM-ddT00:00:00`), `Comment` (oder `null`), `Cause` (nur bei `Illness`, sonst `null`) | `build_request_preview` | `services._async_perform_krankmeldung_dry_run` ← Service `krankmeldung_dry_run`, `LkosKitaKrankmeldungDryRunButton.async_press` | Dry-Run (DTO `AbsenceData` aus App-Analyse) |
 | POST | `/users/{childId}/schedule/overrides` | `Type` (`Pickup`, Annahme), `DayOfTheWeek` (Sonntag = 0, Annahme), `Arrive`, `Leave` (`yyyy-MM-ddTHH:MM:00` oder `null`), `ProxyId`, `BusName` (immer `null`), `Alternate`, `Comment` | `build_request_preview` | `services._async_perform_abholung_dry_run` ← Service `abholung_dry_run`, `LkosKitaAbholungDryRunButton.async_press` | Dry-Run, nicht live bestätigt |
+| POST | `/users/{childId}/dailymessages` | `Message` (Text, 1 bis 500 Zeichen, Annahme), `UserId` (= Kind-Id), `date` (`yyyy-MM-ddT00:00:00`, Annahme) | `build_request_preview` | `services._async_perform_checkin_message_dry_run` ← Service `send_checkin_message`, `LkosKitaCheckinMessageButton.async_press` | Dry-Run, nicht live bestätigt (Recon `docs/recon/lkos-kita-checkin-message-recon.md`); Datumsformat und Antwort offen; Löschen wäre ein POST mit leerem `Message` (nicht umgesetzt) |
 
 Offen für einen echten Versand:
 

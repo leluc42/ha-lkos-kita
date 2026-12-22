@@ -30,7 +30,7 @@ Anzeigename.
 - [`config_flow.py`](#config_flowpy)
 - [`entity.py`](#entitypy)
 - [`common.py`](#commonpy)
-- [Logikmodule: `absences.py`, `bulletin.py`, `holidays.py`, `mails.py`, `openinghours.py`, `pickups.py`](#logikmodule)
+- [Logikmodule: `absences.py`, `bulletin.py`, `checkin_message.py`, `holidays.py`, `mails.py`, `openinghours.py`, `pickups.py`](#logikmodule)
 - [`sensor.py`](#sensorpy)
 - [`calendar.py`](#calendarpy)
 - [`select.py`](#selectpy)
@@ -465,6 +465,16 @@ case-insensitiv und mit mehreren Kandidaten gelesen.
 - `describe_structure(raw) -> dict`: Typ, Länge, Schlüsselnamen des ersten
   Eintrags (DEBUG-Log, keine Inhalte).
 
+### `checkin_message.py`
+
+- `todays_checkin_message(raw, today=None) -> {"text", "date"} | None`: neueste
+  Tagesmitteilung mit Datum = heute (HA-Zeit); Schlüssel case-insensitiv
+  (`common.get_ci`); `None` bei Nicht-Liste, ohne Text/Datum. Aufrufer:
+  `LkosKitaCheckinMessageSensor`.
+- `build_checkin_message_payload(message, child_id, day) -> dict`: Body
+  `{Message, UserId, date}` mit `date` = `yyyy-MM-ddT00:00:00` (Annahme). Aufrufer:
+  `services._async_perform_checkin_message_dry_run`.
+
 ### `pickups.py`
 
 - `_field(entry, key)`: Schlüsselzugriff ohne Beachtung der Groß-/Kleinschreibung
@@ -763,5 +773,8 @@ Services und gemeinsame Dry-Run-Logik. Felder und Regeln als Tabelle:
 | `_format_abholung_notification(preview, child_name, child_id, day, person) -> str` | Markdown; `ProxyId` wird als „aus Abholperson aufgelöst, nicht angezeigt“ ersetzt |
 | `_async_perform_abholung_dry_run(hass, entry, coordinator, child_id, child_name, day, person, alternate, comment, arrive, leave) -> None` | validiert (Datum nicht in der Vergangenheit und höchstens 60 Tage voraus, Person oder Freitext genau eins von beiden, Uhrzeiten `HH:MM` und Abholzeit nicht vor Ankunft, Person muss in `cached_pickup_persons()` stehen), baut `build_request_preview("POST", "/users/{child_id}/schedule/overrides")`, loggt und erzeugt die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) |
 | `async_abholung_dry_run_for_identifier(hass, entry_id, device_identifier, *, day, person, alternate, comment, arrive, leave) -> None` | Einstieg für den Abholung-Button |
+| `_async_perform_checkin_message_dry_run(hass, entry, coordinator, child_id, child_name, message, day) -> None` | validiert (Text nicht leer, ≤ 500 Zeichen, Datum nicht vor heute; übersetzte `ServiceValidationError`), baut den Body und zeigt ihn als DRY-RUN-Benachrichtigung; kein HTTP |
+| `async_checkin_message_dry_run_for_identifier(hass, entry_id, device_identifier, *, message, day) -> None` | Einstieg für `LkosKitaCheckinMessageButton` |
+| `_async_handle_send_checkin_message(call) -> None` | Service-Handler `send_checkin_message` (`date` optional, sonst heute) |
 | `_async_handle_abholung_dry_run(call) -> None` | Service-Handler: parst `date`, löst `device_id` auf, übergibt `person`, `alternate`, `comment`, `arrive`, `leave` |
 | `async_setup_services(hass) -> None` | registriert beide Services hass-weit mit den Schemas `SERVICE_SCHEMA` und `ABHOLUNG_SERVICE_SCHEMA`; idempotent (prüft nur, ob `krankmeldung_dry_run` schon existiert). Aufrufer: `__init__.async_setup_entry` |

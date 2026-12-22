@@ -84,6 +84,9 @@
       },
       "abholung_datum": {
         "name": "Abholung Datum"
+      },
+      "checkin_message_datum": {
+        "name": "Check-in Nachricht Datum"
       }
     },
     "text": {
@@ -101,6 +104,9 @@
       },
       "abholung_abholzeit": {
         "name": "Abholung Abholzeit"
+      },
+      "checkin_message_text": {
+        "name": "Check-in Nachricht Text"
       }
     },
     "button": {
@@ -109,6 +115,9 @@
       },
       "abholung_dry_run_senden": {
         "name": "Abholung melden"
+      },
+      "checkin_message_dry_run_senden": {
+        "name": "Check-in Nachricht melden"
       }
     },
     "binary_sensor": {
@@ -154,7 +163,27 @@
       },
       "messenger_last_message": {
         "name": "Messenger letzte Nachricht"
+      },
+      "checkin_message_today": {
+        "name": "Check-in Nachricht heute"
       }
+    }
+  },
+  "exceptions": {
+    "checkin_message_empty": {
+      "message": "Bitte einen Nachrichtentext eingeben."
+    },
+    "checkin_message_too_long": {
+      "message": "Die Nachricht ist länger als {max} Zeichen."
+    },
+    "checkin_message_date_past": {
+      "message": "Das Datum der Nachricht liegt in der Vergangenheit."
+    },
+    "checkin_message_date_invalid": {
+      "message": "Ungültiges Datum (erwartet YYYY-MM-DD): {error}"
+    },
+    "checkin_message_helpers_missing": {
+      "message": "Check-in-Nachricht-Helfer-Entities fehlen (noch nicht geladen?): {missing}"
     }
   }
 }

@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_USERNAME, DOMAIN
 from .bulletin import summarize_bulletin
+from .checkin_message import todays_checkin_message
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
 from .mails import summarize_mailbox, unread_count_from
@@ -168,6 +169,15 @@ MESSENGER_LAST_DESCRIPTION = SensorEntityDescription(
     name="Messenger letzte Nachricht",
     icon="mdi:message-text-outline",
     translation_key="messenger_last_message",
+)
+
+# Per-child "Check-in Nachricht heute": today's daily message (the app's
+# "Check-in Nachricht"), from the already fetched dailymessages (no new call).
+CHECKIN_MESSAGE_DESCRIPTION = SensorEntityDescription(
+    key="checkin_message_today",
+    name="Check-in Nachricht heute",
+    icon="mdi:message-flash-outline",
+    translation_key="checkin_message_today",
 )
 
 # Account-level Postfach sensor (GET /mails; structure NOT live-confirmed).
@@ -548,6 +558,34 @@ class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
         return _pick_newest_message(_extract_messages(raw))
 
 
+class LkosKitaCheckinMessageSensor(LkosKitaChildEntityBase):
+    """Per-child sensor: text of TODAY's Check-in Nachricht (daily message).
+
+    Reads the coordinator's ``daily_messages`` payload (no extra API call)
+    case-insensitively. State = text truncated to 255 characters, ``keine``
+    without a message dated today (HA time zone). Attributes
+    ``message_date`` and ``full_text`` only when a message exists.
+    """
+
+    def _today_message(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        return todays_checkin_message(self._child_payload(data, "daily_messages"))
+
+    @property
+    def native_value(self) -> Any:
+        message = self._today_message()
+        if message is None:
+            return "keine"
+        return message["text"][:MAX_STATE_LENGTH]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        message = self._today_message()
+        if message is None:
+            return {}
+        return {"message_date": message["date"].isoformat(), "full_text": message["text"]}
+
+
 class LkosKitaLastJournalEventSensor(LkosKitaChildEntityBase):
     """Per-child sensor: short summary of the newest Tagesjournal event.
 
@@ -883,6 +921,7 @@ class LkosKitaPickupPersonNamesSensor(LkosKitaPickupPersonsSensor):
 # on that child's own device.
 _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEntityDescription], ...] = (
     (LkosKitaLastMessageSensor, LAST_MESSAGE_DESCRIPTION),
+    (LkosKitaCheckinMessageSensor, CHECKIN_MESSAGE_DESCRIPTION),
     (LkosKitaLastJournalEventSensor, LAST_JOURNAL_EVENT_DESCRIPTION),
     (LkosKitaMealplanTextSensor, MEALPLAN_TEXT_DESCRIPTION),
     (LkosKitaDiaryTextSensor, DIARY_TEXT_DESCRIPTION),

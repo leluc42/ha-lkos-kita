@@ -42,6 +42,7 @@ Device Class.
 | Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
 | Anwesenheitsstatus | `attendance_status` | `Child.State` roh, übersetzt über `translation_key` | `raw` (Anwesenheitstag) | `unknown` |
 | Letzte Nachricht | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
+| Check-in Nachricht heute | `checkin_message_today` | Text der heutigen Tagesmitteilung (HA-Zeit, ≤ 255 Zeichen), sonst `keine` | `message_date`, `full_text` (nur mit Nachricht) |
 | Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
 | Tagesbericht Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
@@ -135,6 +136,16 @@ spätere Meldungen rutschen).
 | text | Abholung Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""`, ab 0.34.0 nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `""` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt |
 | button | Abholung melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
 
+## Helfer und Buttons (Check-in Nachricht)
+
+Dry-Run der Tagesmitteilung an die Kita (nicht live bestätigt, es wird nichts gesendet). Helfer werden nie wiederhergestellt.
+
+| Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Reset nach Erfolg | Weitere Regeln |
+|---|---|---|---|---|---|---|
+| text | Check-in Nachricht Text | `checkin_message_text` | `str`, max. 500 (Annahme) | `""` | `""` | nicht leer |
+| date | Check-in Nachricht Datum | `checkin_message_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute; nicht in der Vergangenheit |
+| button | Check-in Nachricht melden | `checkin_message_dry_run_senden` | – | – | setzt beide Helfer zurück | Dry-Run |
+
 ## Reset-Verhalten im Überblick
 
 | Auslöser | Wirkung |
@@ -226,4 +237,20 @@ Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) kennzeichnet diese
 Annahmen und die fehlende Live-Bestätigung.
 
 Hinweis zu Datumsbezug: Die Krankmeldungs-Prüfung nutzt `dt_util.now().date()`
+
+### `lkos_kita.send_checkin_message`
+
+Bereitet `POST /users/{childId}/dailymessages` vor (Body `{Message, UserId, date}`),
+**nur Dry-Run**, nicht live bestätigt.
+
+| Feld | Pflicht | Typ | Bedeutung/Regeln |
+|---|---|---|---|
+| `device_id` | ja | `str` | Gerät des Kindes |
+| `message` | ja | `str` | nicht leer, höchstens 500 Zeichen (Annahme) |
+| `date` | nein | `str` `YYYY-MM-DD` | nicht vor heute (`dt_util.now().date()`); ohne Angabe heute |
+
+Fehler sind übersetzte `ServiceValidationError` (`checkin_message_empty`,
+`checkin_message_too_long`, `checkin_message_date_past`, `checkin_message_date_invalid`,
+`checkin_message_helpers_missing`). Benachrichtigung `lkos_kita_checkin_message_dry_run_{entry_id}_{child_id}`,
+Titel `LKOS Kita – Check-in Nachricht (DRY RUN, nichts gesendet)`.
 (HA-Zeitzone), die Abholungs-Prüfung `dt_util.now().date()` (HA).
