@@ -2,6 +2,19 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.40.0] - 2026-12-22
+### Added
+- **Neuer Sensor „Abholpersonen Namen“** (`pickup_person_names`, EN „Pickup
+  person names“, Icon `mdi:account-details`) pro Kind: Zustand = Namen
+  kommagetrennt („Anna Beispiel, Bernd Muster“), auf 255 Zeichen gekürzt
+  (Auslassungszeichen „…“), ohne Personen `keine` (nie `unknown`). Attribut
+  `names` = Liste der Namen, keine Ids oder Bild-Ids. Datenquelle sind die
+  bereits geholten `GetPickupPersons`-Daten (kein zusätzlicher API-Abruf,
+  Ergebnis von `summarize_pickup_persons`).
+- Sensor „Abholpersonen“: zusätzliches Attribut `names_text` (kommagetrennt,
+  gleiche Kürzung). Zustand (Anzahl), `unique_id`, Entity-ID und Attribut
+  `persons` bleiben unverändert.
+
 ## [0.39.0] - 2026-12-21
 ### Added
 - **Ferien-Fallback:** Liefern `holidayperiods` und `vacationperiods` eine leere

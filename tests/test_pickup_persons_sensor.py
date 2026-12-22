@@ -139,10 +139,10 @@ def test_sensor_registration_and_ids():
     assert _sensor(None)._attr_unique_id == "entryA_pickup_persons"
 
 
-def test_sensor_state_and_attributes():
+def test_sensor_state_and_attributes_legacy():
     s = _sensor(RAW)
     assert s.native_value == 2
-    assert s.extra_state_attributes == {"persons": [{"name": "Erika Beispiel"}, {"name": "Max Muster"}]}
+    assert s.extra_state_attributes["persons"] == [{"name": "Erika Beispiel"}, {"name": "Max Muster"}]
 
 
 def test_sensor_empty_is_zero():
@@ -165,3 +165,103 @@ def test_translation_files_have_name():
     for p in ("strings.json", "translations/de.json", "translations/en.json"):
         f = Path(sensor.__file__).parent / p
         assert json.loads(f.read_text(encoding="utf-8"))["entity"]["sensor"]["pickup_persons"]["name"]
+
+
+# --- Namen-Sensor (0.40.0) --------------------------------------------------------
+
+
+def _names_sensor(raw, child=None):
+    data = {"pickup_persons": raw} if child is None else {"children": {str(child["id"]): {"pickup_persons": raw}}}
+    return sensor.LkosKitaPickupPersonNamesSensor(
+        _FakeCoordinator(data), sensor.PICKUP_PERSON_NAMES_DESCRIPTION, "u@example.com", "entryA", child=child
+    )
+
+
+def test_names_sensor_registration_and_unique_id():
+    d = sensor.PICKUP_PERSON_NAMES_DESCRIPTION
+    assert d.key == "pickup_person_names"
+    assert d.translation_key == "pickup_person_names"
+    assert d.icon == "mdi:account-details"
+    assert (sensor.LkosKitaPickupPersonNamesSensor, d) in sensor._EXTRA_PER_CHILD_ENTITIES
+    assert _names_sensor(None)._attr_unique_id == "entryA_pickup_person_names"
+    child = {"id": 100, "institution_id": 3, "name": "Mia"}
+    assert _names_sensor(RAW, child=child)._attr_unique_id == "entryA_100_pickup_person_names"
+
+
+def test_names_two_persons():
+    s = _names_sensor(RAW)
+    assert s.native_value == "Erika Beispiel, Max Muster"
+    assert s.extra_state_attributes == {"names": ["Erika Beispiel", "Max Muster"]}
+
+
+def test_names_one_person():
+    s = _names_sensor([{"Name": "Anna Beispiel"}])
+    assert s.native_value == "Anna Beispiel"
+    assert s.extra_state_attributes == {"names": ["Anna Beispiel"]}
+
+
+@pytest.mark.parametrize("raw", [[], None, {}, "x"])
+def test_names_empty_or_missing_is_keine(raw):
+    s = _names_sensor(raw)
+    assert s.native_value == "keine"
+    assert s.extra_state_attributes == {"names": []}
+
+
+def test_names_missing_coordinator_data():
+    s = sensor.LkosKitaPickupPersonNamesSensor(
+        _FakeCoordinator(None), sensor.PICKUP_PERSON_NAMES_DESCRIPTION, "u@example.com", "entryA"
+    )
+    assert s.native_value == "keine"
+
+
+def test_names_case_insensitive_fields():
+    s = _names_sensor([{"NAME": "Anna Beispiel", "Id": 1}, {"name": "Bernd Muster"}])
+    assert s.native_value == "Anna Beispiel, Bernd Muster"
+
+
+def test_names_long_list_truncated_with_ellipsis():
+    raw = [{"name": f"Person Nummer {i:03d} Beispiel"} for i in range(40)]
+    s = _names_sensor(raw)
+    assert len(s.native_value) <= 255
+    assert s.native_value.endswith("\u2026")
+    assert len(s.extra_state_attributes["names"]) == 40
+
+
+def test_names_exactly_255_not_truncated():
+    raw = [{"name": "a" * 100}, {"name": "b" * 100}, {"name": "c" * 51}]
+    assert len(_names_sensor(raw).native_value) == 255
+    assert not _names_sensor(raw).native_value.endswith("\u2026")
+
+
+def test_names_no_ids_in_attributes():
+    dumped = json.dumps(_names_sensor(RAW).extra_state_attributes)
+    for forbidden in ("ProfileImageId", "phone", "Relation", "id"):
+        assert forbidden not in dumped.replace("names", "")
+
+
+def test_existing_sensor_unchanged_plus_names_text():
+    s = _sensor(RAW)
+    assert s.native_value == 2
+    assert s._attr_unique_id == "entryA_pickup_persons"
+    assert s.extra_state_attributes == {
+        "persons": [{"name": "Erika Beispiel"}, {"name": "Max Muster"}],
+        "names_text": "Erika Beispiel, Max Muster",
+    }
+
+
+def test_existing_sensor_names_text_truncated():
+    raw = [{"name": f"Person Nummer {i:03d} Beispiel"} for i in range(40)]
+    text = _sensor(raw).extra_state_attributes["names_text"]
+    assert len(text) <= 255 and text.endswith("\u2026")
+
+
+def test_existing_sensor_failure_still_empty_attrs():
+    assert _sensor(None).extra_state_attributes == {}
+
+
+def test_names_translation_keys():
+    for p in ("strings.json", "translations/de.json", "translations/en.json"):
+        f = Path(sensor.__file__).parent / p
+        assert json.loads(f.read_text(encoding="utf-8"))["entity"]["sensor"]["pickup_person_names"]["name"]
+    en = json.loads((Path(sensor.__file__).parent / "translations/en.json").read_text(encoding="utf-8"))
+    assert en["entity"]["sensor"]["pickup_person_names"]["name"] == "Pickup person names"

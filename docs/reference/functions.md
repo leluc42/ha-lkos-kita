@@ -515,7 +515,8 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"], fallback=holiday_fallback)`; ein fehlendes Payload gilt als leer |
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
 | `LkosKitaOpenNowBinarySensor` (`binary_sensor.py`) | `_state()` | `compute_open_now(opening_hours, dt_util.now())`; Fehler -> `None`; `is_on`, Attribute `next_open`/`next_close` |
-| `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons` |
+| `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons`; Attribut `names_text` via `_names_text(summary)` |
+| `LkosKitaPickupPersonNamesSensor` (Unterklasse des vorigen) | `_summary()` | `_names_text(summary)`: Namen mit `, ` verbunden, ab 255 Zeichen gekürzt mit `…`, leer -> `keine` |
 
 ### `class LkosKitaMailboxSensor(LkosKitaAggregateSensor)`
 

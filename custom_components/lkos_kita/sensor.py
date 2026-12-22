@@ -145,6 +145,15 @@ PICKUP_PERSONS_DESCRIPTION = SensorEntityDescription(
     translation_key="pickup_persons",
 )
 
+# Per-child "Abholpersonen Namen" sensor (LkosKitaPickupPersonNamesSensor):
+# state = comma-separated names (text, <= 255 chars), "keine" without persons.
+PICKUP_PERSON_NAMES_DESCRIPTION = SensorEntityDescription(
+    key="pickup_person_names",
+    name="Abholpersonen Namen",
+    icon="mdi:account-details",
+    translation_key="pickup_person_names",
+)
+
 # Account-level Postfach sensor (GET /mails; structure NOT live-confirmed).
 MAILBOX_DESCRIPTION = SensorEntityDescription(
     key="mailbox",
@@ -736,7 +745,43 @@ class LkosKitaPickupPersonsSensor(LkosKitaChildEntityBase):
         summary = self._summary()
         if summary is None:
             return {}
-        return {"persons": summary["persons"]}
+        return {
+            "persons": summary["persons"],
+            "names_text": _names_text(summary),
+        }
+
+
+def _names_text(summary: dict[str, Any] | None) -> str:
+    """Comma-separated pickup-person names for a state, at most 255 chars.
+
+    Built from ``summarize_pickup_persons`` output (no duplicate parsing);
+    longer text is cut and ends with an ellipsis; no persons -> ``keine``.
+    """
+    names = [p["name"] for p in (summary or {}).get("persons", [])]
+    joined = ", ".join(names)
+    if not joined:
+        return "keine"
+    if len(joined) > MAX_STATE_LENGTH:
+        joined = joined[: MAX_STATE_LENGTH - 1].rstrip(", ") + "\u2026"
+    return joined
+
+
+class LkosKitaPickupPersonNamesSensor(LkosKitaPickupPersonsSensor):
+    """Per-child sensor showing the pickup-person NAMES as text state.
+
+    Same coordinator data as ``LkosKitaPickupPersonsSensor`` (no extra API
+    call). Attribute ``names`` = list of names; never ids or image ids.
+    No persons / no data -> ``keine`` (never ``unknown``).
+    """
+
+    @property
+    def native_value(self) -> Any:
+        return _names_text(self._summary())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary() or {"persons": []}
+        return {"names": [p["name"] for p in summary["persons"]]}
 
 
 # Dedicated single-entity per-child sensors (one entity each, own entity
@@ -751,6 +796,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaHolidaysSensor, HOLIDAYS_DESCRIPTION),
     (LkosKitaOpeningHoursSensor, OPENING_HOURS_DESCRIPTION),
     (LkosKitaPickupPersonsSensor, PICKUP_PERSONS_DESCRIPTION),
+    (LkosKitaPickupPersonNamesSensor, PICKUP_PERSON_NAMES_DESCRIPTION),
 )
 
 

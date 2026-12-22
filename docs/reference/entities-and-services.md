@@ -49,7 +49,8 @@ Device Class.
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden (Fallback seit 0.39.0 aus `InstitutionHoliday` und `Attendance_Vacation`, wenn die Perioden-Endpunkte leer sind) | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
 | Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |
 | Kita geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
-| Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen) | `unknown`, `{}` |
+| Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen), `names_text` (kommagetrennt, ≤ 255 Zeichen) | `unknown`, `{}` |
+| Abholpersonen Namen | `pickup_person_names` | Namen kommagetrennt (≤ 255 Zeichen, `…`), ohne Personen `keine` | `names` (Liste, keine Ids) | `keine`, `names: []` |
 | Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
 | Gesamt Tagesmitteilungen (alle Kinder) | `total_daily_messages` | Summe | – | `0` |
 | Anzahl eingecheckter Kinder | `checked_in_children_count` | Zahl (Einheit `Kinder`) | – | `0` |
@@ -62,7 +63,7 @@ Weitere Hinweise:
 
 - `mealplan_today`, `diary_today`, `essensplan_text`, `tagesbericht_text` sind
   kontoweit identisch auf jedem Kind.
-- `pickup_persons` ist kontoweit identisch auf jedem Kind.
+- `pickup_persons` und `pickup_person_names` sind kontoweit identisch auf jedem Kind.
 - `bulletin`, `holidays`, `opening_hours`, `pickup_persons`, `unread_mail`
   stammen aus der App-Analyse; die Antwortformen sind nicht live bestätigt.
 

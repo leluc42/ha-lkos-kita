@@ -145,6 +145,9 @@
       },
       "pickup_persons": {
         "name": "Abholpersonen"
+      },
+      "pickup_person_names": {
+        "name": "Abholpersonen Namen"
       }
     }
   }

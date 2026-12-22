@@ -127,6 +127,9 @@
       },
       "pickup_persons": {
         "name": "Pickup persons"
+      },
+      "pickup_person_names": {
+        "name": "Pickup person names"
       }
     }
   }
