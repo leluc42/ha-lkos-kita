@@ -56,6 +56,7 @@ nicht abschließend geklärt (siehe Modul-Docstring in `api.py`).
 | GET | `/users/{parentId}/bulletin?skip=&take=[&limitToUser={childId}]` | Bulletin-Feed | App-Analyse |
 | GET | `/ContactBook/GetLatestMessagesForProxyChildrenAndGroups` | Messenger: Thread-Liste mit letzter Nachricht (kontoweit, kein Query); Struktur **nicht live bestätigt** | App-Analyse |
 | GET | `/users/bagdecount/{parentId}?childIds={id}&childIds={id}` | Messenger: Ungelesen-Zähler (`MessengerThreads[].UnreadMessagesCount`); Pfad heißt wirklich „bagde“, `childIds` wiederholter Parameter; **nicht live bestätigt** | App-Analyse |
+| GET | `/AbsenceList` | Struktur-Probe (0.44.0) des neuen, serverdefinierten Abwesenheitssystems (`role_has_absence`), gleiche Basis-URL wie die übrige API; nur lesend, fail-open, Cache 6 h, Log nur Struktur (`AbsenceList structure: …`), keine Entity; **nicht live bestätigt**, Basis (BaseUrl vs. `${RestAPI}`) offen | App-Analyse |
 | GET | `/users/{childId}/holidayperiods` | Ferien der Einrichtung | App-Analyse |
 | GET | `/users/{childId}/vacationperiods` | Urlaubszeiten | App-Analyse |
 | GET | `/institutions/{institutionId}/openinghours` | Öffnungszeiten | App-Analyse |

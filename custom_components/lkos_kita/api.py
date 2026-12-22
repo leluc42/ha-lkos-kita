@@ -71,6 +71,9 @@ _SENSITIVE_FIELDS = {
     "locations",
     "latitude",
     "longitude",
+    "desc",
+    "description",
+    "metadata",
 }
 # Settings lists (roughly 100 entries per child) are only counted in logs.
 _COUNTED_FIELDS = {"appconfigurationsettings"}
@@ -946,6 +949,24 @@ class LkosKitaApiClient:
         ``LastAbsentDay``, ``ReturningDate``, ``UserId``.
         """
         return await self._request("GET", f"/users/{child_id}/absence?type={absence_type}")
+
+    async def get_absence_list(self) -> Any:
+        """GET /AbsenceList (read-only structure probe), strictly fail-open.
+
+        Static-only finding (docs/recon/lkos-kita-pickup-sick-details-recon.md,
+        ``${BaseUrl}/AbsenceList``, the server-defined list of the NEW absence
+        system, flag ``role_has_absence``), NOT live-confirmed. The base is the
+        same ``BASE_URL`` as every other call here; whether the app really uses
+        this host (vs. the ``${RestAPI}`` host from the brand config) is open.
+        Any problem (403/404/timeout/anything else) yields ``None`` plus one
+        DEBUG line with the status; nothing propagates.
+        """
+        try:
+            return await self._request("GET", "/AbsenceList")
+        except Exception as err:  # noqa: BLE001 - deliberate fail-open
+            status = getattr(err, "status_code", None) or type(err).__name__
+            _LOGGER.debug("AbsenceList fetch failed (%s)", status)
+            return None
 
 
 def _parse_json_body(text: str) -> Any:

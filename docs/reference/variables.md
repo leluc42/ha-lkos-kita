@@ -142,6 +142,7 @@ als `{"id": int, "institution_id": int \| None, "name": str \| None}`),
 |---|---|---|
 | Messenger (`messenger_threads`, `messenger_badges`) | Poll-Intervall − 5 s (Fallback `MAIL_TTL_SECONDS`) | Cache über `_cached_slow`; nach Fehler 600 s Pause (Negativ-Cache) |
 | `MAIL_TTL_SECONDS` | `900` | Fallback-Gültigkeit der Postfach-Liste, wenn kein Poll-Intervall bekannt ist (sonst Intervall − 5 s) |
+| `ABSENCE_LIST_TTL_SECONDS` / `ABSENCE_LIST_RETRY_MIN_SECONDS` / `ABSENCE_LIST_RETRY_MAX_SECONDS` | `21600` / `600` / `21600` | Cache nach Erfolg (6 h) bzw. Negativ-Cache der `AbsenceList`-Probe (10 min, verdoppelnd, höchstens 6 h) |
 | `SLOW_TTL_SECONDS` | `3600` | Gültigkeit von Ferien/Urlaub, Öffnungszeiten, Abholpersonen (Cache-Schlüssel `holidays:{child_id}`, `opening_hours:{institution_id}`, `pickup_persons`) |
 | `SLOW_RETRY_SECONDS` | `600` | nach einem Fehlschlag erneuter Versuch frühestens nach 10 Minuten; bis dahin wird der letzte gute Wert (oder `None`) geliefert |
 | `ABSENCE_HISTORY_TTL_SECONDS` | `900` | Gültigkeit der Abwesenheits-Historie (Schlüssel `absence:{child_id}:{type}`) |

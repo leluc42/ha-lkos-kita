@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
+from .absences import describe_absence_list_structure
 from .common import get_ci
 from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
@@ -37,6 +38,11 @@ SLOW_RETRY_SECONDS = 600
 ABSENCE_HISTORY_TTL_SECONDS = 900
 # Mailbox list: at most once per poll interval (fallback when unknown).
 MAIL_TTL_SECONDS = 900
+# GET /AbsenceList structure probe: long TTL after a success, exponential
+# negative cache (10 min doubling up to 6 h) after a failure.
+ABSENCE_LIST_TTL_SECONDS = 6 * 3600
+ABSENCE_LIST_RETRY_MIN_SECONDS = 600
+ABSENCE_LIST_RETRY_MAX_SECONDS = 6 * 3600
 
 type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]
 
@@ -318,6 +324,37 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         cache[key] = (now + ttl, value)
         return value
 
+    async def _fetch_absence_list(self) -> Any:
+        """GET /AbsenceList structure probe, read-only, fail-open, no entity.
+
+        Cached 6 h after a success; after a failure (``None``) the next try
+        waits 10 min, doubling per consecutive failure up to 6 h. Per real
+        success exactly one DEBUG line ``AbsenceList structure: ...`` (type,
+        length, key names only, never contents). Structure NOT live-confirmed.
+        """
+        now = time.monotonic()
+        state = self.__dict__.setdefault(
+            "_absence_list_state", {"until": 0.0, "value": None, "fails": 0}
+        )
+        if now < state["until"]:
+            return state["value"]
+        try:
+            raw = await self.client.get_absence_list()
+        except Exception as err:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("AbsenceList fetch failed (%s)", type(err).__name__)
+            raw = None
+        if raw is None:
+            state["fails"] += 1
+            backoff = min(
+                ABSENCE_LIST_RETRY_MIN_SECONDS * 2 ** (state["fails"] - 1),
+                ABSENCE_LIST_RETRY_MAX_SECONDS,
+            )
+            state["until"] = now + backoff
+            return state["value"]
+        _LOGGER.debug("AbsenceList structure: %s", describe_absence_list_structure(raw))
+        state.update(until=now + ABSENCE_LIST_TTL_SECONDS, value=raw, fails=0)
+        return raw
+
     async def _fetch_mailbox(self) -> Any:
         """GET /mails, strictly fail-open, cached for one poll interval.
 
@@ -506,6 +543,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             unread_mail = await self._safe_call(self.client.get_unread_mail_count)
             mailbox = await self._fetch_mailbox()
             messenger = await self._fetch_messenger()
+            await self._fetch_absence_list()
             children_data = await self._fetch_all_children_data(today, calendar_items)
         except LkosKitaAuthError as err:
             # Only a real 401/406/410/251 (LkosKitaAuthError) lands here - a
@@ -524,6 +562,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 unread_mail = await self._safe_call(self.client.get_unread_mail_count)
                 mailbox = await self._fetch_mailbox()
                 messenger = await self._fetch_messenger()
+                await self._fetch_absence_list()
                 children_data = await self._fetch_all_children_data(today, calendar_items)
             except LkosKitaAuthError as reauth_err:
                 raise ConfigEntryAuthFailed("Session expired, please re-authenticate") from reauth_err

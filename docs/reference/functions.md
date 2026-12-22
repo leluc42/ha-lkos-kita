@@ -192,6 +192,7 @@ Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
 | `get_daily_messages(child_id: int)` | **Kind**-Id (Eltern-Id → 403) | Liste | `_fetch_daily_messages` |
 | `get_messenger_threads()` | – | Thread-Liste (roh) | `_fetch_messenger` |
 | `get_messenger_badges(parent_id: int, child_ids: list[int])` | Eltern-Id, Kind-Ids (wiederholter Parameter `childIds`) | Zähler-Objekt (roh) | `_fetch_messenger` |
+| `get_absence_list()` | – | roh (Objekt/Liste) oder `None` | `GET /AbsenceList`, komplett fail-open: bei 403/404/Timeout/sonstigem Fehler `None` und eine DEBUG-Zeile `AbsenceList fetch failed (status)`; `_fetch_absence_list` |
 | `get_bulletin(user_id: int, child_id: int \| None = None, skip: int = 0, take: int = 10)` | Eltern-Id, optional Kind-Id für `limitToUser`, Paging | Liste von Feed-Items | `_fetch_bulletin` |
 | `get_attendance_weeks(child_id: int, institution_id: int)` | | unbekannte Struktur | `_fetch_attendance_detail` |
 | `get_unread_mail_count()` | – | Dict/Zahl | `_async_update_data` |
@@ -262,6 +263,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
 | `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`), je echtem Abruf genau eine Zeile `Messenger threads structure: …` bzw. `Messenger badges structure: …` (seit 0.42.2 auch bei Fehlern: `fetch failed (…)`, über `_log_structure`); Ergebnis `{"threads", "badges", "child_ids"}` |
+| `_fetch_absence_list()` | Struktur-Probe `GET /AbsenceList` (nur lesend, keine Entity): Cache 6 h (`ABSENCE_LIST_TTL_SECONDS`), nach Fehlschlag Negativ-Cache 10 min, verdoppelnd bis 6 h; je echtem Erfolg genau eine DEBUG-Zeile `AbsenceList structure: …` (`absences.describe_absence_list_structure`: Typ, Länge, Schlüsselnamen, nie Werte); Aufruf in jedem Update-Lauf, Ergebnis wird nicht in `data` abgelegt |
 | `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
 | `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
 | `async_fetch_absence_history(child_id, absence_type)` | Abwesenheits-Historie, 15 Minuten Cache, fail-open. Aufrufer: `LkosKitaCalendar._with_absence_details` |
@@ -406,6 +408,7 @@ Abwesenheits-Historie.
 
 - `summarize_messenger(raw_threads, raw_badges, child_id=None, known_child_ids=()) -> dict`: nie `None`, nie Ausnahme. `{"unread", "unread_source" (badge/threads/none), "latest" ({"message" ≤ 255, "full_text", "date", "sender", "sender_is_staff", "unread"} oder None), "threads" (neueste 10)}`. Felder case-insensitiv (`common.get_ci`); `lastMessage` als Text oder Objekt; Datum ohne Zeitzone → `dt_util.DEFAULT_TIME_ZONE`; neueste zuerst, undatierte am Ende. Kind-Zuordnung über `objectId`. Aufrufer: `LkosKitaMessengerUnreadSensor`, `LkosKitaMessengerLastSensor`.
 - `describe_structure(raw)`: Typ, Länge, Schlüsselnamen (nie Werte) für das DEBUG-Log.
+- `absences.describe_absence_list_structure(raw)`: wie oben für `GET /AbsenceList` (Typ, Länge, Schlüsselnamen bis zwei Ebenen, nie Werte).
 
 ### `holidays.py`
 

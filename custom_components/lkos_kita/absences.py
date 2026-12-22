@@ -107,3 +107,33 @@ def merge_absence_details(items: Any, histories: Any, child_id: int) -> Any:
         out.append(merged)
     return out
 
+
+
+def describe_absence_list_structure(raw: Any) -> dict[str, Any]:
+    """Structure-only description of ``GET /AbsenceList`` for the DEBUG log.
+
+    Type, length and KEY NAMES only (first entry of lists, two dict levels),
+    never any value: the response carries titles, comments and causes.
+    """
+    info: dict[str, Any] = {"type": type(raw).__name__}
+    if isinstance(raw, list):
+        info["length"] = len(raw)
+        first = next((e for e in raw if isinstance(e, dict)), None)
+        info["first_keys"] = sorted(str(k) for k in first) if first else []
+    elif isinstance(raw, dict):
+        info["keys"] = sorted(str(k) for k in raw)
+        lists: dict[str, Any] = {}
+        for key, value in raw.items():
+            candidates = [(str(key), value)]
+            if isinstance(value, dict):
+                candidates += [(f"{key}.{k}", v) for k, v in value.items()]
+            for name, item in candidates:
+                if isinstance(item, list):
+                    inner = next((e for e in item if isinstance(e, dict)), None)
+                    lists[name] = {
+                        "length": len(item),
+                        "first_keys": sorted(str(k) for k in inner) if inner else [],
+                    }
+        if lists:
+            info["lists"] = lists
+    return info

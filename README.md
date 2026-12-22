@@ -332,6 +332,12 @@ aktuell schlicht keinen Code-Pfad, der einen echten Request losschickt.
 Integration), `type` (`Illness`/`DayOff`), `first_absent_day`,
 `last_absent_day` (beide Datumsfelder), optional `comment`, `cause`.
 
+**Struktur-Probe (seit 0.44.0):** Die Integration ruft lesend `GET /AbsenceList`
+(neues Abwesenheitssystem der App, nicht live bestätigt) höchstens alle 6 Stunden
+ab und schreibt nur die Struktur (Typ, Länge, Schlüsselnamen) als eine
+DEBUG-Zeile `AbsenceList structure: …` ins Log; es gibt keine Entity dazu.
+Fehler (403/404/Timeout) werden still ignoriert (`AbsenceList fetch failed`).
+
 **Grund-Zuordnung (seit 0.43.2, App-Code, nicht live bestätigt):** Die
 Auswahl bleibt deutsch; im Body steht der englische Standardwert der App
 (z. B. Erkältung → `Common cold`). Kein `AbsenceTypeId`, kein `Recipients`.

@@ -2,6 +2,22 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.44.0] - 2026-12-22
+### Added
+- **Struktur-Probe `GET /AbsenceList`** (neues Abwesenheitssystem der App,
+  nur aus der App-Analyse abgeleitet, nicht live bestätigt): Neue
+  Client-Methode `get_absence_list()`, nur lesend und komplett fail-open
+  (403/404/Timeout/anderes → `None`, eine DEBUG-Zeile `AbsenceList fetch
+  failed (Status)`). Der Coordinator ruft sie auf derselben Basis-URL wie die
+  übrige API ab (ob die App `${BaseUrl}` oder den `${RestAPI}`-Host nutzt, ist
+  offen), Cache 6 h, nach Fehlschlag Negativ-Cache 10 Minuten bis 6 Stunden.
+  Im DEBUG-Log steht je Abruf genau eine Zeile `AbsenceList structure: …`
+  mit Typ, Länge und Schlüsselnamen, nie Inhalte. Keine neue Entity, kein
+  Sensor.
+### Changed
+- Log-Datenschutz: `desc`, `description` und `metadata` werden zusätzlich
+  geschwärzt (Comment/Cause waren es bereits).
+
 ## [0.43.2] - 2026-12-22
 ### Changed
 - **Krankmeldung-Dry-Run an den App-Code angeglichen** (statische Analyse,
