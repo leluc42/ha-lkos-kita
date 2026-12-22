@@ -70,9 +70,9 @@ unten):
 | Entity | Beschreibung | Seit |
 | --- | --- | --- |
 | `mealplan_today` ("Essensplan heute") | State `verfügbar`/`unknown` je nachdem, ob für heute ein Essensplan-Eintrag existiert; strukturierte Details (Titel, Mahlzeiten, Anhänge, …) im `extra_state_attributes`, voller Payload im Attribut `raw`. | – |
-| `diary_today` ("Tagesbericht heute") | Analog zu `mealplan_today`, für den freitextlichen Tagesbericht (Diary) der Erzieher:innen. | – |
+| `diary_today` ("Tagesbericht heute") | Analog zu `mealplan_today`, für den freitextlichen Tagesbericht (Diary) der Erzieher:innen. Attribut `text` ist seit 0.41.2 lesbarer Klartext (der Bericht kommt als HTML); `raw` enthält `Content` nicht mehr. | – |
 | `essensplan_text` ("Essensplan Text") | State ist der heutige Menütext selbst (auf 255 Zeichen gekürzt), voller Text im Attribut `full_text` (`truncated: true/false`). Ergänzt `mealplan_today`, ohne dessen State-Vertrag zu ändern (siehe [Breaking Changes](#breaking-changes--migration-hinweise)). | 0.14.0 |
-| `tagesbericht_text` ("Tagesbericht Text") | Dasselbe Muster für den Tagesbericht-Inhalt. | 0.14.0 |
+| `tagesbericht_text` ("Tagesbericht Text") | Dasselbe Muster für den Tagesbericht-Inhalt. Zustand: Titel; `full_text`: bereinigter Text aus dem HTML-`Content` (seit 0.41.2). | 0.14.0 |
 | `daily_journal` ("Tagesjournal") | State = Anzahl der Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`. Eigenständiges Feature, überschneidet sich nicht mit `diary_today`. | 0.8.0 |
 | `last_journal_event` ("Letztes Tagesjournal-Ereignis") | Kurze, lesbare Zusammenfassung des zeitlich neuesten Tagesjournal-Ereignisses (z.B. `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`). | 0.11.0 |
 | `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |

@@ -312,6 +312,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `calendar` | `EVENT_ITEM_TYPES` | `{"Activity", "Invitation", "Playdate", "ParentDialog", "InstitutionHoliday", "Absence"}` | Item-Typen, die zu Kalender-Events werden |
 | `calendar` | `_ABSENCE_TYPE_LABELS` | `{"DayOff": "Frei", "Illness": "Krankheit"}` | Anzeigenamen für `AbsenceType` |
 | `sensor` | `MAX_STATE_LENGTH` | `255` | HA-Grenze für Zustandslängen |
+| `sensor` | `MAX_FULL_TEXT_LENGTH` | `8000` | Kürzung des Attributs `full_text` des Sensors Tagesbericht Text (seit 0.41.2) |
 | `sensor` | `_PRESENT_STATES` | `{"CheckedIn", "checkedin", "Sleeping"}` | Zustände, die als „anwesend“ zählen |
 | `sensor` | `SENSOR_DESCRIPTIONS` | Tupel der sechs Per-Kind-Beschreibungen (`mealplan_today`, `diary_today`, `daily_journal`, `daily_messages`, `unread_mail`, `attendance_status`) | schlüsselgesteuerte `LkosKitaSensor`-Entities |
 | `sensor` | `AGGREGATE_SENSOR_DESCRIPTIONS` | Tupel der drei Aggregat-Beschreibungen | |

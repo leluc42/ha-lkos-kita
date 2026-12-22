@@ -511,7 +511,7 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaLastMessageSensor` | `_newest_message()` | `daily_messages`, gefiltert auf heute (`_filter_messages_for_today`), neueste (`_pick_newest_message`) |
 | `LkosKitaLastJournalEventSensor` | `_newest_event()` | `journal`, `_pick_newest_journal_event`, Text via `_summarize_journal_event` |
 | `LkosKitaMealplanTextSensor` | – | `_pick_todays_meal(data["mealplan"])` |
-| `LkosKitaDiaryTextSensor` | – | `_pick_diary_text(data["diary"])` |
+| `LkosKitaDiaryTextSensor` | – | Zustand `_pick_diary_text(data["diary"])` (Titel), `full_text` aus `_pick_diary_full_text` |
 | `LkosKitaBulletinSensor` | `_summary()` | `summarize_bulletin` |
 | `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"], fallback=holiday_fallback)`; ein fehlendes Payload gilt als leer |
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
@@ -545,6 +545,7 @@ Kontoweite Sensoren auf dem Gerät `{entry_id}_aggregate`
 |---|---|
 | `_pick_todays_meal(payload, today=None) -> str \| None` | Feld `{Wochentag}{Meal}` (Englisch, Montag = Index 0 über `date.weekday()`) in der Reihenfolge Lunch, Breakfast, Dinner, Afternoon; erstes nicht leeres Feld. Nicht-Dict → `None`. `today` Standard `common.local_today()` (HA-Zeitzone) |
 | `_pick_diary_text(payload) -> str \| None` | `Title`, sonst erstes gefülltes Feld aus `_TEXT_FIELDS` |
+| `_pick_diary_full_text(payload, include_title=True) -> str \| None` | erstes Feld aus `_TEXT_FIELDS` (`Content`, `Text`, `Teaser` …), dessen `html_to_text` nicht leer ist, sonst (wenn `include_title`) der Titel; `None` bei Nicht-Dict |
 | `_truncate_for_state(text) -> (str \| None, bool)` | auf 255 Zeichen kürzen, Flag „gekürzt“ |
 | `_summarize(payload) -> str \| None` | Platzhalter-Zusammenfassung (siehe `mealplan_today`); bleibt für Tests und den Zustand von `mealplan_today`/`diary_today` |
 | `_first_str(payload, fields) -> str \| None` | erster wahrer Wert unter den Kandidatenschlüsseln als `str` |

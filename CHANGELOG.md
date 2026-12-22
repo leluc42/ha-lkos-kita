@@ -2,6 +2,22 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.41.2] - 2026-12-22
+### Changed
+- **Tagesbericht lesbar:** Der Bericht steckt live als HTML in `Content`
+  (`Teaser` ist `null`). Neue reine Funktion `common.html_to_text` (nur
+  Standardbibliothek) macht daraus Klartext: Absätze und `<br>` werden
+  Zeilenumbrüche, Tags entfallen, Entities werden dekodiert, Mehrfach-
+  Leerzeichen und Leerzeilen zusammengefasst; bei `None` oder unerwartetem
+  Typ ergibt sich `""`.
+- **Tagesbericht Text:** Zustand bleibt der Titel; `full_text` ist der
+  bereinigte Text aus `Content` (Fallback `Teaser`, dann Titel), gekürzt auf
+  8000 Zeichen (`MAX_FULL_TEXT_LENGTH`); `truncated` wie bisher (Text länger
+  als 255 Zeichen).
+- **Tagesbericht heute:** Attribut `text` ist der bereinigte Text statt HTML;
+  `raw` enthält `Content` nicht mehr (keine Doppelung), alle anderen
+  `raw`-Felder bleiben. Entity-IDs, unique_ids und Zustände unverändert.
+
 ## [0.41.1] - 2026-12-22
 ### Fixed
 - **Absence-Detail-Fallback aus 0.41.0 entfernt:** Das DEBUG-Log zeigt, dass
