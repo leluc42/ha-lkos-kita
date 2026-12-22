@@ -285,7 +285,7 @@ Kindern gleich.
 | `last_journal_event` | Kurztext des neuesten Events, z. B. `Frühstück - gut`, `Wickeln (Stuhlgang)`; 255 Zeichen | alle nicht-`None`-Felder des Events (`item_type`, `id`, `start`, `end`, `status_type`, `quality`, `info`, `comment`, `time`, `sleep_status`, `unknown_wakeup_time`), `summary`, `truncated` | ohne Event `None` und `{}` |
 | `essensplan_text` | Essenstext von heute, 255 Zeichen | `full_text`, `truncated` | Wochentagsfeld `{Montag…}{Lunch\|Breakfast\|Dinner\|Afternoon}`, Reihenfolge Lunch, Breakfast, Dinner, Afternoon; Wochentag aus `local_today()` (HA-Zeitzone). Ohne Text `None` und `{}`. |
 | `tagesbericht_text` | `Title` des Diary-Items, sonst erstes Textfeld (`Content`, `Text`, `Teaser`, `Description`, `Message` bzw. klein geschrieben) | `full_text`, `truncated` | ohne Text `None` und `{}` |
-| `bulletin` | Anzahl ungelesener Einträge (`IsRead` ist JSON-`false`); leere Liste → `0`; Abruf-/Formfehler → `None` | `latest_title`, `latest_type`, `latest_published`, `items` (neueste 5: `type`, `title`, `teaser` max. 200 Zeichen, `published` ISO mit Zeitzone, `read`) | App-Analyse |
+| `bulletin` | Anzahl ungelesener Einträge (`IsRead` ist JSON-`false`); leere Liste → `0`; Abruf-/Formfehler → `None` | `latest_title`, `latest_type`, `latest_published`, `items` (alle abgerufenen, bis zu 10: `type`, `title`, `teaser` max. 200 Zeichen, `published` ISO mit Zeitzone, `read`) | App-Analyse |
 | `holidays` | Anzahl noch nicht beendeter Perioden | `next_title`, `next_from`, `next_to`, `items` (nächste 5: `title` max. 100 Zeichen, `from`, `to`, `kind` = `holiday`\|`vacation`) | beide Abrufe gescheitert → `None` |
 | `opening_hours` | Öffnungszeit von heute, z. B. `07:00-16:00` oder `geschlossen` | `week`: Dict `Montag`…`Sonntag` → Text | Tag mit fehlendem oder gleichem Öffnen/Schließen zählt als geschlossen |
 | `pickup_persons` | Anzahl der Abholpersonen | `persons`: Liste `{"name"}` (max. 100 Zeichen) | nur Namen, nie Ids, Bilder, Kontaktdaten |
@@ -304,7 +304,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `api` | `LkosKitaApiClient._JOURNAL_ITEM_TYPES` | `("SleepRegistration", "HealthStatus")` | `ItemType`-Werte des Tagesjournals |
 | `absences` | `ABSENCE_TYPES` | `("Illness", "DayOff")` | bekannte Abwesenheitstypen |
 | `messenger` | `MAX_THREADS` / `MAX_THREAD_TEXT` / `MAX_STATE_LENGTH` / `MAX_FULL_TEXT_LENGTH` | `10` / `200` / `255` / `2000` | Threads im Attribut, Kürzung je Thread, Zustandslänge, `full_text` |
-| `bulletin` | `MAX_ITEMS` | `5` | Anzahl der Einträge im Attribut `items` |
+| `bulletin` | `MAX_ITEMS` | `10` | Anzahl der Einträge im Attribut `items` (seit 0.42.1 alle abgerufenen; vorher 5) |
 | `bulletin` | `MAX_TEASER_LENGTH` | `200` | Teaser-Länge inklusive Auslassungszeichen |
 | `holidays` | `MAX_ITEMS` | `5` | Anzahl der Einträge in `items` |
 | `holidays` | `MAX_TITLE_LENGTH` | `100` | Titel-Länge |

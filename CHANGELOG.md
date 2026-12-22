@@ -2,6 +2,14 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.42.1] - 2026-12-22
+### Changed
+- **Bulletin vollständig:** Der Bulletin-Sensor zeigt im Attribut `items` jetzt
+  alle abgerufenen Beiträge (bis zu 10, vorher 5), gelesene und ungelesene,
+  jeweils mit `read`-Flag. Der Teaser bleibt auf 200 Zeichen gekürzt, damit das
+  Attribut klein bleibt (der HA-Recorder verwirft Attribute über 16 KB).
+  Zustand (Anzahl ungelesen), Entity-IDs und unique_ids unverändert.
+
 ## [0.42.0] - 2026-12-22
 ### Added
 - **Messenger lesend (Kita-Nachrichten der App):** zwei neue Sensoren je Kind,

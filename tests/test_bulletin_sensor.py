@@ -124,13 +124,29 @@ def test_unknown_type_passes_through():
     assert bulletin.summarize_bulletin([_item("Zukunft")])["latest_type"] == "Zukunft"
 
 
-def test_only_five_newest_items_listed_but_all_counted():
-    raw = [_item(title=f"t{n}", published=f"2026-12-{n:02d}T08:00:00") for n in range(1, 9)]
+def test_all_fetched_items_listed_read_and_unread_with_flag():
+    raw = [
+        _item(title=f"t{n}", published=f"2026-12-{n:02d}T08:00:00", is_read=(n % 2 == 0), Teaser="y" * 500)
+        for n in range(1, 11)
+    ]
     s = bulletin.summarize_bulletin(raw)
-    assert s["unread"] == 8
-    assert len(s["items"]) == 5
-    assert s["items"][0]["title"] == "t8"
-    assert s["items"][-1]["title"] == "t4"
+    assert s["unread"] == 5
+    assert len(s["items"]) == 10
+    assert s["items"][0]["title"] == "t10" and s["items"][-1]["title"] == "t1"
+    assert [i["read"] for i in s["items"]].count(True) == 5
+    assert all(len(i["teaser"]) == 200 for i in s["items"])
+    assert s["latest_title"] == "t10"
+
+
+def test_sensor_attribute_with_ten_items_stays_far_below_recorder_limit():
+    import json
+
+    raw = [_item(title="T" * 60, published=f"2026-12-{n:02d}T08:00:00", Teaser="y" * 5000) for n in range(1, 11)]
+    s = _sensor(raw)
+    assert s.native_value == 10  # Zustand = ungelesene Anzahl, unverändert
+    attrs = s.extra_state_attributes
+    assert len(attrs["items"]) == 10
+    assert len(json.dumps(attrs)) < 8000
 
 
 def test_teaser_truncated_to_200_chars():

@@ -668,7 +668,7 @@ class LkosKitaBulletinSensor(LkosKitaChildEntityBase):
     coordinator ``_fetch_bulletin``). State is always a plain number (HA's
     255-character state limit is never at risk); all text lives in the
     attributes ``latest_title``/``latest_type``/``latest_published`` and
-    ``items`` (newest 5: type, title, teaser max 200 chars, published,
+    ``items`` (all fetched, up to 10, read and unread: type, title, teaser max 200 chars, published,
     read). Failed fetch or unexpected payload -> state ``None``
     ("unknown") and no attributes; an empty list -> 0.
     """

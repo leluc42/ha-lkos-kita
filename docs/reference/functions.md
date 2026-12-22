@@ -393,7 +393,7 @@ Abwesenheits-Historie.
 - `summarize_bulletin(raw) -> dict | None`: `None`, wenn `raw` keine Liste ist.
   Sonst `{"unread": int, "latest_title", "latest_type", "latest_published",
   "items": [...]}`. `unread` zählt Einträge mit `IsRead` genau `False`;
-  `items` sind die neuesten 5 (`MAX_ITEMS`), neueste zuerst, undatierte am
+  `items` sind die neuesten 10 (`MAX_ITEMS`, alle abgerufenen; gelesen und ungelesen mit `read`-Flag), neueste zuerst, undatierte am
   Ende (Reihenfolge erhalten); Teaser auf 200 Zeichen mit `…` gekürzt.
   Aufrufer: `LkosKitaBulletinSensor`.
 - Private Helfer: `_parse_published` (wie `common.parse_dt`, eigenes Duplikat),

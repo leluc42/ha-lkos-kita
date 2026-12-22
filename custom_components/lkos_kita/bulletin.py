@@ -14,8 +14,9 @@ from homeassistant.util import dt as dt_util
 
 from .common import get_ci
 
-# Number of newest items exposed in the ``items`` attribute.
-MAX_ITEMS = 5
+# Number of newest items exposed in the ``items`` attribute: all that the
+# coordinator fetches (api.get_bulletin default take=10), read and unread.
+MAX_ITEMS = 10
 # Max length of the teaser shown per item (incl. the trailing ellipsis).
 MAX_TEASER_LENGTH = 200
 
