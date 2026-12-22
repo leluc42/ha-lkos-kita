@@ -17,7 +17,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .common import local_today, parse_dt, text
+from .common import get_ci, local_today, parse_dt, text
 
 MAX_ITEMS = 5
 MAX_TITLE_LENGTH = 100
@@ -36,9 +36,9 @@ def _holiday_items(raw: Any) -> list[tuple[datetime | None, datetime | None, dic
     for item in raw:
         if not isinstance(item, dict):
             continue
-        start = parse_dt(item.get("HolidayStart"))
-        end = parse_dt(item.get("HolidayEnd"))
-        out.append((start, end, _entry(item.get("Name"), start, end, "holiday")))
+        start = parse_dt(get_ci(item, "HolidayStart"))
+        end = parse_dt(get_ci(item, "HolidayEnd"))
+        out.append((start, end, _entry(get_ci(item, "Name"), start, end, "holiday")))
     return out
 
 
@@ -47,17 +47,17 @@ def _vacation_items(raw: Any) -> list[tuple[datetime | None, datetime | None, di
     if not isinstance(raw, list):
         return out
     for wrapper in raw:
-        periods = wrapper.get("VacationPeriods") if isinstance(wrapper, dict) else None
+        periods = get_ci(wrapper, "VacationPeriods") if isinstance(wrapper, dict) else None
         if not isinstance(periods, list):
             continue
         for period in periods:
             if not isinstance(period, dict):
                 continue
-            days = period.get("Days")
+            days = get_ci(period, "Days")
             parsed = [
                 d
                 for d in (
-                    parse_dt(day.get("date") or day.get("Date"))
+                    parse_dt(get_ci(day, "date"))
                     for day in (days if isinstance(days, list) else [])
                     if isinstance(day, dict)
                 )
@@ -65,7 +65,7 @@ def _vacation_items(raw: Any) -> list[tuple[datetime | None, datetime | None, di
             ]
             start = min(parsed) if parsed else None
             end = max(parsed) if parsed else None
-            out.append((start, end, _entry(period.get("VacationPeriodName"), start, end, "vacation")))
+            out.append((start, end, _entry(get_ci(period, "VacationPeriodName"), start, end, "vacation")))
     return out
 
 
@@ -100,9 +100,9 @@ def vacation_days_from_attendance(attendance_weeks: Any) -> list[date]:
 
     def _walk(node: Any) -> None:
         if isinstance(node, dict):
-            key = text(node.get("LokaliseKey"))
+            key = text(get_ci(node, "LokaliseKey"))
             if key is not None and key.lower() == VACATION_LOKALISE_KEY:
-                day = _local_date(parse_dt(node.get("Date")))
+                day = _local_date(parse_dt(get_ci(node, "Date")))
                 if day is not None:
                     found.add(day)
             for value in node.values():
@@ -145,16 +145,16 @@ def fallback_periods(
     for item in calendar_items if isinstance(calendar_items, list) else []:
         if not isinstance(item, dict):
             continue
-        item_type = text(item.get("ItemType"))
+        item_type = text(get_ci(item, "ItemType"))
         if item_type is None or item_type.lower() != HOLIDAY_ITEM_TYPE:
             continue
-        first = _local_date(parse_dt(item.get("StartDate")))
-        last = _local_date(parse_dt(item.get("EndDate")))
+        first = _local_date(parse_dt(get_ci(item, "StartDate")))
+        last = _local_date(parse_dt(get_ci(item, "EndDate")))
         first = first or last or today
         last = last or first
         if last < first:
             continue
-        title = _shorten(text(item.get("AdditionalInformation")))
+        title = _shorten(text(get_ci(item, "AdditionalInformation")))
         key = ("holiday", title, first, last)
         if key in seen:
             continue

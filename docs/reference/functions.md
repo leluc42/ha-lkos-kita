@@ -220,7 +220,7 @@ Alle können dieselben Ausnahmen wie `_request` auslösen.
 |---|---|
 | `_parse_json_body(text) -> Any` | BOM entfernen, JSON parsen; leer → `None`; kein JSON → Text |
 | `_extract_session_token(data) -> str \| None` | `SessionToken` oder `sessionToken` aus einem Dict |
-| `flatten_calendar_items(raw) -> list[dict]` | sammelt rekursiv alle Dicts mit `ItemType`/`itemType` (Tages-/Wochen-Wrapper, flache Liste); Nicht-Liste → `[]`. Aufrufer: `find_calendar_item_id`, `extract_journal_events`, `LkosKitaCalendar.async_get_events` |
+| `flatten_calendar_items(raw) -> list[dict]` | sammelt rekursiv alle Dicts mit einem Schlüssel `ItemType` (Schreibweise egal) (Tages-/Wochen-Wrapper, flache Liste); Nicht-Liste → `[]`. Aufrufer: `find_calendar_item_id`, `extract_journal_events`, `LkosKitaCalendar.async_get_events` |
 | `_journal_item_matches_child(item, child_id) -> bool` | `ChildId` → sonst `Recipients[].Id` → sonst `True` |
 | `_extract_journal_event(item, raw_type) -> dict` | normalisiert ein Journal-Item zu `item_type`, `id`, `start`, `end` und je Typ `status_type`, `quality`, `info`, `comment`, `time` (`TimeOfStatus`) bzw. `sleep_status`, `unknown_wakeup_time`; nur vorhandene Felder |
 | `_json_dumps(obj) -> str` | kompaktes JSON für den Metadata-Header |
@@ -336,10 +336,11 @@ Reine Hilfsfunktionen für die Logikmodule (Import von
 |---|---|
 | `parse_dt(value) -> datetime \| None` | `datetime` oder ISO-String → zeitzonenbewusstes `datetime`; Suffix `Z` → UTC; naive Werte erhalten `dt_util.DEFAULT_TIME_ZONE` (angehängt, nicht verschoben); alles Unparsebare → `None`; nie Ausnahmen |
 | `text(value) -> str \| None` | `str`/`int`/`float` → getrimmter String; `None`, `bool`, Container, leer → `None` |
+| `get_ci(mapping, *names, default=None) -> Any` | case-insensitive Feldzugriff mit Aliassen: erster Name mit Wert ungleich `None` (exakter Schlüssel vor Schreibvariante, Reihenfolge der Namen); kein `dict`, fehlend oder `None` → `default`; nie Ausnahmen. Einzige Implementierung, `mails._get` und `pickups._field` delegieren dorthin |
 | `local_today() -> date` | `dt_util.now().date()` (HA-Zeitzone) |
 | `html_to_text(value) -> str` | HTML → Klartext (nur `html.parser`): Block-Tags und `<br>` als Zeilenumbruch, `<li>` als `- `, Tags weg, Entities dekodiert, `script`/`style` verworfen, Leerzeichen und Leerzeilen zusammengefasst; `""` bei `None`/Nicht-String/Fehler (fail-open) |
 
-Aufrufer: `absences`, `holidays`, `openinghours`, `pickups`.
+Aufrufer: `absences`, `bulletin`, `checkin`, `coordinator`, `holidays`, `mails`, `openinghours`, `pickups`, `sensor`.
 
 ## Logikmodule
 

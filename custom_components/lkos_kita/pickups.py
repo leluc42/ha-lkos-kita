@@ -10,20 +10,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from .common import text
+from .common import get_ci, text
 
 MAX_NAME_LENGTH = 100
 
 
 def _field(entry: dict[str, Any], key: str) -> Any:
     """Case-insensitive dict lookup (live API: ``Id``/``Name``; app model: ``id``/``name``)."""
-    if key in entry:
-        return entry[key]
-    wanted = key.lower()
-    for k, v in entry.items():
-        if isinstance(k, str) and k.lower() == wanted:
-            return v
-    return None
+    return get_ci(entry, key)
 
 
 def summarize_pickup_persons(raw: Any) -> dict[str, Any] | None:

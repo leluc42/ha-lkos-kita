@@ -2,6 +2,22 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.41.3] - 2026-12-22
+### Fixed
+- **Feldnamen case-insensitiv:** Die Live-API liefert PascalCase, mehrere
+  Leser prüften nur eine Schreibweise (gleiche Fehlerklasse wie bei den
+  Abholpersonen in 0.37.2). Neuer Helfer `common.get_ci(mapping, *names,
+  default=None)` (Aliasse, exakter Schlüssel zuerst, fail-open); `mails` und
+  `pickups` delegieren dorthin, keine zweite Kopie. Jetzt case-insensitiv:
+  `bulletin`, `holidays` (Ferien, Urlaubsperioden, attendanceWeeks,
+  Kalender-Fallback), `checkin`, `absences`, `openinghours`, Zähler
+  `unread_mail` im Sensor, Kind-Id im Coordinator und
+  `api.flatten_calendar_items` (`ItemType` in beliebiger Schreibweise).
+- Verhalten für die live bestätigten PascalCase-Antworten bleibt identisch;
+  Zustände, Attribute, Entity-IDs und unique_ids unverändert. Neue Tests
+  (`tests/test_case_insensitive_fields.py`) prüfen PascalCase, Kleinschreibung,
+  gemischte Schreibweise, fehlende Felder und unerwartete Typen.
+
 ## [0.41.2] - 2026-12-22
 ### Changed
 - **Tagesbericht lesbar:** Der Bericht steckt live als HTML in `Content`

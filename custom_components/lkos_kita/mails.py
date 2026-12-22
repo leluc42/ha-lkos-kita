@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import timezone
 from typing import Any
 
-from .common import parse_dt, text
+from .common import get_ci, parse_dt, text
 
 MAX_RECENT = 5
 MAX_SUBJECT_LENGTH = 100
@@ -28,11 +28,7 @@ _SENDER_CONTAINER_KEYS = ("sender", "from", "author")
 
 def _get(entry: dict[str, Any], keys: tuple[str, ...]) -> Any:
     """First present value for any of ``keys`` (case-insensitive, in key order)."""
-    lowered = {k.lower(): v for k, v in entry.items() if isinstance(k, str)}
-    for key in keys:
-        if key in lowered and lowered[key] is not None:
-            return lowered[key]
-    return None
+    return get_ci(entry, *keys)
 
 
 def _as_list(raw: Any) -> list[Any] | None:

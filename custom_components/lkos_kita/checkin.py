@@ -18,6 +18,7 @@ from datetime import date, datetime, tzinfo
 from typing import Any
 
 from .api import flatten_calendar_items
+from .common import get_ci
 
 CHECKIN_ITEM_TYPE = "CheckinStatus"
 CHECKED_OUT_STATUS = "CheckedOut"
@@ -36,12 +37,12 @@ def _parse_start(value: Any, tz: tzinfo) -> datetime | None:
 
 
 def _is_recipient(item: dict[str, Any], child_id: Any) -> bool:
-    recipients = item.get("Recipients")
+    recipients = get_ci(item, "Recipients")
     if not isinstance(recipients, list):
         return False
     wanted = str(child_id)
     for recipient in recipients:
-        if isinstance(recipient, dict) and recipient.get("Id") is not None and str(recipient["Id"]) == wanted:
+        if get_ci(recipient, "Id") is not None and str(get_ci(recipient, "Id")) == wanted:
             return True
     return False
 
@@ -59,11 +60,11 @@ def earliest_checkin_time(calendar_items: Any, child_id: Any, today: date, tz: t
         return None
     best: datetime | None = None
     for item in items:
-        if not isinstance(item, dict) or item.get("ItemType") != CHECKIN_ITEM_TYPE:
+        if not isinstance(item, dict) or get_ci(item, "ItemType") != CHECKIN_ITEM_TYPE:
             continue
         if not _is_recipient(item, child_id):
             continue
-        start = _parse_start(item.get("StartDate"), tz)
+        start = _parse_start(get_ci(item, "StartDate"), tz)
         if start is None or start.date() != today:
             continue
         if best is None or start < best:
@@ -85,13 +86,13 @@ def latest_checkout_time(calendar_items: Any, child_id: Any, today: date, tz: tz
         return None
     best: datetime | None = None
     for item in items:
-        if not isinstance(item, dict) or item.get("ItemType") != CHECKIN_ITEM_TYPE:
+        if not isinstance(item, dict) or get_ci(item, "ItemType") != CHECKIN_ITEM_TYPE:
             continue
-        if item.get("Status") != CHECKED_OUT_STATUS:
+        if get_ci(item, "Status") != CHECKED_OUT_STATUS:
             continue
         if not _is_recipient(item, child_id):
             continue
-        end = _parse_start(item.get("EndDate"), tz)
+        end = _parse_start(get_ci(item, "EndDate"), tz)
         if end is None or end.date() != today:
             continue
         if best is None or end > best:

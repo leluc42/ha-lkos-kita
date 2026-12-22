@@ -33,6 +33,31 @@ def parse_dt(value: Any) -> datetime | None:
     return parsed
 
 
+def get_ci(mapping: Any, *names: str, default: Any = None) -> Any:
+    """Case-insensitive dict lookup with aliases (live API: PascalCase).
+
+    Returns the value of the first name in ``names`` that is present with a
+    non-``None`` value; an exact key match wins over a case variant. Non-dict
+    input, missing keys and ``None`` values yield ``default`` (never raises).
+    """
+    if not isinstance(mapping, dict):
+        return default
+    lowered: dict[str, Any] | None = None
+    for name in names:
+        value = mapping.get(name)
+        if value is not None:
+            return value
+        if lowered is None:
+            lowered = {}
+            for key, val in mapping.items():
+                if isinstance(key, str) and val is not None:
+                    lowered.setdefault(key.lower(), val)
+        value = lowered.get(name.lower())
+        if value is not None:
+            return value
+    return default
+
+
 def text(value: Any) -> str | None:
     """Scalar -> stripped str; None/bool/containers/empty -> None."""
     if isinstance(value, bool) or value is None:

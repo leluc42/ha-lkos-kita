@@ -338,9 +338,10 @@ sys.modules["homeassistant.util"] = types.ModuleType("homeassistant.util")
 sys.modules["homeassistant.util.dt"] = ha_util_dt
 
 _api = _load("custom_components.lkos_kita.api", "api.py")
-_bulletin = _load("custom_components.lkos_kita.bulletin", "bulletin.py")
+
 _checkin = _load("custom_components.lkos_kita.checkin", "checkin.py")
 _common = _load("custom_components.lkos_kita.common", "common.py")
+_bulletin = _load("custom_components.lkos_kita.bulletin", "bulletin.py")
 _holidays = _load("custom_components.lkos_kita.holidays", "holidays.py")
 _openinghours = _load("custom_components.lkos_kita.openinghours", "openinghours.py")
 _pickups = _load("custom_components.lkos_kita.pickups", "pickups.py")

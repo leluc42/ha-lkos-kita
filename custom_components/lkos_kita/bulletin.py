@@ -12,6 +12,8 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
+from .common import get_ci
+
 # Number of newest items exposed in the ``items`` attribute.
 MAX_ITEMS = 5
 # Max length of the teaser shown per item (incl. the trailing ellipsis).
@@ -74,18 +76,18 @@ def summarize_bulletin(raw: Any) -> dict[str, Any] | None:
     for item in raw:
         if not isinstance(item, dict):
             continue
-        is_read = item.get("IsRead")
+        is_read = get_ci(item, "IsRead")
         read = is_read if isinstance(is_read, bool) else None
         if read is False:
             unread += 1
-        published = _parse_published(item.get("PublishDate"))
+        published = _parse_published(get_ci(item, "PublishDate"))
         entries.append(
             (
                 published,
                 {
-                    "type": _text(item.get("Type")),
-                    "title": _text(item.get("Title")),
-                    "teaser": _shorten(_text(item.get("Teaser"))),
+                    "type": _text(get_ci(item, "Type")),
+                    "title": _text(get_ci(item, "Title")),
+                    "teaser": _shorten(_text(get_ci(item, "Teaser"))),
                     "published": published.isoformat() if published else None,
                     "read": read,
                 },

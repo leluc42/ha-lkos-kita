@@ -17,7 +17,7 @@ from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
 from .mails import summarize_mailbox, unread_count_from
 from .pickups import summarize_pickup_persons
-from .common import html_to_text, local_today
+from .common import get_ci, html_to_text, local_today
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -408,8 +408,7 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         if key == "unread_mail":
             unread = data.get("unread_mail")
             if isinstance(unread, dict):
-                count = unread.get("Count")
-                return count if count is not None else unread.get("count")
+                return get_ci(unread, "Count")
             if isinstance(unread, int):
                 return unread
             return None

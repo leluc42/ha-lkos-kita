@@ -12,7 +12,7 @@ import re
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from .common import local_today
+from .common import get_ci, local_today
 
 _DAYS = (
     ("Monday", "Montag"),
@@ -40,8 +40,8 @@ def _hhmm(value: Any) -> str | None:
 
 
 def _day_text(raw: dict[str, Any], english: str) -> str:
-    opens = _hhmm(raw.get(f"{english}Open"))
-    closes = _hhmm(raw.get(f"{english}Close"))
+    opens = _hhmm(get_ci(raw, f"{english}Open"))
+    closes = _hhmm(get_ci(raw, f"{english}Close"))
     if opens is None or closes is None or opens == closes:
         return CLOSED
     return f"{opens}-{closes}"
@@ -64,8 +64,8 @@ def summarize_opening_hours(raw: Any, today: date | None = None) -> dict[str, An
 
 def _window(raw: dict[str, Any], english: str) -> tuple[time, time] | None:
     """Return (open, close) wall-clock times of one day, or None if closed."""
-    opens = _hhmm(raw.get(f"{english}Open"))
-    closes = _hhmm(raw.get(f"{english}Close"))
+    opens = _hhmm(get_ci(raw, f"{english}Open"))
+    closes = _hhmm(get_ci(raw, f"{english}Close"))
     if opens is None or closes is None or opens >= closes:
         return None
     return time.fromisoformat(opens), time.fromisoformat(closes)

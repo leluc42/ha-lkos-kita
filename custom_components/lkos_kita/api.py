@@ -1007,7 +1007,7 @@ def flatten_calendar_items(raw: Any) -> list[dict[str, Any]]:
 
     def _walk(node: Any) -> None:
         if isinstance(node, dict):
-            if "ItemType" in node or "itemType" in node:
+            if any(isinstance(k, str) and k.lower() == "itemtype" for k in node):
                 collected.append(node)
                 return
             for value in node.values():

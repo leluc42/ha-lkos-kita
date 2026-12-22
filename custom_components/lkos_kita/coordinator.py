@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
+from .common import get_ci
 from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
 from .checkin import earliest_checkin_time, latest_checkout_time
@@ -134,7 +135,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         active_children = self.client.extract_active_children(me_data)
         children: list[dict] = []
         for child in active_children:
-            child_id = child.get("Id") or child.get("id")
+            child_id = get_ci(child, "Id")
             if child_id is None:
                 continue
             children.append(
@@ -219,7 +220,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         active_children = self.client.extract_active_children(me_data) if me_data else []
         state_by_id: dict[int, Any] = {}
         for child in active_children:
-            raw_id = child.get("Id") or child.get("id")
+            raw_id = get_ci(child, "Id")
             if raw_id is not None:
                 state_by_id[int(raw_id)] = self.client.extract_child_state(child)
 

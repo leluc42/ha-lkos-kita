@@ -21,17 +21,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from .common import parse_dt, text
+from .common import get_ci, parse_dt, text
 
 ABSENCE_TYPES = ("Illness", "DayOff")
 
 
 def _is_absence(item: Any) -> bool:
-    return isinstance(item, dict) and item.get("ItemType") == "Absence"
+    return isinstance(item, dict) and get_ci(item, "ItemType") == "Absence"
 
 
 def _item_type(item: dict[str, Any]) -> str | None:
-    value = item.get("AbsenceType") or item.get("absenceType")
+    value = get_ci(item, "AbsenceType")
     return value if value in ABSENCE_TYPES else None
 
 
@@ -46,32 +46,32 @@ def absence_types_in(items: Any) -> list[str]:
 
 
 def _has_recipient(item: dict[str, Any], child_id: int) -> bool:
-    recipients = item.get("Recipients")
+    recipients = get_ci(item, "Recipients")
     if not isinstance(recipients, list):
         return False
     for recipient in recipients:
-        if isinstance(recipient, dict) and text(recipient.get("Id")) == str(child_id):
+        if isinstance(recipient, dict) and text(get_ci(recipient, "Id")) == str(child_id):
             return True
     return False
 
 
 def _covers(entry: dict[str, Any], day) -> bool:
-    first = parse_dt(entry.get("FirstAbsentDay"))
+    first = parse_dt(get_ci(entry, "FirstAbsentDay"))
     if first is None:
         return False
-    last = parse_dt(entry.get("LastAbsentDay")) or first
+    last = parse_dt(get_ci(entry, "LastAbsentDay")) or first
     return first.date() <= day <= last.date()
 
 
 def _match(item: dict[str, Any], entries: list[dict[str, Any]], child_id: int) -> dict[str, Any] | None:
-    item_id = text(item.get("Id"))
+    item_id = text(get_ci(item, "Id"))
     if item_id is not None:
-        by_id = [e for e in entries if text(e.get("Id")) == item_id]
+        by_id = [e for e in entries if text(get_ci(e, "Id")) == item_id]
         if len(by_id) == 1:
             return by_id[0]
         if len(by_id) > 1:
             return None
-    start = parse_dt(item.get("StartDate"))
+    start = parse_dt(get_ci(item, "StartDate"))
     if start is None or not _has_recipient(item, child_id):
         return None
     covering = [e for e in entries if _covers(e, start.date())]
@@ -101,7 +101,7 @@ def merge_absence_details(items: Any, histories: Any, child_id: int) -> Any:
             continue
         merged = dict(item)
         for field in ("Cause", "Comment"):
-            value = text(entry.get(field))
+            value = text(get_ci(entry, field))
             if value is not None and not merged.get(field):
                 merged[field] = value
         out.append(merged)
