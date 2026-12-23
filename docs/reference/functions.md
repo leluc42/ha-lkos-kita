@@ -322,6 +322,24 @@ oder Benutzername); sonst Identifier `entry_id_{child["id"]}` und Name
 `child["name"]` oder die Id als String. Aufrufer: alle Helfer-Entities und
 Buttons.
 
+### `group_device_info(entry_id, username, group, child=None, legacy_child_name=None, legacy_child_id=None)` (seit 0.45.1 Child Device)
+
+Gerät einer Funktionsgruppe je Kind. Identifier `(lkos_kita, "{kind_id}_{gruppe}")`,
+Name `"<Kind> <Gruppe>"`. Rückgabe `ChildDeviceInfo(identifiers, name,
+parent_device_id)` mit der Registry-Id des Kind-Geräts aus `_PARENT_IDS`;
+Fallback `DeviceInfo` mit `via_device` (Hersteller/Modell wie 0.45.0), wenn
+`ChildDeviceInfo` nicht importierbar oder die Eltern-Id unbekannt ist.
+
+### `async_ensure_devices(hass, entry) -> None`
+
+Legt vor dem Plattform-Setup je Kind das Kind-Gerät an (merkt dessen
+`DeviceEntry.id` in `_PARENT_IDS`) und danach die sechs Gruppen-Geräte per
+`async_get_or_create_child`. Vorhandene Geräte aus 0.45.0 (gleiche Identifier)
+werden von HA umgewandelt. Danach entfernt `_drop_via_link()` ein evtl.
+verbliebenes `via_device_id` (idempotent, Fehler nur als Warnung). Ohne
+`ChildDeviceInfo` oder ohne `async_get_or_create_child` im Registry: Fallback
+auf `via_device` mit Warnung im Log.
+
 ### `register_krankmeldung_helper(hass, entry_id, device_identifier, kind, entity) -> None`
 
 Trägt eine Helper-Entity unter `kind` in die Registry ein. Aufrufer:

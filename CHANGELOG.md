@@ -2,6 +2,31 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.45.1] - 2026-12-23
+### Changed
+- **Untergeräte werden echte Child Devices:** Die sechs Gruppen-Geräte je Kind
+  (Abholung, Abwesenheit, Check-in Nachricht, Nachrichten, Tagesbericht, Kita)
+  hängen nicht mehr per `via_device` am Kind-Gerät, sondern als Child Devices
+  (`ChildDeviceInfo`, `parent_device_id` = Geräte-Id des Kind-Geräts, eine Ebene
+  tief, ohne Hersteller/Modell). Identifier und Namen bleiben wie in 0.45.0, HA
+  wandelt die vorhandenen Geräte laut Doku unter gleicher Geräte-Id um;
+  Entity-IDs und unique_ids bleiben unverändert. Das Kind-Gerät wird beim Setup
+  vor den Plattformen angelegt, damit seine Id bekannt ist.
+- Ein nach der Umwandlung verbliebenes `via_device_id` wird beim Setup einmalig
+  entfernt (idempotent; ob HA das selbst tut, steht nicht in der Doku).
+- Ohne `ChildDeviceInfo` (Home Assistant älter als 2026.9) legt die Integration
+  die Untergeräte wie in 0.45.0 per `via_device` an und schreibt eine Warnung
+  ins Log.
+
+### Hinweise
+- Nur gegen Mocks getestet, nicht gegen ein echtes Home Assistant.
+- Laut HA-Doku erben Child Devices den Bereich (Area) des Eltern-Geräts, sofern
+  sie keinen eigenen haben; eigene Bereiche und Labels bleiben bestehen. Der
+  Bereich des Kind-Geräts wird bei einem schon gesetzten Bereich des
+  Untergeräts nicht überschrieben.
+- Rückweg: Version 0.45.0. Bei Problemen die Geräte unter Einstellungen >
+  Geräte & Dienste > Integration > Geräte prüfen (Eltern-Gerät, Untergeräte).
+
 ## [0.45.0] - 2026-12-23
 ### Changed
 - **Untergeräte je Funktionsgruppe:** Die Entities jedes Kindes sind in

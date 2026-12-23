@@ -1,5 +1,6 @@
 """Load custom_components.lkos_kita modules for testing with minimal HA mocks.
 """
+import dataclasses
 import importlib.util
 import sys
 import types
@@ -272,12 +273,26 @@ class DeviceInfo(dict):
         super().__init__(**kwargs)
 
 
+@dataclasses.dataclass
+class ChildDeviceInfo:
+    """Stand-in for homeassistant.helpers.device_registry.ChildDeviceInfo (dataclass)."""
+
+    identifiers: set
+    parent_device_id: str
+    name: str | None = None
+    suggested_area: str | None = None
+
+
 class DeviceEntry:
     """Minimal stand-in for homeassistant.helpers.device_registry.DeviceEntry."""
 
     def __init__(self, identifiers, config_entries=None):
         self.identifiers = identifiers
         self.config_entries = config_entries or set()
+        self.id = None
+        self.name = None
+        self.via_device_id = None
+        self.parent_device_id = None
 
 
 class FakeDeviceRegistry:
@@ -286,27 +301,77 @@ class FakeDeviceRegistry:
     Tests populate ``registry.devices[device_id] = DeviceEntry(...)``
     directly, then set it on the fake hass as ``hass.device_registry =
     FakeDeviceRegistry()`` before calling ``dr.async_get(hass)``.
+    ``clear_via_on_convert`` steuert, ob die Umwandlung in ein Child Device
+    ``via_device_id`` selbst entfernt (in der HA-Doku nicht belegt).
     """
 
-    def __init__(self):
+    def __init__(self, clear_via_on_convert=True):
         self.devices: dict[str, DeviceEntry] = {}
+        self.clear_via_on_convert = clear_via_on_convert
+        self.update_calls: list = []
 
     def async_get(self, device_id):
         return self.devices.get(device_id)
 
+    def async_get_device(self, identifiers=None, connections=None):
+        for dev in self.devices.values():
+            if identifiers and identifiers & dev.identifiers:
+                return dev
+        return None
+
+    def _add(self, identifiers, config_entry_id, name):
+        entry = DeviceEntry(identifiers=set(identifiers), config_entries={config_entry_id})
+        entry.id = f"dev{len(self.devices)}"
+        entry.name = name
+        self.devices[entry.id] = entry
+        return entry
+
     def async_get_or_create(self, config_entry_id=None, identifiers=None, **kwargs):
-        """Record created devices (0.45.0 sub-devices); via_device must exist."""
+        """Record created devices; via_device must exist."""
         via = kwargs.get("via_device")
-        if via is not None and not any(via in d.identifiers for d in self.devices.values()):
-            raise AssertionError(f"via_device {via} not created before child device")
+        via_dev = None
+        if via is not None:
+            via_dev = next((d for d in self.devices.values() if via in d.identifiers), None)
+            if via_dev is None:
+                raise AssertionError(f"via_device {via} not created before child device")
         for dev in self.devices.values():
             if identifiers & dev.identifiers:
+                if dev.parent_device_id is not None:
+                    raise AssertionError("child device registered as main device")
                 return dev
-        entry = DeviceEntry(identifiers=set(identifiers), config_entries={config_entry_id})
-        entry.name = kwargs.get("name")
+        entry = self._add(identifiers, config_entry_id, kwargs.get("name"))
         entry.via_device = via
-        self.devices[f"dev{len(self.devices)}"] = entry
+        entry.via_device_id = via_dev.id if via_dev else None
         return entry
+
+    def async_get_or_create_child(
+        self, *, config_entry_id, identifiers, parent_device_id, name=None, **kwargs
+    ):
+        forbidden = {"via_device", "via_device_id", "connections", "manufacturer", "model"}
+        if forbidden & set(kwargs):
+            raise AssertionError(f"forbidden child fields {forbidden & set(kwargs)}")
+        parent = self.devices.get(parent_device_id)
+        if parent is None:
+            raise AssertionError("parent device not registered")
+        if parent.parent_device_id is not None:
+            raise AssertionError("child of child")
+        for dev in self.devices.values():
+            if identifiers & dev.identifiers:
+                dev.parent_device_id = parent_device_id
+                if self.clear_via_on_convert:
+                    dev.via_device_id = None
+                dev.name = name
+                return dev
+        entry = self._add(identifiers, config_entry_id, name)
+        entry.parent_device_id = parent_device_id
+        return entry
+
+    def async_update_device(self, device_id, **kwargs):
+        self.update_calls.append((device_id, kwargs))
+        dev = self.devices[device_id]
+        for key, value in kwargs.items():
+            setattr(dev, key, value)
+        return dev
 
 
 def _dr_async_get(hass):
@@ -319,6 +384,7 @@ def _dr_async_get(hass):
 
 ha_device_registry_for_init.DeviceEntry = DeviceEntry
 ha_device_registry_for_init.DeviceInfo = DeviceInfo
+ha_device_registry_for_init.ChildDeviceInfo = ChildDeviceInfo
 ha_device_registry_for_init.FakeDeviceRegistry = FakeDeviceRegistry
 ha_device_registry_for_init.async_get = _dr_async_get
 sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry_for_init
@@ -650,3 +716,15 @@ ha_binary_sensor.BinarySensorEntityDescription = BinarySensorEntityDescription
 sys.modules["homeassistant.components.binary_sensor"] = ha_binary_sensor
 
 _binary_sensor = _load("custom_components.lkos_kita.binary_sensor", "binary_sensor.py")
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_parent_ids():
+    """Eltern-Id-Cache (entity._PARENT_IDS) darf nicht zwischen Tests lecken."""
+    entity = sys.modules["custom_components.lkos_kita.entity"]
+    entity._PARENT_IDS.clear()
+    yield
+    entity._PARENT_IDS.clear()

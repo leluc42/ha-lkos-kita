@@ -50,9 +50,14 @@ TWO = [_child(99, "Max Muster"), _child(100, "Mia Muster")]
 ONE = [_child(99, "Max Muster")]
 
 
+_HASS = {}
+
+
 async def _collect(children):
     hass = core_mod.HomeAssistant()
     entry = FakeEntry(FakeCoordinator(children, hass))
+    _HASS["hass"] = hass
+    entity_mod.async_ensure_devices(hass, entry)  # Kind-Geraete zuerst (0.45.1)
     out = []
     for mod in PLATFORM_MODS.values():
         await mod.async_setup_entry(hass, entry, out.extend)
@@ -122,6 +127,14 @@ GROUP_NAMES = {
 }
 
 
+def _parents(entities):
+    """Kind-Geraete aus dem Mock-Registry der Entities (Identifier -> DeviceEntry)."""
+    hass = _HASS["hass"]
+    return {
+        i: d for d in hass.device_registry.devices.values() for _, i in d.identifiers
+    }
+
+
 def _expected_group(unique_id):
     for group, keys in GROUP_KEYS.items():
         if any(unique_id.endswith("_" + k) for k in keys):
@@ -150,6 +163,7 @@ async def test_unique_ids_unchanged(children):
 @pytest.mark.asyncio
 async def test_each_entity_in_expected_group():
     entities = await _collect(TWO)
+    registry_of = _parents(entities)
     for e in entities:
         uid = e._attr_unique_id
         info = e._attr_device_info
@@ -171,11 +185,10 @@ async def test_each_entity_in_expected_group():
             cid, cname, parent = 100, "Mia Muster", "entryA_100"
         else:
             cid, cname, parent = 99, "Max Muster", "entryA"
-        assert info["identifiers"] == {(DOMAIN, f"{cid}_{group}")}, uid
-        assert info["name"] == f"{cname} {GROUP_NAMES[group]}"
-        assert info["via_device"] == (DOMAIN, parent)
-        assert info["manufacturer"] == "Assemble/Nemborn (inoffiziell)"
-        assert info["model"] == "LK Osnabrück Kita"
+        assert info.identifiers == {(DOMAIN, f"{cid}_{group}")}, uid
+        assert info.name == f"{cname} {GROUP_NAMES[group]}"
+        parent_dev = registry_of[parent]
+        assert info.parent_device_id == parent_dev.id
 
 
 @pytest.mark.asyncio
@@ -183,9 +196,11 @@ async def test_identifiers_unique_per_child_and_group():
     entities = await _collect(TWO)
     idents = {}
     for e in entities:
-        (ident,) = tuple(e._attr_device_info["identifiers"])
-        idents.setdefault(ident, e._attr_device_info["name"])
-        assert idents[ident] == e._attr_device_info["name"]
+        di = e._attr_device_info
+        di_ids, di_name = (di["identifiers"], di["name"]) if isinstance(di, dict) else (di.identifiers, di.name)
+        (ident,) = tuple(di_ids)
+        idents.setdefault(ident, di_name)
+        assert idents[ident] == di_name
     group_idents = [i for i in idents if i[1].split("_")[-1] in set(GROUP_NAMES) or i[1].endswith("checkin_nachricht")]
     assert len(group_idents) == 12  # 2 Kinder x 6 Gruppen
     assert len(set(group_idents)) == 12
@@ -194,15 +209,17 @@ async def test_identifiers_unique_per_child_and_group():
 
 
 def test_group_device_info_function():
+    entity_mod._PARENT_IDS[("entryA", "entryA_7")] = "parent7"
+    entity_mod._PARENT_IDS[("entryA", "entryA")] = "parentL"
     info = entity_mod.group_device_info("entryA", "user", "abwesenheit", child={"id": 7, "name": "Zoe"})
-    assert info["identifiers"] == {(DOMAIN, "7_abwesenheit")}
-    assert info["name"] == "Zoe Abwesenheit"
-    assert info["via_device"] == (DOMAIN, "entryA_7")
+    assert info.identifiers == {(DOMAIN, "7_abwesenheit")}
+    assert info.name == "Zoe Abwesenheit"
+    assert info.parent_device_id == "parent7"
     legacy = entity_mod.group_device_info(
         "entryA", "user", "kita", legacy_child_name="Zoe", legacy_child_id=7
     )
-    assert legacy["identifiers"] == {(DOMAIN, "7_kita")}
-    assert legacy["via_device"] == (DOMAIN, "entryA")
+    assert legacy.identifiers == {(DOMAIN, "7_kita")}
+    assert legacy.parent_device_id == "parentL"
 
 
 def _names(rel):
@@ -280,8 +297,9 @@ async def test_friendly_names_have_no_repeated_words():
     entities = await _collect(TWO)
     for e in entities:
         info = e._attr_device_info
-        if (DOMAIN, "entryA_aggregate") in info["identifiers"]:
-            continue
+        if isinstance(info, dict):
+            if (DOMAIN, "entryA_aggregate") in info["identifiers"]:
+                continue
         desc = getattr(e, "entity_description", None)
         name = getattr(desc, "name", None)
         key = getattr(desc, "translation_key", None) or getattr(e, "_attr_translation_key", None)
@@ -291,7 +309,8 @@ async def test_friendly_names_have_no_repeated_words():
             name = names[(platform, key)]
         if not name or name is None:
             continue
-        friendly = f"{info['name']} {name}"
+        info_name = info["name"] if isinstance(info, dict) else info.name
+        friendly = f"{info_name} {name}"
         words = [w.lower() for w in re.split(r"[\s\-]+", friendly)]
         dup = {w for w in words if words.count(w) > 1 and len(w) > 2}
         # Messenger/Nachrichten: "Nachrichten" im Geraet und "letzte Nachricht" ist verschieden

@@ -270,8 +270,14 @@ Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `ent
 | `<Kind> Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
 | `<Kind> Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
 
-Alle Untergeräte haben `via_device` = Kind-Gerät, denselben Hersteller und
-dasselbe Modell und werden beim Setup über das Device-Registry angelegt. Am
+Seit 0.45.1 sind die Untergeräte echte Child Devices (HA-Doku „Child
+devices“, ab Core 2026.9): `parent_device_id` = Registry-Id des Kind-Geräts,
+eine Ebene tief, ohne `via_device`, Hersteller und Modell. Sie werden beim
+Setup über das Device-Registry angelegt (zuerst das Kind-Gerät, dann je
+Gruppe `async_get_or_create_child`); die Identifier bleiben wie in 0.45.0,
+HA wandelt die vorhandenen Geräte dadurch unter gleicher Geräte-Id um.
+Fehlt `ChildDeviceInfo` (ältere HA-Version), legt die Integration sie wie in
+0.45.0 per `via_device` an und schreibt eine Warnung ins Log. Am
 Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`, `daily_messages`,
 `attendance_status` und (nur erstes Kind) `unread_mail`; die Aggregat-Sensoren
 bleiben am Gerät „Alle Kinder (Übersicht)“. Einen „Betreuungsplan“-Sensor gibt

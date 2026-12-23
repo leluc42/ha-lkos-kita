@@ -373,7 +373,7 @@ class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
             device_name = child.get("name") or str(child["id"])
         group = ENTITY_GROUPS.get(description.key)
         if group:
-            # 0.45.0: Untergeraet der Funktionsgruppe (via_device = Kind-Geraet).
+            # Untergeraet der Funktionsgruppe (Child Device, 0.45.1; Fallback via_device).
             self._attr_device_info = group_device_info(
                 entry_id,
                 username,

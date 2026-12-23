@@ -27,11 +27,19 @@ device_identifier)`` key it computes for its own device_info.
 """
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.helpers.device_registry import DeviceInfo, async_get as async_get_device_registry
 
+try:  # HA ab 2026.9: echte Child Devices
+    from homeassistant.helpers.device_registry import ChildDeviceInfo
+except ImportError:  # aeltere HA-Version: Fallback auf via_device (0.45.0)
+    ChildDeviceInfo = None  # type: ignore[assignment,misc]
+
 from .const import DEVICE_GROUP_NAMES, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -39,6 +47,13 @@ if TYPE_CHECKING:
 
 MANUFACTURER = "Assemble/Nemborn (inoffiziell)"
 MODEL = "LK Osnabrück Kita"
+
+
+# (entry_id, Kind-Geraete-Identifier) -> Registry-Id des Kind-Geraets. Wird in
+# async_ensure_devices vor dem Plattform-Setup gefuellt; ChildDeviceInfo
+# verlangt die Registry-Id (DeviceEntry.id) des Elterngeraets, nicht dessen
+# Identifier.
+_PARENT_IDS: dict[tuple[str, str], str] = {}
 
 
 class ChildDeviceContext(NamedTuple):
@@ -99,13 +114,16 @@ def group_device_info(
     legacy_child_name: str | None = None,
     legacy_child_id: int | str | None = None,
 ) -> DeviceInfo:
-    """Untergeraet einer Funktionsgruppe je Kind (0.45.0).
+    """Untergeraet einer Funktionsgruppe je Kind (Child Device, 0.45.1).
 
     Identifier ``(DOMAIN, f"{kind_id}_{gruppe}")`` (Kind-Id statt Entry-Id,
     damit zwei Kinder getrennte Untergeraete bekommen), Name
-    ``"<Kind> <Gruppe>"``, ``via_device`` = bisheriges Kind-Geraet. Ist die
-    Id des Legacy-Kindes unbekannt (nur Alt-Aufrufer/Tests), dient die
-    Entry-Id als Ersatz.
+    ``"<Kind> <Gruppe>"``. Als ``ChildDeviceInfo`` mit ``parent_device_id`` =
+    Registry-Id des Kind-Geraets (aus ``async_ensure_devices``), ohne
+    via_device/Hersteller/Modell. Fallback (``ChildDeviceInfo`` nicht
+    importierbar oder Eltern-Id unbekannt): ``DeviceInfo`` mit ``via_device``
+    wie in 0.45.0. Ist die Id des Legacy-Kindes unbekannt (nur
+    Alt-Aufrufer/Tests), dient die Entry-Id als Ersatz.
     """
     if child is None:
         parent_identifier = entry_id
@@ -115,9 +133,14 @@ def group_device_info(
         parent_identifier = f"{entry_id}_{child['id']}"
         child_name = child.get("name") or str(child["id"])
         child_key = child["id"]
+    identifiers = {(DOMAIN, f"{child_key}_{group}")}
+    name = f"{child_name} {DEVICE_GROUP_NAMES[group]}"
+    parent_id = _PARENT_IDS.get((entry_id, parent_identifier))
+    if ChildDeviceInfo is not None and parent_id:
+        return ChildDeviceInfo(identifiers=identifiers, name=name, parent_device_id=parent_id)
     return DeviceInfo(
-        identifiers={(DOMAIN, f"{child_key}_{group}")},
-        name=f"{child_name} {DEVICE_GROUP_NAMES[group]}",
+        identifiers=identifiers,
+        name=name,
         manufacturer=MANUFACTURER,
         model=MODEL,
         via_device=(DOMAIN, parent_identifier),
@@ -129,18 +152,56 @@ def all_group_identifiers(children: list[dict[str, Any]]) -> set[str]:
     return {f"{child['id']}_{group}" for child in children for group in DEVICE_GROUP_NAMES}
 
 
+def _info_kwargs(info: Any) -> dict[str, Any]:
+    """DeviceInfo (Dict oder Dataclass ab HA 2026.11) als Keyword-Argumente."""
+    as_dict = getattr(info, "as_dict", None)
+    return dict(as_dict() if callable(as_dict) else info)
+
+
+def _drop_via_link(registry: Any, device: Any) -> None:
+    """Migration aus 0.45.0: ein Child Device darf kein via_device_id tragen.
+
+    Die HA-Doku nennt nur, dass die Umwandlung ueber gleiche Identifier die
+    Geraete-Id erhaelt; dass dabei ``via_device_id`` entfernt wird, steht dort
+    nicht. Bleibt der Link bestehen, wird er hier entfernt (idempotent:
+    ohne Link passiert nichts). Fehler brechen das Setup nicht ab.
+    """
+    if not getattr(device, "via_device_id", None):
+        return
+    try:
+        registry.async_update_device(device.id, via_device_id=None)
+    except Exception as err:  # noqa: BLE001 - nie das Setup blockieren
+        _LOGGER.warning(
+            "via_device_id des Untergeraets %s konnte nicht entfernt werden: %s",
+            sorted(device.identifiers),
+            err,
+        )
+
+
 def async_ensure_devices(hass: "HomeAssistant", entry: Any) -> None:
     """Kind-Geraete und Untergeraete im Device-Registry anlegen (vor den Plattformen).
 
-    ``via_device`` verlangt, dass das Kind-Geraet existiert, bevor eine
-    Entity des Untergeraets hinzugefuegt wird; deshalb zuerst Kind, dann
-    Gruppen. Ohne aufgeloeste Kinder passiert nichts.
+    Ein Child Device verlangt die Registry-Id des bereits registrierten
+    Kind-Geraets; deshalb zuerst Kind (Id wird gemerkt), dann Gruppen.
+    Gleiche Identifier wie in 0.45.0: HA wandelt vorhandene Geraete in
+    Child Devices um und behaelt deren Id. Ohne aufgeloeste Kinder passiert
+    nichts.
     """
     children = entry.runtime_data.children if entry.runtime_data else []
     if not children:
         return
     registry = async_get_device_registry(hass)
     username = entry.data.get("username", "")
+    for key in [k for k in _PARENT_IDS if k[0] == entry.entry_id]:
+        del _PARENT_IDS[key]
+    use_child = ChildDeviceInfo is not None and callable(
+        getattr(registry, "async_get_or_create_child", None)
+    )
+    if not use_child:
+        _LOGGER.warning(
+            "ChildDeviceInfo/async_get_or_create_child nicht verfuegbar (aeltere "
+            "Home-Assistant-Version): Untergeraete werden wie in 0.45.0 per via_device angelegt"
+        )
     for idx, child in enumerate(children):
         kwargs: dict[str, Any] = (
             {"legacy_child_name": child.get("name"), "legacy_child_id": child.get("id")}
@@ -149,10 +210,23 @@ def async_ensure_devices(hass: "HomeAssistant", entry: Any) -> None:
         )
         sub = None if idx == 0 else child
         ctx = resolve_child_device_context(entry.entry_id, username, sub, kwargs.get("legacy_child_name"))
-        registry.async_get_or_create(config_entry_id=entry.entry_id, **ctx.device_info)
+        parent = registry.async_get_or_create(
+            config_entry_id=entry.entry_id, **_info_kwargs(ctx.device_info)
+        )
+        if use_child:
+            _PARENT_IDS[(entry.entry_id, ctx.device_identifier)] = parent.id
         for group in DEVICE_GROUP_NAMES:
             info = group_device_info(entry.entry_id, username, group, child=sub, **kwargs)
-            registry.async_get_or_create(config_entry_id=entry.entry_id, **info)
+            if use_child and ChildDeviceInfo is not None and isinstance(info, ChildDeviceInfo):
+                device = registry.async_get_or_create_child(
+                    config_entry_id=entry.entry_id,
+                    identifiers=info.identifiers,
+                    name=info.name,
+                    parent_device_id=info.parent_device_id,
+                )
+                _drop_via_link(registry, device)
+            else:
+                registry.async_get_or_create(config_entry_id=entry.entry_id, **_info_kwargs(info))
 
 
 # --- Krankmeldung helper-entity registry (button.py reads this) ---
