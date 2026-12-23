@@ -185,5 +185,97 @@
     "checkin_message_helpers_missing": {
       "message": "Check-in message helper entities are missing (not loaded yet?): {missing}"
     }
+  },
+  "selector": {
+    "absence_type": {
+      "options": {
+        "Illness": "Illness",
+        "DayOff": "Day off"
+      }
+    }
+  },
+  "services": {
+    "krankmeldung_dry_run": {
+      "name": "Report absence (dry run, nothing is sent)",
+      "description": "Experimental: builds the request for an absence (illness or day off) and only shows it as a notification. Nothing is sent to the Kita API.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child or one of its sub-devices (e.g. Pickup, Absence)."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Illness or day off."
+        },
+        "first_absent_day": {
+          "name": "From",
+          "description": "First day of absence; defaults to today."
+        },
+        "last_absent_day": {
+          "name": "Until",
+          "description": "Last day of absence, not before From; defaults to From."
+        },
+        "cause": {
+          "name": "Reason",
+          "description": "Only needed for illness (one of the 16 reasons); ignored for a day off."
+        },
+        "comment": {
+          "name": "Comment",
+          "description": "Optional free text for the Kita."
+        }
+      }
+    },
+    "abholung_dry_run": {
+      "name": "Report pickup (dry run, nothing is sent)",
+      "description": "Experimental: builds the request for a deviating pickup on one day and only shows it as a notification. Nothing is sent to the Kita API.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child or one of its sub-devices (e.g. Pickup, Absence)."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Day of the pickup (today up to 60 days ahead); defaults to today."
+        },
+        "person": {
+          "name": "Pickup person",
+          "description": "Name from the pickup person list (sensor Abholpersonen Namen). Either pickup person or free text."
+        },
+        "alternate": {
+          "name": "Free text",
+          "description": "Only if someone not on the list picks up the child."
+        },
+        "arrive": {
+          "name": "Drop-off time",
+          "description": "Time the child is brought (optional)."
+        },
+        "leave": {
+          "name": "Pickup time",
+          "description": "Pickup time, not before the drop-off time (optional)."
+        },
+        "comment": {
+          "name": "Comment",
+          "description": "Optional free text for the Kita."
+        }
+      }
+    },
+    "send_checkin_message": {
+      "name": "Check-in message (dry run, nothing is sent)",
+      "description": "Experimental: builds the request for a check-in message to the Kita and only shows it as a notification. Nothing is sent.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child or one of its sub-devices (e.g. Pickup, Absence)."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Day of the message (today or later); defaults to today."
+        },
+        "message": {
+          "name": "Text",
+          "description": "Message text (not empty, at most 500 characters)."
+        }
+      }
+    }
   }
 }

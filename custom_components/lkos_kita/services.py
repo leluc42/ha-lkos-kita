@@ -76,8 +76,9 @@ SERVICE_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_DEVICE_ID): str,
         vol.Optional(ATTR_TYPE, default="Illness"): vol.In(ABSENCE_TYPES),
-        vol.Required(ATTR_FIRST_ABSENT_DAY): str,
-        vol.Required(ATTR_LAST_ABSENT_DAY): str,
+        # 0.46.0: optional (Formular-Standard Von = heute, Bis = Von).
+        vol.Optional(ATTR_FIRST_ABSENT_DAY): vol.Any(None, str),
+        vol.Optional(ATTR_LAST_ABSENT_DAY): vol.Any(None, str),
         vol.Optional(ATTR_COMMENT): str,
         vol.Optional(ATTR_CAUSE): str,
     }
@@ -438,15 +439,17 @@ async def _async_handle_krankmeldung_dry_run(call: "ServiceCall") -> None:
     hass = call.hass
     data = call.data
 
+    raw_first = data.get(ATTR_FIRST_ABSENT_DAY)
     try:
-        first_day = date.fromisoformat(data[ATTR_FIRST_ABSENT_DAY])
-    except (KeyError, ValueError) as err:
+        first_day = date.fromisoformat(raw_first) if raw_first else _today()
+    except ValueError as err:
         raise ServiceValidationError(
             f"Ungültiges first_absent_day (erwartet YYYY-MM-DD): {err}"
         ) from err
+    raw_last = data.get(ATTR_LAST_ABSENT_DAY)
     try:
-        last_day = date.fromisoformat(data[ATTR_LAST_ABSENT_DAY])
-    except (KeyError, ValueError) as err:
+        last_day = date.fromisoformat(raw_last) if raw_last else first_day
+    except ValueError as err:
         raise ServiceValidationError(
             f"Ungültiges last_absent_day (erwartet YYYY-MM-DD): {err}"
         ) from err
@@ -504,7 +507,7 @@ ATTR_LEAVE = "leave"
 ABHOLUNG_SERVICE_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_DEVICE_ID): str,
-        vol.Required(ATTR_DATE): str,
+        vol.Optional(ATTR_DATE): vol.Any(None, str),  # 0.46.0: ohne Angabe heute
         vol.Optional(ATTR_PERSON): vol.Any(None, str),
         vol.Optional(ATTR_ALTERNATE): vol.Any(None, str),
         vol.Optional(ATTR_COMMENT): vol.Any(None, str),
@@ -513,7 +516,8 @@ ABHOLUNG_SERVICE_SCHEMA = vol.Schema(
     }
 )
 
-_TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+# HH:MM (Text/Entities) oder HH:MM:SS (time-Selector des Formulars, 0.46.0).
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$")
 
 
 def _today() -> date:
@@ -534,7 +538,7 @@ def _parse_hhmm(value: str | None, label: str) -> str | None:
         raise ServiceValidationError(
             f"{label} muss leer sein oder im Format HH:MM stehen (z.B. 07:45)."
         )
-    return value
+    return value[:5]
 
 
 def _build_abholung_payload(
@@ -711,9 +715,10 @@ async def async_abholung_dry_run_for_identifier(
 
 async def _async_handle_abholung_dry_run(call: "ServiceCall") -> None:
     data = call.data
+    raw_day = data.get(ATTR_DATE)
     try:
-        day = date.fromisoformat(data[ATTR_DATE])
-    except (KeyError, ValueError) as err:
+        day = date.fromisoformat(raw_day) if raw_day else _today()
+    except ValueError as err:
         raise ServiceValidationError(
             f"Ungültiges date (erwartet YYYY-MM-DD): {err}"
         ) from err

@@ -172,12 +172,17 @@ Bereitet `POST /users/{childId}/absence` vor.
 
 | Feld | Pflicht | Typ | Standard | Bedeutung/Regeln |
 |---|---|---|---|---|
-| `device_id` | ja | `str` | – | Gerät des Kindes |
-| `type` | nein | `Illness` \| `DayOff` (`vol.In`) | `Illness` | Abwesenheitstyp (der Button-Helfer startet dagegen mit `DayOff`) |
-| `first_absent_day` | ja | `str` `YYYY-MM-DD` | – | muss ISO-Datum sein; nicht mehr als 7 Tage vor heute (`dt_util.now().date()`) |
-| `last_absent_day` | ja | `str` `YYYY-MM-DD` | – | nicht vor `first_absent_day` |
-| `comment` | nein | `str` | – | Freitext, leer wird zu `null` |
-| `cause` | nein | `str` | – | bei `type = Illness` Pflicht (nicht leer); der Wert muss einer der 16 deutschen Dropdown-Werte sein (sonst `ServiceValidationError`); im Body steht der englische App-Wert (`KRANKMELDUNG_CAUSE_API`); bei `DayOff` wird er verworfen (`Cause` fehlt im Body) |
+| `device_id` | ja | `str` | – | Gerät des Kindes (Kind-Gerät oder Untergerät) |
+| `type` | nein | `Illness` \| `DayOff` (`vol.In`); Formular-Auswahl „Krankheit“/„Frei“ (`translation_key: absence_type`) | `Illness` | Abwesenheitstyp (der Button-Helfer startet dagegen mit `DayOff`) |
+| `first_absent_day` | nein (seit 0.46.0) | `str` `YYYY-MM-DD` | heute | muss ISO-Datum sein; nicht mehr als 7 Tage vor heute (`dt_util.now().date()`) |
+| `last_absent_day` | nein (seit 0.46.0) | `str` `YYYY-MM-DD` | = `first_absent_day` | nicht vor `first_absent_day` |
+| `cause` | nein | `str`; Formular-Auswahl der 16 deutschen Gründe | – | bei `type = Illness` Pflicht (nicht leer); der Wert muss einer der 16 deutschen Dropdown-Werte sein (sonst `ServiceValidationError`); im Body steht der englische App-Wert (`KRANKMELDUNG_CAUSE_API`); bei `DayOff` wird er verworfen (`Cause` fehlt im Body) |
+| `comment` | nein | `str` (mehrzeilig) | – | Freitext, leer wird zu `""` |
+
+Feldreihenfolge in `services.yaml` = Tabellenreihenfolge (Eingabe-Reihenfolge,
+seit 0.46.0). Namen und Beschreibungen aller Felder stehen im Abschnitt
+`services` von `strings.json`/`translations/*.json`, die Typ-Labels unter
+`selector.absence_type`.
 
 Fehlertexte sind deutsch (`ServiceValidationError`), z. B. „Abwesend bis darf
 nicht vor Abwesend von liegen.“ und „Bei Krankheit muss ein Grund
@@ -217,13 +222,13 @@ live bestätigt, siehe [api.md](api.md#43-schreibende-aufrufe-nur-dry-run)).
 
 | Feld | Pflicht | Typ | Bedeutung/Regeln |
 |---|---|---|---|
-| `device_id` | ja | `str` | Gerät des Kindes |
-| `date` | ja | `str` `YYYY-MM-DD` | nicht vor heute und höchstens 60 Tage voraus (`dt_util.now().date()`, HA-Zeit) |
-| `person` | nein | `str` oder `null` | Name aus der Abholpersonen-Liste; muss im Coordinator-Cache stehen, sonst Fehler; `keine Auswahl` zählt als leer |
+| `device_id` | ja | `str` | Gerät des Kindes (Kind-Gerät oder Untergerät) |
+| `date` | nein (seit 0.46.0) | `str` `YYYY-MM-DD` | ohne Angabe heute; nicht vor heute und höchstens 60 Tage voraus (`dt_util.now().date()`, HA-Zeit) |
+| `person` | nein | `str` oder `null` | Name aus der Abholpersonen-Liste (Textfeld, ein Formular-Selektor kann die Liste nicht dynamisch anbieten); muss im Coordinator-Cache stehen, sonst Fehler; `keine Auswahl` zählt als leer |
 | `alternate` | nein | `str` oder `null` | abweichende Person als Freitext |
-| `comment` | nein | `str` oder `null` | Kommentar |
-| `arrive` | nein | `str` oder `null` | `HH:MM` oder leer |
-| `leave` | nein | `str` oder `null` | `HH:MM` oder leer, nicht vor `arrive` |
+| `arrive` | nein | `str` oder `null`; Formular: time-Selector | `HH:MM` oder `HH:MM:SS` (Sekunden werden verworfen) oder leer |
+| `leave` | nein | `str` oder `null`; Formular: time-Selector | wie `arrive`, nicht vor `arrive` |
+| `comment` | nein | `str` oder `null` (mehrzeilig) | Kommentar |
 
 Regeln: Es muss genau eines von `person` und `alternate` gesetzt sein (weder
 beides noch keines). Leere oder nur aus Leerzeichen bestehende Werte zählen
@@ -247,9 +252,9 @@ Bereitet `POST /users/{childId}/dailymessages` vor (Body `{Message, UserId, Date
 
 | Feld | Pflicht | Typ | Bedeutung/Regeln |
 |---|---|---|---|
-| `device_id` | ja | `str` | Gerät des Kindes |
-| `message` | ja | `str` | nicht leer, höchstens 500 Zeichen (Schutzgrenze der Integration, kein App-Limit) |
+| `device_id` | ja | `str` | Gerät des Kindes (Kind-Gerät oder Untergerät) |
 | `date` | nein | `str` `YYYY-MM-DD` | nicht vor heute (`dt_util.now().date()`); ohne Angabe heute |
+| `message` | ja | `str` (mehrzeilig, Formular-Name „Text“) | nicht leer, höchstens 500 Zeichen (Schutzgrenze der Integration, kein App-Limit) |
 
 Fehler sind übersetzte `ServiceValidationError` (`checkin_message_empty`,
 `checkin_message_too_long`, `checkin_message_date_past`, `checkin_message_date_invalid`,

@@ -358,9 +358,24 @@ bei normalen Lesezugriffen) und JSON-Body — und zeigt ihn nur als
 Service **absichtlich nicht vorhanden**, nicht nur auskommentiert — es gibt
 aktuell schlicht keinen Code-Pfad, der einen echten Request losschickt.
 
-**Felder:** `device_id` (Kind-Auswahl über einen Geräte-Selektor dieser
-Integration), `type` (`Illness`/`DayOff`), `first_absent_day`,
-`last_absent_day` (beide Datumsfelder), optional `comment`, `cause`.
+**Felder (Formular-Reihenfolge seit 0.46.0):** **Kind** (`device_id`,
+Kind-Gerät oder eines seiner Untergeräte), **Typ** (`type`, Auswahl
+Krankheit/Frei, im Body `Illness`/`DayOff`), **Von** (`first_absent_day`,
+ohne Angabe heute), **Bis** (`last_absent_day`, ohne Angabe gleich Von),
+**Grund** (`cause`, Auswahl der 16 deutschen Gründe, nur bei Krankheit) und
+**Kommentar** (`comment`, mehrzeilig).
+
+### Aktions-Formulare (seit 0.46.0)
+
+Die drei Dry-Run-Aktionen (Abwesenheit, Abholung, Check-in Nachricht) zeigen
+ihre Felder unter **Entwicklerwerkzeuge → Aktionen** und im Skript-Editor in
+der Reihenfolge, in der man sie ausfüllt, mit deutschen Namen und
+Beschreibungen (aus `translations/de.json`). Datumsfelder starten ohne Angabe
+mit heute, Bring- und Abholzeit nutzen eine Uhrzeit-Auswahl (`HH:MM:SS` wird
+auf `HH:MM` gekürzt). Alte Aufrufe mit den bisherigen Feldnamen funktionieren
+unverändert. Die Abholperson bleibt ein Textfeld: ein Formular-Selektor kann
+die Liste der Abholpersonen nicht dynamisch anbieten (Namen siehe Sensor
+**Abholpersonen Namen**).
 
 **Struktur-Probe (seit 0.44.0):** Die Integration ruft lesend `GET /AbsenceList`
 (neues Abwesenheitssystem der App, nicht live bestätigt) höchstens alle 6 Stunden
@@ -463,7 +478,9 @@ Geprüft wird (Button und Service gleich): Datum heute bis 60 Tage voraus,
 genau eines von Abholperson/Freitext, Zeiten leer oder `HH:MM`, Abholzeit nicht
 vor Bringzeit. Nach Erfolg setzen sich alle Helfer zurück, bei einem Fehler
 bleiben die Eingaben erhalten. Ist die Abholpersonen-Liste nicht abrufbar,
-funktioniert weiterhin der Freitext.
+funktioniert weiterhin der Freitext. Der Service fragt die Felder in der
+Reihenfolge Kind, Datum (ohne Angabe heute), Abholperson, Freitext, Bringzeit,
+Abholzeit, Kommentar ab.
 
 **Bringzeit-Vorbelegung:** **Bringzeit** wird mit der heutigen
 Eincheckzeit des Kindes vorbelegt, solange du nichts eingetragen hast. Der Wert
@@ -499,8 +516,8 @@ Abholung nötig. Details: `docs/recon/lkos-kita-pickup-sick-details-recon.md`.
 
 Die „Check-in Nachricht“ der App ist die Tagesmitteilung an die Kita
 (`/users/{childId}/dailymessages`). Seit Version 0.43.0 lässt sie sich
-vorbereiten: Der Service `lkos_kita.send_checkin_message` (Felder `device_id`,
-`message`, optional `date`) und der Button **Melden** bauen
+vorbereiten: Der Service `lkos_kita.send_checkin_message` (Felder **Kind** `device_id`,
+**Datum** `date` (optional, ohne Angabe heute), **Text** `message`) und der Button **Melden** bauen
 den Request `POST /users/{childId}/dailymessages` mit `{Message, UserId, Date}`
 und zeigen ihn nur in einer `persistent_notification` („DRY RUN, nichts
 gesendet“) an. Es gibt keinen Code-Pfad, der etwas sendet.

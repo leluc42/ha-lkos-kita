@@ -2,6 +2,29 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.46.0] - 2026-12-23
+### Changed
+- **Aktions-Formulare in Eingabe-Reihenfolge:** Die Dry-Run-Aktionen fragen
+  ihre Felder in der Reihenfolge ab, in der man sie ausfüllt:
+  - Abholung: Kind, Datum, Abholperson, Freitext, Bringzeit, Abholzeit, Kommentar.
+  - Abwesenheit: Kind, Typ, Von, Bis, Grund, Kommentar.
+  - Check-in Nachricht: Kind, Datum, Text.
+- Alle Felder haben deutsche Namen und Beschreibungen (Abschnitt `services` in
+  `strings.json`/`de.json`, englisch in `en.json`).
+- Passende Auswahlen: Bring- und Abholzeit als Uhrzeit-Auswahl, Typ als
+  Auswahl „Krankheit“/„Frei“ (im Body weiter `Illness`/`DayOff`), Grund als
+  Auswahl der 16 deutschen Gründe, Kommentar und Text mehrzeilig.
+- Standardwerte: Abholung-Datum und Von sind optional (ohne Angabe heute),
+  Bis ist optional (ohne Angabe gleich Von).
+
+### Hinweise
+- Kompatibel: Service-Namen und Feldnamen bleiben, alte Aufrufe funktionieren
+  weiter. Bring-/Abholzeit nehmen zusätzlich `HH:MM:SS` (Format des
+  Uhrzeit-Selektors), die Sekunden werden verworfen.
+- Die Abholperson bleibt ein Textfeld: ein Formular-Selektor kann die Liste
+  der Abholpersonen nicht dynamisch anbieten.
+- Weiterhin nur Dry-Run, nichts wird gesendet.
+
 ## [0.45.1] - 2026-12-23
 ### Changed
 - **Untergeräte werden echte Child Devices:** Die sechs Gruppen-Geräte je Kind

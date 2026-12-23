@@ -185,5 +185,97 @@
     "checkin_message_helpers_missing": {
       "message": "Check-in-Nachricht-Helfer-Entities fehlen (noch nicht geladen?): {missing}"
     }
+  },
+  "selector": {
+    "absence_type": {
+      "options": {
+        "Illness": "Krankheit",
+        "DayOff": "Frei"
+      }
+    }
+  },
+  "services": {
+    "krankmeldung_dry_run": {
+      "name": "Abwesenheit melden (Dry-Run, nichts wird gesendet)",
+      "description": "Experimentell: baut den Request für eine Abwesenheit (Krankheit oder Frei) und zeigt ihn nur als Benachrichtigung an. Es wird nichts an die Kita-API gesendet.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind oder eines seiner Untergeräte (z.B. Abholung, Abwesenheit)."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Krankheit oder Frei."
+        },
+        "first_absent_day": {
+          "name": "Von",
+          "description": "Erster Abwesenheitstag; ohne Angabe heute."
+        },
+        "last_absent_day": {
+          "name": "Bis",
+          "description": "Letzter Abwesenheitstag, nicht vor Von; ohne Angabe gleich Von."
+        },
+        "cause": {
+          "name": "Grund",
+          "description": "Nur bei Krankheit nötig (einer der 16 Gründe); bei Frei wird er ignoriert."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Optionaler Freitext an die Kita."
+        }
+      }
+    },
+    "abholung_dry_run": {
+      "name": "Abholung melden (Dry-Run, nichts wird gesendet)",
+      "description": "Experimentell: baut den Request für eine abweichende Abholung an einem Tag und zeigt ihn nur als Benachrichtigung an. Es wird nichts an die Kita-API gesendet.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind oder eines seiner Untergeräte (z.B. Abholung, Abwesenheit)."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Tag der Abholung (heute bis höchstens 60 Tage voraus); ohne Angabe heute."
+        },
+        "person": {
+          "name": "Abholperson",
+          "description": "Name aus der Abholpersonen-Liste (Sensor Abholpersonen Namen). Entweder Abholperson oder Freitext."
+        },
+        "alternate": {
+          "name": "Freitext",
+          "description": "Nur wenn eine andere Person abholt, die nicht in der Liste steht."
+        },
+        "arrive": {
+          "name": "Bringzeit",
+          "description": "Uhrzeit, zu der das Kind gebracht wird (optional)."
+        },
+        "leave": {
+          "name": "Abholzeit",
+          "description": "Uhrzeit der Abholung, nicht vor der Bringzeit (optional)."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Optionaler Freitext an die Kita."
+        }
+      }
+    },
+    "send_checkin_message": {
+      "name": "Check-in Nachricht (Dry-Run, nichts wird gesendet)",
+      "description": "Experimentell: baut den Request für eine Check-in Nachricht an die Kita und zeigt ihn nur als Benachrichtigung an. Es wird nichts gesendet.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind oder eines seiner Untergeräte (z.B. Abholung, Abwesenheit)."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Tag der Nachricht (heute oder später); ohne Angabe heute."
+        },
+        "message": {
+          "name": "Text",
+          "description": "Text der Nachricht (nicht leer, höchstens 500 Zeichen)."
+        }
+      }
+    }
   }
 }

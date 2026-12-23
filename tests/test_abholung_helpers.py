@@ -276,7 +276,7 @@ class TestValidation:
         with pytest.raises(ServiceValidationError, match="Liste"):
             await _dry(hass, person="Niemand", alternate=None)
 
-    @pytest.mark.parametrize("value", ["8:00", "24:00", "12:60", "abc", "08:0", "08:00:00"])
+    @pytest.mark.parametrize("value", ["8:00", "24:00", "12:60", "abc", "08:0", "08:00:60", "08:00:0"])
     async def test_bad_times_rejected(self, value):
         hass, _c, _co = _setup()
         with pytest.raises(ServiceValidationError, match="HH:MM"):
@@ -284,7 +284,7 @@ class TestValidation:
         with pytest.raises(ServiceValidationError, match="HH:MM"):
             await _dry(hass, leave=value)
 
-    @pytest.mark.parametrize("value", ["00:00", "23:59", "07:30", ""])
+    @pytest.mark.parametrize("value", ["00:00", "23:59", "07:30", "", "08:00:00"])
     async def test_good_times_accepted(self, value):
         hass, _c, _co = _setup()
         await _dry(hass, arrive=value)

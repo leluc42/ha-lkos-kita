@@ -1,142 +1,153 @@
+# Feldreihenfolge = Eingabe-Reihenfolge (0.46.0). Anzeigenamen und
+# Beschreibungen kommen aus dem services-Abschnitt von strings.json /
+# translations/*.json; die Texte hier sind nur der Fallback.
 krankmeldung_dry_run:
-  name: Krankmeldung (Dry-Run, nichts wird gesendet)
+  name: Abwesenheit melden (Dry-Run, nichts wird gesendet)
   description: >-
-    EXPERIMENTELL / DRY-RUN-ONLY: Baut den vollständigen Request für eine
-    neue Krankmeldung (POST /users/{UserId}/absence, AbsenceData-DTO) und
-    zeigt ihn nur als Benachrichtigung an. Es wird KEIN echter HTTP-Request
-    an die echte LKOS-Kita-API gesendet - siehe README, Abschnitt
-    "Experimentelle Krankmeldung (Dry-Run)".
+    EXPERIMENTELL / DRY-RUN-ONLY: Baut den Request für eine Abwesenheit
+    (POST /users/{UserId}/absence) und zeigt ihn nur als Benachrichtigung an.
+    Es wird nichts gesendet.
   fields:
     device_id:
       name: Kind
-      description: >-
-        Das Kind (bzw. dessen Gerät in Home Assistant), für das die
-        Krankmeldung vorbereitet werden soll.
+      description: Das Kind oder eines seiner Untergeräte (z.B. Abwesenheit).
       required: true
       selector:
         device:
           integration: lkos_kita
     type:
       name: Typ
-      description: >-
-        "Illness" für eine Krankmeldung, "DayOff" für Urlaub/sonstige
-        Abwesenheit (laut Recon derselbe Endpunkt/dasselbe DTO).
+      description: Krankheit oder Frei.
       required: false
       default: Illness
       selector:
         select:
+          translation_key: absence_type
           options:
             - Illness
             - DayOff
     first_absent_day:
-      name: Erster Abwesenheitstag
-      description: AbsenceData.FirstAbsentDay
-      required: true
+      name: Von
+      description: Erster Abwesenheitstag; ohne Angabe heute.
+      required: false
       selector:
         date:
     last_absent_day:
-      name: Letzter Abwesenheitstag
-      description: AbsenceData.LastAbsentDay
-      required: true
+      name: Bis
+      description: Letzter Abwesenheitstag (nicht vor Von); ohne Angabe gleich Von.
+      required: false
       selector:
         date:
-    comment:
-      name: Kommentar (optional)
-      description: AbsenceData.Comment - Freitext.
-      required: false
-      selector:
-        text:
     cause:
-      name: Grund (optional)
-      description: >-
-        Krankheitsart, eine der 16 deutschen Optionen (z.B. Erkältung);
-        im Body steht der englische App-Wert (z.B. Common cold).
+      name: Grund
+      description: Nur bei Krankheit nötig; bei Frei wird er ignoriert.
+      required: false
+      selector:
+        select:
+          options:
+            - "Durchfall"
+            - "Erbrechen"
+            - "Durchfall + Erbrechen"
+            - "Eiterflechte"
+            - "Erkältung"
+            - "Mittelohrentzündung"
+            - "Asthmatische Bronchitis"
+            - "Lungenentzündung"
+            - "Asthma"
+            - "Halsentzündung"
+            - "Fieber, unbekannte Ursache"
+            - "Grippe"
+            - "Windpocken"
+            - "Sonstiges"
+            - "Covid-19 Quarantäne"
+            - "Augenentzündung"
+    comment:
+      name: Kommentar
+      description: Optionaler Freitext an die Kita.
       required: false
       selector:
         text:
+          multiline: true
 
 abholung_dry_run:
-  name: Abholung (Dry-Run, nichts wird gesendet)
+  name: Abholung melden (Dry-Run, nichts wird gesendet)
   description: >-
     EXPERIMENTELL / DRY-RUN-ONLY: Baut den Request für eine abweichende
-    Abholung an einem einzelnen Tag (POST /users/{UserId}/schedule/overrides,
-    Alt-API-Form) und zeigt ihn nur als Benachrichtigung an. Es wird KEIN
-    echter HTTP-Request gesendet. Nicht live bestätigt: Der Body ist aus der
-    App-Analyse abgeleitet, die aktuelle App nutzt ein Server-Formular - siehe
-    README, Abschnitt "Experimentelle abweichende Abholung (Dry-Run)".
+    Abholung an einem Tag (POST /users/{UserId}/schedule/overrides,
+    Alt-API-Form) und zeigt ihn nur als Benachrichtigung an. Es wird nichts
+    gesendet.
   fields:
     device_id:
       name: Kind
-      description: Das Kind (bzw. dessen Gerät), für das die Abholung vorbereitet wird.
+      description: Das Kind oder eines seiner Untergeräte (z.B. Abholung).
       required: true
       selector:
         device:
           integration: lkos_kita
     date:
       name: Datum
-      description: Tag der abweichenden Abholung (heute bis höchstens 60 Tage voraus).
-      required: true
+      description: Tag der Abholung (heute bis höchstens 60 Tage voraus); ohne Angabe heute.
+      required: false
       selector:
         date:
     person:
-      name: Abholperson (optional)
+      name: Abholperson
       description: >-
-        Name aus der Abholpersonen-Liste (siehe Sensor Abholpersonen).
-        Entweder Abholperson oder Freitext, nicht beides.
+        Name aus der Abholpersonen-Liste (siehe Sensor Abholpersonen Namen).
+        Entweder Abholperson oder Freitext.
       required: false
       selector:
         text:
     alternate:
-      name: Freitext (optional)
-      description: Abweichende Person als Freitext (Alternate).
-      required: false
-      selector:
-        text:
-    comment:
-      name: Kommentar (optional)
-      description: Freitext-Kommentar.
+      name: Freitext
+      description: Nur wenn eine andere Person abholt, die nicht in der Liste steht.
       required: false
       selector:
         text:
     arrive:
-      name: Bringzeit (optional)
-      description: Uhrzeit im Format HH:MM, leer erlaubt.
+      name: Bringzeit
+      description: Uhrzeit, zu der das Kind gebracht wird (optional).
       required: false
       selector:
-        text:
+        time:
     leave:
-      name: Abholzeit (optional)
-      description: Uhrzeit im Format HH:MM (nicht vor der Bringzeit), leer erlaubt.
+      name: Abholzeit
+      description: Uhrzeit der Abholung, nicht vor der Bringzeit (optional).
+      required: false
+      selector:
+        time:
+    comment:
+      name: Kommentar
+      description: Optionaler Freitext an die Kita.
       required: false
       selector:
         text:
+          multiline: true
 
 send_checkin_message:
   name: Check-in Nachricht (Dry-Run, nichts wird gesendet)
   description: >-
-    EXPERIMENTELL / DRY-RUN-ONLY: Baut den Request für eine Check-in Nachricht
-    (Tagesmitteilung an die Kita, POST /users/{UserId}/dailymessages mit
-    {Message, UserId, date}) und zeigt ihn nur als Benachrichtigung an. Es wird
-    NICHTS gesendet. Nicht live bestätigt: Der Body ist aus der App-Analyse
-    abgeleitet, das Datumsformat ist offen.
+    EXPERIMENTELL / DRY-RUN-ONLY: Baut den Request für eine Check-in
+    Nachricht (POST /users/{UserId}/dailymessages) und zeigt ihn nur als
+    Benachrichtigung an. Es wird nichts gesendet.
   fields:
     device_id:
       name: Kind
-      description: Das Kind (bzw. dessen Gerät), für das die Nachricht vorbereitet wird.
+      description: Das Kind oder eines seiner Untergeräte (z.B. Check-in Nachricht).
       required: true
       selector:
         device:
           integration: lkos_kita
-    message:
-      name: Nachricht
-      description: Text der Check-in Nachricht (nicht leer, höchstens 500 Zeichen, Annahme).
-      required: true
-      selector:
-        text:
-          multiline: true
     date:
       name: Datum
       description: Tag der Nachricht (heute oder später); ohne Angabe heute.
       required: false
       selector:
         date:
+    message:
+      name: Text
+      description: Text der Nachricht (nicht leer, höchstens 500 Zeichen).
+      required: true
+      selector:
+        text:
+          multiline: true
