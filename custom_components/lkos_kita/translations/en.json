@@ -48,7 +48,25 @@
         }
       },
       "krankmeldung_grund": {
-        "name": "Illness"
+        "name": "Absence reason",
+        "state": {
+          "Durchfall": "Diarrhea",
+          "Erbrechen": "Vomiting",
+          "Durchfall + Erbrechen": "Diarrhea + Vomiting",
+          "Eiterflechte": "Impetigo",
+          "Erkältung": "Cold",
+          "Mittelohrentzündung": "Otitis Media",
+          "Asthmatische Bronchitis": "Asthmatic Bronchitis",
+          "Lungenentzündung": "Pneumonia",
+          "Asthma": "Asthma",
+          "Halsentzündung": "Sore Throat",
+          "Fieber, unbekannte Ursache": "Fever, unknown cause",
+          "Grippe": "Flu",
+          "Windpocken": "Chickenpox",
+          "Sonstiges": "Other",
+          "Covid-19 Quarantäne": "Covid-19 Quarantine",
+          "Augenentzündung": "Eye Infection"
+        }
       },
       "abholung_person": {
         "name": "Pickup person",
@@ -59,10 +77,10 @@
     },
     "date": {
       "krankmeldung_von": {
-        "name": "Absent from"
+        "name": "Absence from"
       },
       "krankmeldung_bis": {
-        "name": "Absent to"
+        "name": "Absence to"
       },
       "abholung_datum": {
         "name": "Pickup date"
@@ -123,7 +141,7 @@
         }
       },
       "bulletin": {
-        "name": "Bulletin"
+        "name": "Bulletin unread"
       },
       "holidays": {
         "name": "Holidays and vacation periods"

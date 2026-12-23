@@ -71,7 +71,7 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
 # sensor itself stays completely unchanged (state = number of messages).
 LAST_MESSAGE_DESCRIPTION = SensorEntityDescription(
     key="last_message",
-    name="Letzte Nachricht",
+    name="Tagesmitteilung zuletzt",
     icon="mdi:message-text",
 )
 

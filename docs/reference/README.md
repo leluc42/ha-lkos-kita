@@ -159,7 +159,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
     ├── test_options_flow.py           # Options-Flow, Poll-Intervall
     ├── test_sensor.py                 # strukturierte Feldextraktion (_extract_structured)
     ├── test_attendance_status_sensor.py   # Anwesenheitsstatus
-    ├── test_last_message_sensor.py    # Letzte Nachricht
+    ├── test_last_message_sensor.py    # Tagesmitteilung zuletzt
     ├── test_last_journal_event_sensor.py  # Letztes Tagesjournal-Ereignis
     ├── test_messenger.py              # Messenger: API, Logik, Coordinator, Sensoren
     ├── test_bulletin_sensor.py        # Bulletin

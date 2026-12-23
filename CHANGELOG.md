@@ -2,6 +2,26 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.44.1] - 2026-12-23
+### Changed
+- **Geräteseite je Kind übersichtlicher:** Nur Anzeigenamen geändert, damit die
+  (alphabetisch sortierte) Geräteseite zusammengehörige Entities direkt
+  untereinander zeigt. Entity-IDs, unique_ids, translation_keys, Zustände,
+  Attribute, Optionen und Services bleiben unverändert (bestehende IDs wie
+  `*_krankmeldung_*` bleiben, weil sich IDs vorhandener Entities nicht ändern).
+  Von dir selbst umbenannte Entities behalten ihren Namen.
+  - Abwesenheit: „Abwesenheitstyp“ → „Abwesenheit Typ“, „Krankheit“ →
+    „Abwesenheit Grund“, „Abwesend von“ → „Abwesenheit Von“, „Abwesend bis“ →
+    „Abwesenheit Bis“, „Abwesenheitskommentar“ → „Abwesenheit Kommentar“.
+  - Nachrichten: „Letzte Nachricht“ → „Tagesmitteilung zuletzt“,
+    „Bulletin (ungelesen)“ → „Bulletin ungelesen“.
+  - EN sinngemäß angepasst; `en.json` bekommt die bisher fehlenden
+    Übersetzungen der Abwesenheitsgrund-Optionen.
+- Keine `entity_category`: die Eingabefelder bleiben als Bedienelemente sichtbar.
+### Added
+- Tests für gemeinsame Namenspräfixe je Gruppe und gleiche Schlüssel in
+  `strings.json`, `de.json` und `en.json`.
+
 ## [0.44.0] - 2026-12-22
 ### Added
 - **Struktur-Probe `GET /AbsenceList`** (neues Abwesenheitssystem der App,

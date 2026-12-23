@@ -41,14 +41,14 @@
   "entity": {
     "select": {
       "krankmeldung_typ": {
-        "name": "Abwesenheitstyp",
+        "name": "Abwesenheit Typ",
         "state": {
           "Illness": "Krankheit",
           "DayOff": "Urlaub/Frei"
         }
       },
       "krankmeldung_grund": {
-        "name": "Krankheit",
+        "name": "Abwesenheit Grund",
         "state": {
           "Durchfall": "Durchfall",
           "Erbrechen": "Erbrechen",
@@ -77,10 +77,10 @@
     },
     "date": {
       "krankmeldung_von": {
-        "name": "Abwesend von"
+        "name": "Abwesenheit Von"
       },
       "krankmeldung_bis": {
-        "name": "Abwesend bis"
+        "name": "Abwesenheit Bis"
       },
       "abholung_datum": {
         "name": "Abholung Datum"
@@ -91,7 +91,7 @@
     },
     "text": {
       "krankmeldung_kommentar": {
-        "name": "Abwesenheitskommentar"
+        "name": "Abwesenheit Kommentar"
       },
       "abholung_freitext": {
         "name": "Abholung Freitext"
@@ -141,7 +141,7 @@
         }
       },
       "bulletin": {
-        "name": "Bulletin (ungelesen)"
+        "name": "Bulletin ungelesen"
       },
       "holidays": {
         "name": "Ferien und Urlaubszeiten"

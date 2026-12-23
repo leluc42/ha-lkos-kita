@@ -35,7 +35,7 @@ _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 KOMMENTAR_DESCRIPTION = TextEntityDescription(
     key="krankmeldung_kommentar",
-    name="Abwesenheitskommentar",
+    name="Abwesenheit Kommentar",
     icon="mdi:comment-text-outline",
 )
 

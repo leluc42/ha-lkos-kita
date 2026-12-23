@@ -41,12 +41,12 @@ Device Class.
 | Tagesmitteilungen | `daily_messages` | Anzahl | `messages` | `unknown` bei Abruffehler |
 | Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
 | Anwesenheitsstatus | `attendance_status` | `Child.State` roh, übersetzt über `translation_key` | `raw` (Anwesenheitstag) | `unknown` |
-| Letzte Nachricht | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
+| Tagesmitteilung zuletzt | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
 | Check-in Nachricht heute | `checkin_message_today` | Text der heutigen Tagesmitteilung (HA-Zeit, ≤ 255 Zeichen), sonst `keine` | `message_date`, `full_text` (nur mit Nachricht) |
 | Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
 | Tagesbericht Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
-| Bulletin | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
+| Bulletin ungelesen | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
 | Messenger ungelesen | `messenger_unread` | Summe `UnreadMessagesCount` der Threads des Kindes, sonst Anzahl Threads mit `hasUnreadMessage`; ohne Daten `0` | `unread_source` (`badge`/`threads`/`none`) | `0` |
 | Messenger letzte Nachricht | `messenger_last_message` | Text der neuesten Nachricht (≤ 255 Zeichen) | `message_date`, `sender` (Anzeigename), `sender_is_staff`, `unread`, `full_text` (≤ 2000), `threads` (neueste 10: `message` ≤ 200, `date`, `unread`, `sender`, `sender_is_staff`; keine Ids) | `unknown`, `{}` |
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden (Fallback seit 0.39.0 aus `InstitutionHoliday` und `Attendance_Vacation`, wenn die Perioden-Endpunkte leer sind) | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
@@ -109,11 +109,11 @@ Assistant; erst der Button wertet sie aus. `unique_id` = `{device_identifier}_{k
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Neustart | Reset nach erfolgreichem Button | Weitere Regeln |
 |---|---|---|---|---|---|---|---|
-| select | Abwesenheitstyp | `krankmeldung_typ` | `Illness` oder `DayOff` | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
-| select | Krankheit | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`) | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht |
-| date | Abwesend von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute |
-| date | Abwesend bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
-| text | Abwesenheitskommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
+| select | Abwesenheit Typ | `krankmeldung_typ` | `Illness` oder `DayOff` | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
+| select | Abwesenheit Grund | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`) | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht |
+| date | Abwesenheit Von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute |
+| date | Abwesenheit Bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
+| text | Abwesenheit Kommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
 | button | Abwesenheit melden | `krankmeldung_dry_run_senden` | – | – | – | setzt alle fünf Helfer zurück | Dry-Run, siehe Service |
 
 Beim Drücken des Buttons gelten dieselben Prüfungen wie beim Service

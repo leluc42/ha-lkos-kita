@@ -77,11 +77,11 @@ unten):
 | `daily_journal` ("Tagesjournal") | State = Anzahl der Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`. Eigenständiges Feature, überschneidet sich nicht mit `diary_today`. | 0.8.0 |
 | `last_journal_event` ("Letztes Tagesjournal-Ereignis") | Kurze, lesbare Zusammenfassung des zeitlich neuesten Tagesjournal-Ereignisses (z.B. `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`). | 0.11.0 |
 | `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |
-| `last_message` ("Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.37.3 wird die neueste Mitteilung auch dann gezeigt, wenn sie nicht von heute ist; die Attribute `message_date` (Datum der Nachricht) und `is_today` (Wahrheitswert) unterscheiden das. `unknown` nur, wenn gar keine Mitteilung vorliegt. `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (`message_date`/`is_today` seit 0.37.3) |
+| `last_message` ("Tagesmitteilung zuletzt", bis 0.44.0 "Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.37.3 wird die neueste Mitteilung auch dann gezeigt, wenn sie nicht von heute ist; die Attribute `message_date` (Datum der Nachricht) und `is_today` (Wahrheitswert) unterscheiden das. `unknown` nur, wenn gar keine Mitteilung vorliegt. `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (`message_date`/`is_today` seit 0.37.3) |
 | `checkin_message_today` ("Check-in Nachricht heute") | State = Text der heutigen Tagesmitteilung an die Kita (die „Check-in Nachricht“ der App, HA-Zeit, auf 255 Zeichen gekürzt), sonst `keine`. Attribute `message_date`, `full_text` (nur mit Nachricht). Quelle sind die ohnehin geholten `dailymessages`, kein zusätzlicher Abruf. | 0.43.0 |
 | `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
 | `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
-| `bulletin` ("Bulletin") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (alle abgerufenen Beiträge, bis zu 10, gelesen und ungelesen, mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 (`items` mit allen 10 seit 0.42.1) |
+| `bulletin` ("Bulletin ungelesen") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (alle abgerufenen Beiträge, bis zu 10, gelesen und ungelesen, mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 (`items` mit allen 10 seit 0.42.1) |
 | `messenger_unread` ("Messenger ungelesen") | State = ungelesene Messenger-Nachrichten des Kindes (Summe der Zähler der Threads, sonst Anzahl Threads mit ungelesener Nachricht; ohne Daten `0`). Attribut `unread_source`. Nur lesend; der Thread-Verlauf wird nicht abgerufen, damit keine Lesebestätigung an die Erzieherinnen geht. Endpunkte nur aus der App-Analyse, nicht live bestätigt; hat die Kita den Messenger nicht aktiviert, bleibt der Sensor bei `0`. | 0.42.0 |
 | `messenger_last_message` ("Messenger letzte Nachricht") | State = Text der neuesten Messenger-Nachricht (auf 255 Zeichen gekürzt), `unknown` ohne Daten. Attribute: `message_date`, `sender`, `sender_is_staff`, `unread`, `full_text` und `threads` (neueste 10, Text auf 200 Zeichen gekürzt, ohne Ids). Threads ohne Kind-Zuordnung (Gruppen) erscheinen bei jedem Kind. Nicht live bestätigt. | 0.42.0 |
 | `holidays` ("Ferien und Urlaubszeiten") | State = Anzahl kommender (noch nicht beendeter) Ferien- und Urlaubszeiträume. Attribute: `next_title`, `next_from`, `next_to` (nächster Zeitraum) sowie `items` (die nächsten 5 mit Titel, von, bis, Art `holiday`/`vacation`). Abruf höchstens einmal pro Stunde; schlägt er fehl, zeigt der Sensor `unknown`. Endpunkte (`/users/{id}/holidayperiods`, `/vacationperiods`) nur aus der App-Analyse abgeleitet. Liefern sie live eine leere Liste, nutzt der Sensor seit 0.39.0 stattdessen Kalender-Items `InstitutionHoliday` (Titel aus `AdditionalInformation`) und zusammengefasste `Attendance_Vacation`-Tage der Anwesenheitswochen (Titel „Urlaub“) – ohne zusätzlichen Abruf. | 0.28.0 |
@@ -382,18 +382,18 @@ beide senden garantiert nichts an die echte API:
    ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
-   - `date` **Abwesend von** (Standard: heute) / **Abwesend bis**
+   - `date` **Abwesenheit Von** (Standard: heute) / **Abwesenheit Bis**
      (Standard: heute+1 Tag)
-   - `select` **Abwesenheitstyp** (vormals "Krankmeldung Typ";
+   - `select` **Abwesenheit Typ** (vormals "Krankmeldung Typ";
      Illness/DayOff, Standard seit 0.23.0 **DayOff**; `entity_id`/
      `unique_id` unverändert: `select.<kind>_krankmeldung_typ`; die beiden
      Optionswerte werden in der HA-UI übersetzt angezeigt -
      "Krankheit"/"Urlaub/Frei" - ohne dass sich der zugrunde liegende
      API-Wert ändert)
-   - `text` **Abwesenheitskommentar** (vormals "Krankmeldung Kommentar";
+   - `text` **Abwesenheit Kommentar** (vormals "Krankmeldung Kommentar";
      optional, Standard leer; `entity_id`/`unique_id` unverändert:
      `text.<kind>_krankmeldung_kommentar`)
-   - `select` **Krankheit** (vormals "Krankmeldung Grund"; die
+   - `select` **Abwesenheit Grund** (vormals "Krankmeldung Grund"; die
      Krankheitsart-Liste der Original-App, exakte Reihenfolge, feste
      Optionen ohne Freitext; Standard seit 0.23.0 **keine Auswahl**
      (leer); `entity_id`/`unique_id` unverändert:
@@ -405,8 +405,8 @@ beide senden garantiert nichts an die echte API:
      ignoriert; bei "Illness" ist seit 0.23.0 ein gesetzter Grund
      **Pflicht** - ohne Grund bricht der Button-Press (und der Service-
      Aufruf) mit einer klaren Fehlermeldung ab, statt stillschweigend mit
-     leerem Grund weiterzumachen. Ebenso geprüft: "Abwesend bis" darf
-     nicht vor "Abwesend von" liegen, und "Abwesend von" darf nicht mehr
+     leerem Grund weiterzumachen. Ebenso geprüft: "Abwesenheit Bis" darf
+     nicht vor "Abwesend von" liegen, und "Abwesenheit Von" darf nicht mehr
      als 7 Tage in der Vergangenheit liegen (beides wieder mit klarer
      Fehlermeldung statt stillschweigend falschem Request).
 

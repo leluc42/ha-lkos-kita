@@ -180,11 +180,11 @@ ein Dict mit Schlüssel `(entry_id, device_identifier)` und innerem Dict
 
 | Konstante in `entity.py` | Wert (kind) | Entity | Gruppe |
 |---|---|---|---|
-| `HELPER_TYP` | `"typ"` | Select Abwesenheitstyp | Krankmeldung |
-| `HELPER_GRUND` | `"grund"` | Select Krankheit | Krankmeldung |
-| `HELPER_VON` | `"von"` | Date Abwesend von | Krankmeldung |
-| `HELPER_BIS` | `"bis"` | Date Abwesend bis | Krankmeldung |
-| `HELPER_KOMMENTAR` | `"kommentar"` | Text Abwesenheitskommentar | Krankmeldung |
+| `HELPER_TYP` | `"typ"` | Select Abwesenheit Typ | Krankmeldung |
+| `HELPER_GRUND` | `"grund"` | Select Abwesenheit Grund | Krankmeldung |
+| `HELPER_VON` | `"von"` | Date Abwesenheit Von | Krankmeldung |
+| `HELPER_BIS` | `"bis"` | Date Abwesenheit Bis | Krankmeldung |
+| `HELPER_KOMMENTAR` | `"kommentar"` | Text Abwesenheit Kommentar | Krankmeldung |
 | `HELPER_ABHOLUNG_DATUM` | `"abholung_datum"` | Date Abholung Datum | Abholung |
 | `HELPER_CHECKIN_MESSAGE_TEXT` / `HELPER_CHECKIN_MESSAGE_DATUM` | `"checkin_message_text"` / `"checkin_message_datum"` | Text Check-in Nachricht Text / Date Check-in Nachricht Datum | Check-in Nachricht (`CHECKIN_MESSAGE_HELPER_KINDS`) |
 | `HELPER_ABHOLUNG_PERSON` | `"abholung_person"` | Select Abholung Person | Abholung |
@@ -228,7 +228,7 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor | `daily_messages` | Tagesmitteilungen | – | `LkosKitaSensor` |
 | sensor | `unread_mail` | Ungelesene Nachrichten | – | `LkosKitaSensor` |
 | sensor | `attendance_status` | Anwesenheitsstatus | `attendance_status` | `LkosKitaSensor` |
-| sensor | `last_message` | Letzte Nachricht | – | `LkosKitaLastMessageSensor` |
+| sensor | `last_message` | Tagesmitteilung zuletzt | – | `LkosKitaLastMessageSensor` |
 | sensor | `last_journal_event` | Letztes Tagesjournal-Ereignis | – | `LkosKitaLastJournalEventSensor` |
 | sensor | `essensplan_text` | Essensplan Text | – | `LkosKitaMealplanTextSensor` |
 | sensor | `tagesbericht_text` | Tagesbericht Text | – | `LkosKitaDiaryTextSensor` |
@@ -242,15 +242,15 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor (Aggregat) | `checked_in_children_count` | Anzahl eingecheckter Kinder | – | `LkosKitaAggregateSensor` |
 | sensor (Konto) | `mailbox` | Postfach | `mailbox` | `LkosKitaMailboxSensor` |
 | calendar | – (`_attr_name = None`) | Gerätename | – | `LkosKitaCalendar` |
-| select | `krankmeldung_typ` | Abwesenheitstyp | `krankmeldung_typ` | `LkosKitaKrankmeldungTypSelect` |
-| select | `krankmeldung_grund` | Krankheit | – (siehe Hinweis) | `LkosKitaKrankmeldungGrundSelect` |
+| select | `krankmeldung_typ` | Abwesenheit Typ | `krankmeldung_typ` | `LkosKitaKrankmeldungTypSelect` |
+| select | `krankmeldung_grund` | Abwesenheit Grund | – (siehe Hinweis) | `LkosKitaKrankmeldungGrundSelect` |
 | select | `abholung_person` | Abholung Person | `abholung_person` | `LkosKitaAbholungPersonSelect` |
-| date | `krankmeldung_von` | Abwesend von | – | `LkosKitaKrankmeldungVonDate` |
-| date | `krankmeldung_bis` | Abwesend bis | – | `LkosKitaKrankmeldungBisDate` |
+| date | `krankmeldung_von` | Abwesenheit Von | – | `LkosKitaKrankmeldungVonDate` |
+| date | `krankmeldung_bis` | Abwesenheit Bis | – | `LkosKitaKrankmeldungBisDate` |
 | date | `abholung_datum` | Abholung Datum | `abholung_datum` | `LkosKitaAbholungDatumDate` |
 | date | `checkin_message_datum` | Check-in Nachricht Datum | `checkin_message_datum` | `LkosKitaCheckinMessageDatumDate` |
 | text | `checkin_message_text` | Check-in Nachricht Text | `checkin_message_text` | `LkosKitaCheckinMessageText` |
-| text | `krankmeldung_kommentar` | Abwesenheitskommentar | – | `LkosKitaKrankmeldungKommentarText` |
+| text | `krankmeldung_kommentar` | Abwesenheit Kommentar | – | `LkosKitaKrankmeldungKommentarText` |
 | text | `abholung_freitext` | Abholung Freitext | `abholung_freitext` | `LkosKitaAbholungFreitextText` |
 | text | `abholung_kommentar` | Abholung Kommentar | `abholung_kommentar` | `LkosKitaAbholungKommentarText` |
 | text | `abholung_ankunft` | Abholung Bringzeit | `abholung_ankunft` | `LkosKitaAbholungAnkunftText` |
