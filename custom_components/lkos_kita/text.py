@@ -16,7 +16,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CHECKIN_MESSAGE_MAX_LENGTH, CONF_USERNAME
+from .const import CHECKIN_MESSAGE_MAX_LENGTH, CONF_USERNAME, ENTITY_GROUPS
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     HELPER_ABHOLUNG_ABHOLZEIT,
@@ -35,25 +35,25 @@ _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 KOMMENTAR_DESCRIPTION = TextEntityDescription(
     key="krankmeldung_kommentar",
-    name="Abwesenheit Kommentar",
+    name="Kommentar",
     icon="mdi:comment-text-outline",
 )
 
 ABHOLUNG_FREITEXT_DESCRIPTION = TextEntityDescription(
-    key="abholung_freitext", name="Abholung Freitext", icon="mdi:account-question-outline"
+    key="abholung_freitext", name="Freitext", icon="mdi:account-question-outline"
 )
 ABHOLUNG_KOMMENTAR_DESCRIPTION = TextEntityDescription(
-    key="abholung_kommentar", name="Abholung Kommentar", icon="mdi:comment-text-outline"
+    key="abholung_kommentar", name="Kommentar", icon="mdi:comment-text-outline"
 )
 ABHOLUNG_ANKUNFT_DESCRIPTION = TextEntityDescription(
-    key="abholung_ankunft", name="Abholung Bringzeit", icon="mdi:clock-in"
+    key="abholung_ankunft", name="Bringzeit", icon="mdi:clock-in"
 )
 ABHOLUNG_ABHOLZEIT_DESCRIPTION = TextEntityDescription(
-    key="abholung_abholzeit", name="Abholung Abholzeit", icon="mdi:clock-out"
+    key="abholung_abholzeit", name="Abholzeit", icon="mdi:clock-out"
 )
 
 CHECKIN_MESSAGE_TEXT_DESCRIPTION = TextEntityDescription(
-    key="checkin_message_text", name="Check-in Nachricht Text", icon="mdi:message-text-outline"
+    key="checkin_message_text", name="Text", icon="mdi:message-text-outline"
 )
 
 # Empty or HH:MM (server-side validation in services.py is authoritative).
@@ -73,8 +73,9 @@ async def async_setup_entry(
     entities: list[TextEntity] = []
     if children:
         legacy_child_name = children[0].get("name")
+        legacy_child_id = children[0].get("id")
         entities.append(
-            LkosKitaKrankmeldungKommentarText(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaKrankmeldungKommentarText(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungKommentarText(hass, entry.entry_id, username, child=child))
@@ -85,14 +86,14 @@ async def async_setup_entry(
                     hass,
                     entry.entry_id,
                     username,
-                    legacy_child_name=legacy_child_name,
+                    legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id,
                     **({**extra, "child_id": children[0].get("id")} if extra else {}),
                 )
             )
             for child in children[1:]:
                 entities.append(cls(hass, entry.entry_id, username, child=child, **extra))
 
-        entities.append(LkosKitaCheckinMessageText(hass, entry.entry_id, username, legacy_child_name=legacy_child_name))
+        entities.append(LkosKitaCheckinMessageText(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id))
         for child in children[1:]:
             entities.append(LkosKitaCheckinMessageText(hass, entry.entry_id, username, child=child))
 
@@ -112,9 +113,15 @@ class LkosKitaKrankmeldungKommentarText(RestoreEntity, TextEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -158,9 +165,15 @@ class _LkosKitaAbholungText(TextEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -216,10 +229,13 @@ class _LkosKitaAbholungAutoTimeText(_LkosKitaAbholungText):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
         coordinator: Any = None,
         child_id: Any = None,
     ) -> None:
-        super().__init__(hass, entry_id, username, child=child, legacy_child_name=legacy_child_name)
+        super().__init__(
+            hass, entry_id, username, child=child, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id
+        )
         self._coordinator = coordinator
         self._child_id = child_id if child_id is not None else (child or {}).get("id")
         self._user_set = False

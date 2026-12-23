@@ -19,6 +19,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .const import (
     ABHOLUNG_NO_PERSON,
     CONF_USERNAME,
+    ENTITY_GROUPS,
     KRANKMELDUNG_CAUSE_OPTIONS,
     KRANKMELDUNG_DEFAULT_TYPE,
     KRANKMELDUNG_TYPE_OPTIONS,
@@ -37,17 +38,17 @@ _LOGGER = logging.getLogger(__name__)
 
 TYP_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_typ",
-    name="Abwesenheit Typ",
+    name="Typ",
     icon="mdi:calendar-alert",
 )
 GRUND_DESCRIPTION = SelectEntityDescription(
     key="krankmeldung_grund",
-    name="Abwesenheit Grund",
+    name="Grund",
     icon="mdi:clipboard-pulse-outline",
 )
 ABHOLUNG_PERSON_DESCRIPTION = SelectEntityDescription(
     key="abholung_person",
-    name="Abholung Person",
+    name="Person",
     icon="mdi:account-arrow-left-outline",
 )
 
@@ -65,18 +66,19 @@ async def async_setup_entry(
     entities: list[SelectEntity] = []
     if children:
         legacy_child_name = children[0].get("name")
+        legacy_child_id = children[0].get("id")
         entities.append(
-            LkosKitaKrankmeldungTypSelect(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaKrankmeldungTypSelect(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         entities.append(
-            LkosKitaKrankmeldungGrundSelect(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaKrankmeldungGrundSelect(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungTypSelect(hass, entry.entry_id, username, child=child))
             entities.append(LkosKitaKrankmeldungGrundSelect(hass, entry.entry_id, username, child=child))
         entities.append(
             LkosKitaAbholungPersonSelect(
-                hass, entry.entry_id, username, coordinator=coordinator, legacy_child_name=legacy_child_name
+                hass, entry.entry_id, username, coordinator=coordinator, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id
             )
         )
         for child in children[1:]:
@@ -101,9 +103,15 @@ class _LkosKitaKrankmeldungSelectBase(RestoreEntity, SelectEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -191,9 +199,15 @@ class LkosKitaAbholungPersonSelect(SelectEntity):
         coordinator: Any,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info

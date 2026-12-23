@@ -42,6 +42,7 @@ from .const import (
     ABHOLUNG_NO_PERSON,
     ABHOLUNG_OVERRIDE_TYPE,
     CHECKIN_MESSAGE_MAX_LENGTH,
+    DEVICE_GROUP_NAMES,
     DOMAIN,
     HEADER_METADATA,
     KRANKMELDUNG_CAUSE_API,
@@ -128,6 +129,19 @@ def _find_domain_identifier(device: Any, entry_id: str) -> str | None:
     return None
 
 
+def _group_device_to_child_identifier(device: Any, entry: Any) -> str | None:
+    """Map a group sub-device identifier (``f"{child_id}_{group}"``) to its child's identifier."""
+    coordinator = getattr(entry, "runtime_data", None)
+    children = coordinator.children if coordinator is not None else []
+    for domain, identifier in getattr(device, "identifiers", set()):
+        if domain != DOMAIN:
+            continue
+        for idx, child in enumerate(children):
+            if any(identifier == f"{child['id']}_{group}" for group in DEVICE_GROUP_NAMES):
+                return entry.entry_id if idx == 0 else f"{entry.entry_id}_{child['id']}"
+    return None
+
+
 async def _resolve_target_by_identifier(
     hass: "HomeAssistant", entry_id: str, identifier: str
 ) -> tuple[Any, Any, int, str | None]:
@@ -191,6 +205,10 @@ async def _resolve_target(
         if entry is None:
             continue
         identifier = _find_domain_identifier(device, entry_id)
+        if identifier is None:
+            # 0.45.0: Untergeraet einer Funktionsgruppe ("<kind_id>_<gruppe>")
+            # -> Kind-Identifier des zugehoerigen Kindes.
+            identifier = _group_device_to_child_identifier(device, entry)
         if identifier is None:
             continue
         return await _resolve_target_by_identifier(hass, entry_id, identifier)

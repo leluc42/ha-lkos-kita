@@ -347,8 +347,8 @@ class TestLastMessageSensorMultiChild:
             frozenset(e._attr_device_info["identifiers"]) for e in last
         }
         assert devices == {
-            frozenset({("lkos_kita", "entryA")}),
-            frozenset({("lkos_kita", "entryA_100")}),
+            frozenset({("lkos_kita", "99_nachrichten")}),
+            frozenset({("lkos_kita", "100_nachrichten")}),
         }
 
     @pytest.mark.asyncio

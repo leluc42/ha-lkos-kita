@@ -41,14 +41,14 @@
   "entity": {
     "select": {
       "krankmeldung_typ": {
-        "name": "Absence type",
+        "name": "Type",
         "state": {
           "Illness": "Illness",
           "DayOff": "Day off"
         }
       },
       "krankmeldung_grund": {
-        "name": "Absence reason",
+        "name": "Reason",
         "state": {
           "Durchfall": "Diarrhea",
           "Erbrechen": "Vomiting",
@@ -69,7 +69,7 @@
         }
       },
       "abholung_person": {
-        "name": "Pickup person",
+        "name": "Person",
         "state": {
           "keine Auswahl": "No selection"
         }
@@ -77,52 +77,52 @@
     },
     "date": {
       "krankmeldung_von": {
-        "name": "Absence from"
+        "name": "From"
       },
       "krankmeldung_bis": {
-        "name": "Absence to"
+        "name": "To"
       },
       "abholung_datum": {
-        "name": "Pickup date"
+        "name": "Date"
       },
       "checkin_message_datum": {
-        "name": "Check-in message date"
+        "name": "Date"
       }
     },
     "text": {
       "krankmeldung_kommentar": {
-        "name": "Absence comment"
+        "name": "Comment"
       },
       "abholung_freitext": {
-        "name": "Pickup free text"
+        "name": "Free text"
       },
       "abholung_kommentar": {
-        "name": "Pickup comment"
+        "name": "Comment"
       },
       "abholung_ankunft": {
-        "name": "Pickup drop-off time"
+        "name": "Drop-off time"
       },
       "abholung_abholzeit": {
         "name": "Pickup time"
       },
       "checkin_message_text": {
-        "name": "Check-in message text"
+        "name": "Text"
       }
     },
     "button": {
       "krankmeldung_dry_run_senden": {
-        "name": "Report absence"
+        "name": "Report"
       },
       "abholung_dry_run_senden": {
-        "name": "Report pickup"
+        "name": "Report"
       },
       "checkin_message_dry_run_senden": {
-        "name": "Report check-in message"
+        "name": "Report"
       }
     },
     "binary_sensor": {
       "open_now": {
-        "name": "Institution open"
+        "name": "Open"
       }
     },
     "sensor": {
@@ -165,7 +165,7 @@
         "name": "Messenger latest message"
       },
       "checkin_message_today": {
-        "name": "Check-in message today"
+        "name": "Today"
       }
     }
   },

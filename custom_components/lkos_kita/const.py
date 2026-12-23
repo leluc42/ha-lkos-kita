@@ -123,3 +123,67 @@ ABHOLUNG_OVERRIDE_TYPE = "Pickup"
 # app limit. The app code has no length limit (only "not empty"); a server
 # limit is unknown. Only prevents absurdly long dry-run input.
 CHECKIN_MESSAGE_MAX_LENGTH = 500
+
+
+# --- Untergeraete je Funktionsgruppe (0.45.0) ---
+# Nur das DeviceInfo der Entities aendert sich; Entity-IDs und unique_ids
+# bleiben. Gruppen-Schluessel stecken im Geraete-Identifier
+# ``(DOMAIN, f"{kind_id}_{gruppe}")``.
+GROUP_ABHOLUNG = "abholung"
+GROUP_ABWESENHEIT = "abwesenheit"
+GROUP_CHECKIN_NACHRICHT = "checkin_nachricht"
+GROUP_NACHRICHTEN = "nachrichten"
+GROUP_TAGESBERICHT = "tagesbericht"
+GROUP_KITA = "kita"
+
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    GROUP_ABHOLUNG: "Abholung",
+    GROUP_ABWESENHEIT: "Abwesenheit",
+    GROUP_CHECKIN_NACHRICHT: "Check-in Nachricht",
+    GROUP_NACHRICHTEN: "Nachrichten",
+    GROUP_TAGESBERICHT: "Tagesbericht",
+    GROUP_KITA: "Kita",
+}
+
+# Entity-Description-Key -> Gruppe. Keys, die hier fehlen (Kalender,
+# Konto-Sensoren, Anwesenheitsstatus, Essensplan/Tagesbericht heute,
+# Tagesmitteilungen, ungelesene Nachrichten), bleiben am Kind-Geraet.
+ENTITY_GROUPS: dict[str, str] = {
+    # Abholung
+    "abholung_datum": GROUP_ABHOLUNG,
+    "abholung_person": GROUP_ABHOLUNG,
+    "abholung_freitext": GROUP_ABHOLUNG,
+    "abholung_kommentar": GROUP_ABHOLUNG,
+    "abholung_ankunft": GROUP_ABHOLUNG,
+    "abholung_abholzeit": GROUP_ABHOLUNG,
+    "abholung_dry_run_senden": GROUP_ABHOLUNG,
+    "pickup_persons": GROUP_ABHOLUNG,
+    "pickup_person_names": GROUP_ABHOLUNG,
+    # Abwesenheit
+    "krankmeldung_typ": GROUP_ABWESENHEIT,
+    "krankmeldung_grund": GROUP_ABWESENHEIT,
+    "krankmeldung_von": GROUP_ABWESENHEIT,
+    "krankmeldung_bis": GROUP_ABWESENHEIT,
+    "krankmeldung_kommentar": GROUP_ABWESENHEIT,
+    "krankmeldung_dry_run_senden": GROUP_ABWESENHEIT,
+    # Check-in Nachricht
+    "checkin_message_today": GROUP_CHECKIN_NACHRICHT,
+    "checkin_message_text": GROUP_CHECKIN_NACHRICHT,
+    "checkin_message_datum": GROUP_CHECKIN_NACHRICHT,
+    "checkin_message_dry_run_senden": GROUP_CHECKIN_NACHRICHT,
+    # Nachrichten
+    "messenger_last_message": GROUP_NACHRICHTEN,
+    "messenger_unread": GROUP_NACHRICHTEN,
+    "last_message": GROUP_NACHRICHTEN,
+    "bulletin": GROUP_NACHRICHTEN,
+    "mailbox": GROUP_NACHRICHTEN,
+    # Tagesbericht
+    "daily_journal": GROUP_TAGESBERICHT,
+    "last_journal_event": GROUP_TAGESBERICHT,
+    "tagesbericht_text": GROUP_TAGESBERICHT,
+    "essensplan_text": GROUP_TAGESBERICHT,
+    # Kita
+    "open_now": GROUP_KITA,
+    "opening_hours": GROUP_KITA,
+    "holidays": GROUP_KITA,
+}

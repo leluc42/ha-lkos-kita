@@ -39,34 +39,8 @@ def _entity_names(data):
     return out
 
 
+# 0.45.0: Praefix steckt im Untergeraet; nur "Nachrichten" behaelt Praefixe.
 GROUPS = {
-    "Abwesenheit": [
-        ("select", "krankmeldung_typ"),
-        ("select", "krankmeldung_grund"),
-        ("date", "krankmeldung_von"),
-        ("date", "krankmeldung_bis"),
-        ("text", "krankmeldung_kommentar"),
-        ("button", "krankmeldung_dry_run_senden"),
-    ],
-    "Abholung": [
-        ("select", "abholung_person"),
-        ("date", "abholung_datum"),
-        ("text", "abholung_freitext"),
-        ("text", "abholung_kommentar"),
-        ("text", "abholung_ankunft"),
-        ("text", "abholung_abholzeit"),
-        ("button", "abholung_dry_run_senden"),
-    ],
-    "Abholpersonen": [
-        ("sensor", "pickup_persons"),
-        ("sensor", "pickup_person_names"),
-    ],
-    "Check-in Nachricht": [
-        ("date", "checkin_message_datum"),
-        ("text", "checkin_message_text"),
-        ("button", "checkin_message_dry_run_senden"),
-        ("sensor", "checkin_message_today"),
-    ],
     "Messenger": [
         ("sensor", "messenger_unread"),
         ("sensor", "messenger_last_message"),
@@ -88,12 +62,12 @@ def test_same_keys_as_de(rel):
 
 
 EXPECTED_DE = {
-    ("select", "krankmeldung_typ"): "Abwesenheit Typ",
-    ("select", "krankmeldung_grund"): "Abwesenheit Grund",
-    ("date", "krankmeldung_von"): "Abwesenheit Von",
-    ("date", "krankmeldung_bis"): "Abwesenheit Bis",
-    ("text", "krankmeldung_kommentar"): "Abwesenheit Kommentar",
-    ("button", "krankmeldung_dry_run_senden"): "Abwesenheit melden",
+    ("select", "krankmeldung_typ"): "Typ",
+    ("select", "krankmeldung_grund"): "Grund",
+    ("date", "krankmeldung_von"): "Von",
+    ("date", "krankmeldung_bis"): "Bis",
+    ("text", "krankmeldung_kommentar"): "Kommentar",
+    ("button", "krankmeldung_dry_run_senden"): "Melden",
     ("sensor", "bulletin"): "Bulletin ungelesen",
 }
 
@@ -105,11 +79,11 @@ def test_de_new_names(ident):
 
 
 def test_python_fallback_names_match_de():
-    assert select_mod.TYP_DESCRIPTION.name == "Abwesenheit Typ"
-    assert select_mod.GRUND_DESCRIPTION.name == "Abwesenheit Grund"
-    assert date_mod.VON_DESCRIPTION.name == "Abwesenheit Von"
-    assert date_mod.BIS_DESCRIPTION.name == "Abwesenheit Bis"
-    assert text_mod.KOMMENTAR_DESCRIPTION.name == "Abwesenheit Kommentar"
+    assert select_mod.TYP_DESCRIPTION.name == "Typ"
+    assert select_mod.GRUND_DESCRIPTION.name == "Grund"
+    assert date_mod.VON_DESCRIPTION.name == "Von"
+    assert date_mod.BIS_DESCRIPTION.name == "Bis"
+    assert text_mod.KOMMENTAR_DESCRIPTION.name == "Kommentar"
     assert sensor_mod.LAST_MESSAGE_DESCRIPTION.name == "Tagesmitteilung zuletzt"
 
 

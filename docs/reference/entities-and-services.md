@@ -42,16 +42,16 @@ Device Class.
 | Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
 | Anwesenheitsstatus | `attendance_status` | `Child.State` roh, übersetzt über `translation_key` | `raw` (Anwesenheitstag) | `unknown` |
 | Tagesmitteilung zuletzt | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
-| Check-in Nachricht heute | `checkin_message_today` | Text der heutigen Tagesmitteilung (HA-Zeit, ≤ 255 Zeichen), sonst `keine` | `message_date`, `full_text` (nur mit Nachricht) |
+| Heute | `checkin_message_today` | Text der heutigen Tagesmitteilung (HA-Zeit, ≤ 255 Zeichen), sonst `keine` | `message_date`, `full_text` (nur mit Nachricht) |
 | Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
-| Tagesbericht Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
+| Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
 | Bulletin ungelesen | `bulletin` | ungelesene Einträge | `latest_title`, `latest_type`, `latest_published`, `items` | `unknown`, `{}` |
 | Messenger ungelesen | `messenger_unread` | Summe `UnreadMessagesCount` der Threads des Kindes, sonst Anzahl Threads mit `hasUnreadMessage`; ohne Daten `0` | `unread_source` (`badge`/`threads`/`none`) | `0` |
 | Messenger letzte Nachricht | `messenger_last_message` | Text der neuesten Nachricht (≤ 255 Zeichen) | `message_date`, `sender` (Anzeigename), `sender_is_staff`, `unread`, `full_text` (≤ 2000), `threads` (neueste 10: `message` ≤ 200, `date`, `unread`, `sender`, `sender_is_staff`; keine Ids) | `unknown`, `{}` |
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden (Fallback seit 0.39.0 aus `InstitutionHoliday` und `Attendance_Vacation`, wenn die Perioden-Endpunkte leer sind) | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
 | Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |
-| Kita geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
+| Geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
 | Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen), `names_text` (kommagetrennt, ≤ 255 Zeichen) | `unknown`, `{}` |
 | Abholpersonen Namen | `pickup_person_names` | Namen kommagetrennt (≤ 255 Zeichen, `…`), ohne Personen `keine` | `names` (Liste, keine Ids) | `keine`, `names: []` |
 | Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
@@ -109,12 +109,12 @@ Assistant; erst der Button wertet sie aus. `unique_id` = `{device_identifier}_{k
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Neustart | Reset nach erfolgreichem Button | Weitere Regeln |
 |---|---|---|---|---|---|---|---|
-| select | Abwesenheit Typ | `krankmeldung_typ` | `Illness` oder `DayOff` | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
-| select | Abwesenheit Grund | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`) | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht |
-| date | Abwesenheit Von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute |
-| date | Abwesenheit Bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
-| text | Abwesenheit Kommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
-| button | Abwesenheit melden | `krankmeldung_dry_run_senden` | – | – | – | setzt alle fünf Helfer zurück | Dry-Run, siehe Service |
+| select | Typ | `krankmeldung_typ` | `Illness` oder `DayOff` | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
+| select | Grund | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`) | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht |
+| date | Von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute |
+| date | Bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
+| text | Kommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
+| button | Melden | `krankmeldung_dry_run_senden` | – | – | – | setzt alle fünf Helfer zurück | Dry-Run, siehe Service |
 
 Beim Drücken des Buttons gelten dieselben Prüfungen wie beim Service
 `krankmeldung_dry_run`. Bei `ServiceValidationError` bleiben alle Eingaben
@@ -128,13 +128,13 @@ spätere Meldungen rutschen).
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Reset nach Erfolg | Weitere Regeln |
 |---|---|---|---|---|---|---|
-| select | Abholung Person | `abholung_person` | `keine Auswahl` oder ein Name aus dem Coordinator-Cache | `keine Auswahl` | `keine Auswahl` | Optionen folgen der Abholpersonen-Liste; verschwindet die gewählte Person, fällt die Auswahl zurück |
-| date | Abholung Datum | `abholung_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute |
-| text | Abholung Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
-| text | Abholung Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
-| text | Abholung Bringzeit | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
-| text | Abholung Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""`, ab 0.34.0 nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `""` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt |
-| button | Abholung melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
+| select | Person | `abholung_person` | `keine Auswahl` oder ein Name aus dem Coordinator-Cache | `keine Auswahl` | `keine Auswahl` | Optionen folgen der Abholpersonen-Liste; verschwindet die gewählte Person, fällt die Auswahl zurück |
+| date | Datum | `abholung_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute |
+| text | Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
+| text | Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
+| text | Bringzeit | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
+| text | Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""`, ab 0.34.0 nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `""` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt |
+| button | Melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
 
 ## Helfer und Buttons (Check-in Nachricht)
 
@@ -142,9 +142,9 @@ Dry-Run der Tagesmitteilung an die Kita (nicht live bestätigt, es wird nichts g
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Reset nach Erfolg | Weitere Regeln |
 |---|---|---|---|---|---|---|
-| text | Check-in Nachricht Text | `checkin_message_text` | `str`, max. 500 (Schutzgrenze der Integration) | `""` | `""` | nicht leer |
-| date | Check-in Nachricht Datum | `checkin_message_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute; nicht in der Vergangenheit |
-| button | Check-in Nachricht melden | `checkin_message_dry_run_senden` | – | – | setzt beide Helfer zurück | Dry-Run |
+| text | Text | `checkin_message_text` | `str`, max. 500 (Schutzgrenze der Integration) | `""` | `""` | nicht leer |
+| date | Datum | `checkin_message_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute; nicht in der Vergangenheit |
+| button | Melden | `checkin_message_dry_run_senden` | – | – | setzt beide Helfer zurück | Dry-Run |
 
 ## Reset-Verhalten im Überblick
 
@@ -256,3 +256,24 @@ Fehler sind übersetzte `ServiceValidationError` (`checkin_message_empty`,
 `checkin_message_helpers_missing`). Benachrichtigung `lkos_kita_checkin_message_dry_run_{entry_id}_{child_id}`,
 Titel `LKOS Kita – Check-in Nachricht (DRY RUN, nichts gesendet)`.
 (HA-Zeitzone), die Abholungs-Prüfung `dt_util.now().date()` (HA).
+
+## Untergeräte je Funktionsgruppe (seit 0.45.0)
+
+Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `entity.group_device_info()`, `entity.async_ensure_devices()`. Der Anzeigename ist Gerätename + Entity-Name (z. B. „<Kind> Abwesenheit Typ“); die Namensspalten oben sind die Entity-Namen.
+
+| Untergerät (Name) | Identifier | Entities (Schlüssel) |
+|---|---|---|
+| `<Kind> Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names` |
+| `<Kind> Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
+| `<Kind> Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
+| `<Kind> Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
+| `<Kind> Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
+| `<Kind> Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
+
+Alle Untergeräte haben `via_device` = Kind-Gerät, denselben Hersteller und
+dasselbe Modell und werden beim Setup über das Device-Registry angelegt. Am
+Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`, `daily_messages`,
+`attendance_status` und (nur erstes Kind) `unread_mail`; die Aggregat-Sensoren
+bleiben am Gerät „Alle Kinder (Übersicht)“. Einen „Betreuungsplan“-Sensor gibt
+es derzeit nicht (die Wochenanwesenheit enthält keine Zeiten). Entity-IDs und
+unique_ids sind unverändert.

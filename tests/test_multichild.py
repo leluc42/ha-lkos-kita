@@ -341,7 +341,10 @@ class TestSensorSetupEntry:
             "entryA_attendance_status",
         }
         for e in per_child:
-            assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
+            if e.entity_description.key == "daily_journal":  # Gruppe Tagesbericht (0.45.0)
+                assert e._attr_device_info["identifiers"] == {("lkos_kita", "99_tagesbericht")}
+            else:
+                assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
 
     @pytest.mark.asyncio
     async def test_legacy_device_name_is_child_name_when_known(self):
@@ -357,7 +360,7 @@ class TestSensorSetupEntry:
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         for e in collected:
             if isinstance(e, sensor_mod.LkosKitaSensor):
-                assert e._attr_device_info["name"] == "Max"
+                assert e._attr_device_info["name"] in ("Max", "Max Tagesbericht")
 
     @pytest.mark.asyncio
     async def test_legacy_device_name_falls_back_to_username_if_no_child_name(self):
@@ -372,7 +375,10 @@ class TestSensorSetupEntry:
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         for e in collected:
             if isinstance(e, sensor_mod.LkosKitaSensor):
-                assert e._attr_device_info["name"] == "parent@example.com"
+                assert e._attr_device_info["name"] in (
+                    "parent@example.com",
+                    "parent@example.com Tagesbericht",
+                )
 
     @pytest.mark.asyncio
     async def test_two_active_children_adds_entities_without_unread_mail(self):
@@ -404,7 +410,12 @@ class TestSensorSetupEntry:
         }
         for e in per_child:
             if e._child is not None:
-                assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA_100")}
+                expected = (
+                    {("lkos_kita", "100_tagesbericht")}
+                    if e.entity_description.key == "daily_journal"
+                    else {("lkos_kita", "entryA_100")}
+                )
+                assert e._attr_device_info["identifiers"] == expected
 
     @pytest.mark.asyncio
     async def test_additional_child_device_name_is_child_name_only(self):
@@ -422,9 +433,9 @@ class TestSensorSetupEntry:
             if not isinstance(e, sensor_mod.LkosKitaSensor):
                 continue
             if e._child is not None:
-                assert e._attr_device_info["name"] == "Mia"
+                assert e._attr_device_info["name"] in ("Mia", "Mia Tagesbericht")
             else:
-                assert e._attr_device_info["name"] == "Max"
+                assert e._attr_device_info["name"] in ("Max", "Max Tagesbericht")
 
     @pytest.mark.asyncio
     async def test_one_active_one_archived_only_legacy_entities(self):

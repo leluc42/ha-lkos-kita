@@ -2,6 +2,50 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.45.0] - 2026-12-23
+### Changed
+- **Untergeräte je Funktionsgruppe:** Die Entities jedes Kindes sind in
+  Untergeräte gruppiert, damit die Geräteseite Kacheln je Funktion zeigt.
+  Gerätename = Kindname + Gruppe, `via_device` = bisheriges Kind-Gerät, gleicher
+  Hersteller/gleiches Modell, Identifier `("lkos_kita", "<kind_id>_<gruppe>")`
+  (mit Kind-Id, daher getrennte Untergeräte bei mehreren Kindern). Die
+  Untergeräte werden beim Setup über das Device-Registry angelegt.
+  - Abholung: Datum, Person, Freitext, Kommentar, Bringzeit, Abholzeit, Melden,
+    Abholpersonen, Abholpersonen Namen.
+  - Abwesenheit: Typ, Grund, Von, Bis, Kommentar, Melden.
+  - Check-in Nachricht: Heute, Text, Datum, Melden.
+  - Nachrichten: Messenger letzte Nachricht, Messenger ungelesen, Tagesmitteilung
+    zuletzt, Bulletin ungelesen, Postfach (Konto-Sensor, liegt beim ersten Kind).
+  - Tagesbericht: Tagesjournal, Letztes Tagesjournal-Ereignis, Text, Essensplan Text.
+  - Kita: Geöffnet, Öffnungszeiten, Ferien und Urlaubszeiten.
+  - Am Kind-Gerät bleiben Kalender, Essensplan heute, Tagesbericht heute,
+    Tagesmitteilungen, Anwesenheitsstatus und (erstes Kind) Ungelesene
+    Nachrichten. Einen Sensor „Betreuungsplan“ gibt es nicht.
+- **Entity-Namen um das Gruppenpräfix gekürzt** (Anzeigename = Gerät + Name, sonst
+  doppelt): z. B. „Abwesenheit Typ“ → „Typ“, „Abholung melden“ → „Melden“,
+  „Check-in Nachricht heute“ → „Heute“, „Kita geöffnet“ → „Geöffnet“,
+  „Tagesbericht Text“ → „Text“. Friendly-Name z. B. „Max Abwesenheit Typ“. Die
+  Gruppe Nachrichten behält Messenger/Tagesmitteilung/Bulletin/Postfach im Namen
+  („Max Nachrichten Messenger ungelesen“). EN sinngemäß.
+- Die Dry-Run-Services akzeptieren auch ein Untergerät als Ziel (wird auf das Kind
+  aufgelöst); die Geräte-Entfernung kennt die neuen Identifier.
+### Hinweise zum Update
+- Beim Update wandern die Entities in die neuen Untergeräte. Die Bereichszuordnung
+  (Area) des Kind-Geräts wird **nicht** automatisch auf die Untergeräte übertragen;
+  bei Bedarf den Bereich je Untergerät setzen.
+- **Entity-IDs, unique_ids, Zustände, Attribute, Optionen und Services bleiben
+  unverändert**, Dashboards und Automationen laufen weiter. Es ändern sich die
+  Anzeigenamen; selbst umbenannte Entities behalten ihren Namen. Bereits
+  registrierte Entity-IDs ändern sich nicht (nur neue Installationen bekommen IDs
+  aus den neuen Namen).
+- Alte, leere Geräte werden nicht automatisch bereinigt (in der UI löschbar).
+- Rückweg: Version 0.44.1 installieren.
+- Keine `entity_category`.
+### Added
+- Tests: Gruppenzuordnung je Entity, eindeutige Identifier je Kind/Gruppe,
+  `via_device`, unique_id-Snapshot, Mehrkind, keine doppelten Wörter im
+  Anzeigenamen, gleiche Schlüssel in `strings.json`/`de.json`/`en.json`.
+
 ## [0.44.1] - 2026-12-23
 ### Changed
 - **Geräteseite je Kind übersichtlicher:** Nur Anzeigenamen geändert, damit die

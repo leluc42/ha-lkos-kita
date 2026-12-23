@@ -231,34 +231,34 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor | `last_message` | Tagesmitteilung zuletzt | – | `LkosKitaLastMessageSensor` |
 | sensor | `last_journal_event` | Letztes Tagesjournal-Ereignis | – | `LkosKitaLastJournalEventSensor` |
 | sensor | `essensplan_text` | Essensplan Text | – | `LkosKitaMealplanTextSensor` |
-| sensor | `tagesbericht_text` | Tagesbericht Text | – | `LkosKitaDiaryTextSensor` |
+| sensor | `tagesbericht_text` | Text | – | `LkosKitaDiaryTextSensor` |
 | sensor | `bulletin` | Bulletin | `bulletin` | `LkosKitaBulletinSensor` |
 | sensor | `holidays` | Ferien und Urlaubszeiten | `holidays` | `LkosKitaHolidaysSensor` |
 | sensor | `opening_hours` | Öffnungszeiten | `opening_hours` | `LkosKitaOpeningHoursSensor` |
-| binary_sensor | `open_now` | Kita geöffnet | `open_now` | `LkosKitaOpenNowBinarySensor` |
+| binary_sensor | `open_now` | Geöffnet | `open_now` | `LkosKitaOpenNowBinarySensor` |
 | sensor | `pickup_persons` | Abholpersonen | `pickup_persons` | `LkosKitaPickupPersonsSensor` |
 | sensor (Aggregat) | `active_children_count` | Anzahl aktiver Kinder | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `total_daily_messages` | Gesamt Tagesmitteilungen (alle Kinder) | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `checked_in_children_count` | Anzahl eingecheckter Kinder | – | `LkosKitaAggregateSensor` |
 | sensor (Konto) | `mailbox` | Postfach | `mailbox` | `LkosKitaMailboxSensor` |
 | calendar | – (`_attr_name = None`) | Gerätename | – | `LkosKitaCalendar` |
-| select | `krankmeldung_typ` | Abwesenheit Typ | `krankmeldung_typ` | `LkosKitaKrankmeldungTypSelect` |
-| select | `krankmeldung_grund` | Abwesenheit Grund | – (siehe Hinweis) | `LkosKitaKrankmeldungGrundSelect` |
-| select | `abholung_person` | Abholung Person | `abholung_person` | `LkosKitaAbholungPersonSelect` |
-| date | `krankmeldung_von` | Abwesenheit Von | – | `LkosKitaKrankmeldungVonDate` |
-| date | `krankmeldung_bis` | Abwesenheit Bis | – | `LkosKitaKrankmeldungBisDate` |
-| date | `abholung_datum` | Abholung Datum | `abholung_datum` | `LkosKitaAbholungDatumDate` |
-| date | `checkin_message_datum` | Check-in Nachricht Datum | `checkin_message_datum` | `LkosKitaCheckinMessageDatumDate` |
-| text | `checkin_message_text` | Check-in Nachricht Text | `checkin_message_text` | `LkosKitaCheckinMessageText` |
-| text | `krankmeldung_kommentar` | Abwesenheit Kommentar | – | `LkosKitaKrankmeldungKommentarText` |
-| text | `abholung_freitext` | Abholung Freitext | `abholung_freitext` | `LkosKitaAbholungFreitextText` |
-| text | `abholung_kommentar` | Abholung Kommentar | `abholung_kommentar` | `LkosKitaAbholungKommentarText` |
-| text | `abholung_ankunft` | Abholung Bringzeit | `abholung_ankunft` | `LkosKitaAbholungAnkunftText` |
-| text | `abholung_abholzeit` | Abholung Abholzeit | `abholung_abholzeit` | `LkosKitaAbholungAbholzeitText` |
-| button | `krankmeldung_dry_run_senden` | Abwesenheit melden | – | `LkosKitaKrankmeldungDryRunButton` |
-| button | `abholung_dry_run_senden` | Abholung melden | `abholung_dry_run_senden` | `LkosKitaAbholungDryRunButton` |
-| button | `checkin_message_dry_run_senden` | Check-in Nachricht melden | `checkin_message_dry_run_senden` | `LkosKitaCheckinMessageButton` |
-| sensor (Kind) | `checkin_message_today` | Check-in Nachricht heute | `checkin_message_today` | `LkosKitaCheckinMessageSensor` |
+| select | `krankmeldung_typ` | Typ | `krankmeldung_typ` | `LkosKitaKrankmeldungTypSelect` |
+| select | `krankmeldung_grund` | Grund | – (siehe Hinweis) | `LkosKitaKrankmeldungGrundSelect` |
+| select | `abholung_person` | Person | `abholung_person` | `LkosKitaAbholungPersonSelect` |
+| date | `krankmeldung_von` | Von | – | `LkosKitaKrankmeldungVonDate` |
+| date | `krankmeldung_bis` | Bis | – | `LkosKitaKrankmeldungBisDate` |
+| date | `abholung_datum` | Datum | `abholung_datum` | `LkosKitaAbholungDatumDate` |
+| date | `checkin_message_datum` | Datum | `checkin_message_datum` | `LkosKitaCheckinMessageDatumDate` |
+| text | `checkin_message_text` | Text | `checkin_message_text` | `LkosKitaCheckinMessageText` |
+| text | `krankmeldung_kommentar` | Kommentar | – | `LkosKitaKrankmeldungKommentarText` |
+| text | `abholung_freitext` | Freitext | `abholung_freitext` | `LkosKitaAbholungFreitextText` |
+| text | `abholung_kommentar` | Kommentar | `abholung_kommentar` | `LkosKitaAbholungKommentarText` |
+| text | `abholung_ankunft` | Bringzeit | `abholung_ankunft` | `LkosKitaAbholungAnkunftText` |
+| text | `abholung_abholzeit` | Abholzeit | `abholung_abholzeit` | `LkosKitaAbholungAbholzeitText` |
+| button | `krankmeldung_dry_run_senden` | Melden | – | `LkosKitaKrankmeldungDryRunButton` |
+| button | `abholung_dry_run_senden` | Melden | `abholung_dry_run_senden` | `LkosKitaAbholungDryRunButton` |
+| button | `checkin_message_dry_run_senden` | Melden | `checkin_message_dry_run_senden` | `LkosKitaCheckinMessageButton` |
+| sensor (Kind) | `checkin_message_today` | Heute | `checkin_message_today` | `LkosKitaCheckinMessageSensor` |
 
 Hinweis: `strings.json` enthält zusätzlich Übersetzungseinträge für
 `select.krankmeldung_grund`, `date.krankmeldung_von`, `date.krankmeldung_bis`,

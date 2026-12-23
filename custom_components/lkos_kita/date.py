@@ -17,7 +17,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_USERNAME
+from .const import CONF_USERNAME, ENTITY_GROUPS
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     HELPER_ABHOLUNG_DATUM,
@@ -30,13 +30,13 @@ from .entity import (
 
 _LOGGER = logging.getLogger(__name__)
 
-VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Abwesenheit Von")
-BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Abwesenheit Bis")
+VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Von")
+BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Bis")
 ABHOLUNG_DATUM_DESCRIPTION = DateEntityDescription(
-    key="abholung_datum", name="Abholung Datum", icon="mdi:calendar-account"
+    key="abholung_datum", name="Datum", icon="mdi:calendar-account"
 )
 CHECKIN_MESSAGE_DATUM_DESCRIPTION = DateEntityDescription(
-    key="checkin_message_datum", name="Check-in Nachricht Datum", icon="mdi:calendar-edit"
+    key="checkin_message_datum", name="Datum", icon="mdi:calendar-edit"
 )
 
 
@@ -53,23 +53,24 @@ async def async_setup_entry(
     entities: list[DateEntity] = []
     if children:
         legacy_child_name = children[0].get("name")
+        legacy_child_id = children[0].get("id")
         entities.append(
-            LkosKitaKrankmeldungVonDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaKrankmeldungVonDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         entities.append(
-            LkosKitaKrankmeldungBisDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaKrankmeldungBisDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungVonDate(hass, entry.entry_id, username, child=child))
             entities.append(LkosKitaKrankmeldungBisDate(hass, entry.entry_id, username, child=child))
         entities.append(
-            LkosKitaAbholungDatumDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaAbholungDatumDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaAbholungDatumDate(hass, entry.entry_id, username, child=child))
 
         entities.append(
-            LkosKitaCheckinMessageDatumDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaCheckinMessageDatumDate(hass, entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaCheckinMessageDatumDate(hass, entry.entry_id, username, child=child))
@@ -97,9 +98,15 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info

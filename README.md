@@ -33,6 +33,7 @@ Kalendertermine als HA-Entities ab.
 
 - [Was macht die Integration?](#was-macht-die-integration)
   - [Entities pro Kind](#entities-pro-kind)
+  - [Untergeräte je Funktionsgruppe](#untergeräte-je-funktionsgruppe-seit-0450)
   - [Entities account-weit / Aggregat](#entities-account-weit--aggregat)
   - [Kalender-Entität](#kalender-entität)
   - [Mehrkind-Support](#mehrkind-support)
@@ -73,12 +74,12 @@ unten):
 | `mealplan_today` ("Essensplan heute") | State `verfügbar`/`unknown` je nachdem, ob für heute ein Essensplan-Eintrag existiert; strukturierte Details (Titel, Mahlzeiten, Anhänge, …) im `extra_state_attributes`, voller Payload im Attribut `raw`. | – |
 | `diary_today` ("Tagesbericht heute") | Analog zu `mealplan_today`, für den freitextlichen Tagesbericht (Diary) der Erzieher:innen. Attribut `text` ist seit 0.41.2 lesbarer Klartext (der Bericht kommt als HTML); `raw` enthält `Content` nicht mehr. | – |
 | `essensplan_text` ("Essensplan Text") | State ist der heutige Menütext selbst (auf 255 Zeichen gekürzt), voller Text im Attribut `full_text` (`truncated: true/false`). Ergänzt `mealplan_today`, ohne dessen State-Vertrag zu ändern (siehe [Breaking Changes](#breaking-changes--migration-hinweise)). | 0.14.0 |
-| `tagesbericht_text` ("Tagesbericht Text") | Dasselbe Muster für den Tagesbericht-Inhalt. Zustand: Titel; `full_text`: bereinigter Text aus dem HTML-`Content` (seit 0.41.2). | 0.14.0 |
+| `tagesbericht_text` ("Text") | Dasselbe Muster für den Tagesbericht-Inhalt. Zustand: Titel; `full_text`: bereinigter Text aus dem HTML-`Content` (seit 0.41.2). | 0.14.0 |
 | `daily_journal` ("Tagesjournal") | State = Anzahl der Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`. Eigenständiges Feature, überschneidet sich nicht mit `diary_today`. | 0.8.0 |
 | `last_journal_event` ("Letztes Tagesjournal-Ereignis") | Kurze, lesbare Zusammenfassung des zeitlich neuesten Tagesjournal-Ereignisses (z.B. `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`). | 0.11.0 |
 | `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |
 | `last_message` ("Tagesmitteilung zuletzt", bis 0.44.0 "Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.37.3 wird die neueste Mitteilung auch dann gezeigt, wenn sie nicht von heute ist; die Attribute `message_date` (Datum der Nachricht) und `is_today` (Wahrheitswert) unterscheiden das. `unknown` nur, wenn gar keine Mitteilung vorliegt. `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (`message_date`/`is_today` seit 0.37.3) |
-| `checkin_message_today` ("Check-in Nachricht heute") | State = Text der heutigen Tagesmitteilung an die Kita (die „Check-in Nachricht“ der App, HA-Zeit, auf 255 Zeichen gekürzt), sonst `keine`. Attribute `message_date`, `full_text` (nur mit Nachricht). Quelle sind die ohnehin geholten `dailymessages`, kein zusätzlicher Abruf. | 0.43.0 |
+| `checkin_message_today` ("Heute") | State = Text der heutigen Tagesmitteilung an die Kita (die „Check-in Nachricht“ der App, HA-Zeit, auf 255 Zeichen gekürzt), sonst `keine`. Attribute `message_date`, `full_text` (nur mit Nachricht). Quelle sind die ohnehin geholten `dailymessages`, kein zusätzlicher Abruf. | 0.43.0 |
 | `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
 | `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
 | `bulletin` ("Bulletin ungelesen") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (alle abgerufenen Beiträge, bis zu 10, gelesen und ungelesen, mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 (`items` mit allen 10 seit 0.42.1) |
@@ -86,10 +87,33 @@ unten):
 | `messenger_last_message` ("Messenger letzte Nachricht") | State = Text der neuesten Messenger-Nachricht (auf 255 Zeichen gekürzt), `unknown` ohne Daten. Attribute: `message_date`, `sender`, `sender_is_staff`, `unread`, `full_text` und `threads` (neueste 10, Text auf 200 Zeichen gekürzt, ohne Ids). Threads ohne Kind-Zuordnung (Gruppen) erscheinen bei jedem Kind. Nicht live bestätigt. | 0.42.0 |
 | `holidays` ("Ferien und Urlaubszeiten") | State = Anzahl kommender (noch nicht beendeter) Ferien- und Urlaubszeiträume. Attribute: `next_title`, `next_from`, `next_to` (nächster Zeitraum) sowie `items` (die nächsten 5 mit Titel, von, bis, Art `holiday`/`vacation`). Abruf höchstens einmal pro Stunde; schlägt er fehl, zeigt der Sensor `unknown`. Endpunkte (`/users/{id}/holidayperiods`, `/vacationperiods`) nur aus der App-Analyse abgeleitet. Liefern sie live eine leere Liste, nutzt der Sensor seit 0.39.0 stattdessen Kalender-Items `InstitutionHoliday` (Titel aus `AdditionalInformation`) und zusammengefasste `Attendance_Vacation`-Tage der Anwesenheitswochen (Titel „Urlaub“) – ohne zusätzlichen Abruf. | 0.28.0 |
 | `opening_hours` ("Öffnungszeiten") | State = heutige Öffnungszeit der Einrichtung als Kurztext (z. B. `07:00-16:00`, sonst `geschlossen`). Attribut `week` = Wochenübersicht (Montag bis Sonntag). Abruf höchstens einmal pro Stunde; bei Fehler `unknown`. Endpunkt `/institutions/{id}/openinghours` nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.29.0 |
-| `binary_sensor.*` `open_now` ("Kita geöffnet") | An, solange die Einrichtung laut Öffnungszeiten jetzt geöffnet ist (HA-Zeitzone), sonst aus; `unknown` ohne Öffnungszeiten. Attribute `next_open`, `next_close`. Ferien/Schließtage werden nicht berücksichtigt. Datenbasis wie `opening_hours`, nicht live bestätigt. | 0.36.0 |
+| `binary_sensor.*` `open_now` ("Geöffnet") | An, solange die Einrichtung laut Öffnungszeiten jetzt geöffnet ist (HA-Zeitzone), sonst aus; `unknown` ohne Öffnungszeiten. Attribute `next_open`, `next_close`. Ferien/Schließtage werden nicht berücksichtigt. Datenbasis wie `opening_hours`, nicht live bestätigt. | 0.36.0 |
 | `pickup_persons` ("Abholpersonen") | State = Anzahl der hinterlegten Abholpersonen. Attribut `persons` = Liste mit **Namen** (aus Datenschutzgründen keine Telefonnummern, Ids oder sonstige Kontaktdaten; die App-Daten enthalten zudem keine Beziehungsangabe). Die Liste gehört zum Elternkonto und ist daher bei jedem Kind gleich. Abruf höchstens einmal pro Stunde; bei Fehler `unknown`. Endpunkt `/users/{id}/GetPickupPersons` live bestätigt (Felder `Id`, `Name`, `ProfileImageId`). | 0.30.0 |
 | `pickup_person_names` ("Abholpersonen Namen") | State = Namen kommagetrennt (auf 255 Zeichen gekürzt, `…`), ohne Personen `keine`. Attribut `names` = Liste der Namen (keine Ids). Gleiche Daten wie „Abholpersonen“, kein zusätzlicher Abruf. Der Sensor „Abholpersonen“ hat zusätzlich das Attribut `names_text`. | 0.40.0 |
 | `calendar.*` | Siehe [Kalender-Entität](#kalender-entität) unten. Seit 0.37.0 zusätzlich ganztägige Ereignisse „Ferien: …“/„Urlaub: …“ aus den Ferien-Daten des Kindes. Abwesenheiten sind seit 0.40.1 ganztägig. | 0.4.0 |
+
+### Untergeräte je Funktionsgruppe (seit 0.45.0)
+
+Die Geräteseite zeigt je Kind Kacheln pro Funktionsgruppe. Anzeigename = Gerätename + Entity-Name, z. B. „Max Abwesenheit Typ“.
+
+| Untergerät (Name) | Identifier | Entities (Schlüssel) |
+|---|---|---|
+| `<Kind> Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names` |
+| `<Kind> Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
+| `<Kind> Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
+| `<Kind> Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
+| `<Kind> Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
+| `<Kind> Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
+
+Alle Untergeräte haben `via_device` = Kind-Gerät, denselben Hersteller und
+dasselbe Modell und werden beim Setup über das Device-Registry angelegt. Am
+Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`, `daily_messages`,
+`attendance_status` und (nur erstes Kind) `unread_mail`; die Aggregat-Sensoren
+bleiben am Gerät „Alle Kinder (Übersicht)“. Einen „Betreuungsplan“-Sensor gibt
+es derzeit nicht (die Wochenanwesenheit enthält keine Zeiten). Entity-IDs und
+unique_ids sind unverändert.
+
+Das Kind-Gerät bleibt bestehen. Nach dem Update wandern die Entities in die Untergeräte; die Bereichszuordnung (Area) des Kind-Geräts wird **nicht** automatisch auf die Untergeräte übertragen. Entity-IDs, unique_ids, Services und Zustände bleiben gleich, Dashboards und Automationen laufen weiter. Rückweg: Version 0.44.1.
 
 ### Entities account-weit / Aggregat
 
@@ -382,23 +406,23 @@ beide senden garantiert nichts an die echte API:
    ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
-   - `date` **Abwesenheit Von** (Standard: heute) / **Abwesenheit Bis**
+   - `date` **Von** (Standard: heute) / **Bis** (Gerät „Abwesenheit“)
      (Standard: heute+1 Tag)
-   - `select` **Abwesenheit Typ** (vormals "Krankmeldung Typ";
+   - `select` **Typ** (vormals "Krankmeldung Typ";
      Illness/DayOff, Standard seit 0.23.0 **DayOff**; `entity_id`/
      `unique_id` unverändert: `select.<kind>_krankmeldung_typ`; die beiden
      Optionswerte werden in der HA-UI übersetzt angezeigt -
      "Krankheit"/"Urlaub/Frei" - ohne dass sich der zugrunde liegende
      API-Wert ändert)
-   - `text` **Abwesenheit Kommentar** (vormals "Krankmeldung Kommentar";
+   - `text` **Kommentar** (vormals "Krankmeldung Kommentar";
      optional, Standard leer; `entity_id`/`unique_id` unverändert:
      `text.<kind>_krankmeldung_kommentar`)
-   - `select` **Abwesenheit Grund** (vormals "Krankmeldung Grund"; die
+   - `select` **Grund** (vormals "Krankmeldung Grund"; die
      Krankheitsart-Liste der Original-App, exakte Reihenfolge, feste
      Optionen ohne Freitext; Standard seit 0.23.0 **keine Auswahl**
      (leer); `entity_id`/`unique_id` unverändert:
      `select.<kind>_krankmeldung_grund`)
-   - `button` **Abwesenheit melden** (vormals "Krankmeldung Dry-Run
+   - `button` **Melden** (vormals "Krankmeldung Dry-Run
      senden") — liest beim Drücken die aktuellen Werte der fünf
      Helfer-Entities aus und ruft intern exakt dieselbe Dry-Run-Logik wie
      der Service oben auf. **Hinweis:** Bei "DayOff" wird der Grund-Wert
@@ -424,18 +448,18 @@ Tag** vorbereiten: Der Service `lkos_kita.abholung_dry_run` und der Button
 `persistent_notification` mit „DRY RUN“ im Titel an. Es gibt keinen Code-Pfad,
 der etwas sendet.
 
-**Bedienung (Geräteseite des Kindes):** `date` **Abholung Datum** (Standard
-heute), `select` **Abholung Person** (Namen aus dem Sensor Abholpersonen plus
-„keine Auswahl“), `text` **Abholung Freitext** (abweichende Person ohne
-Eintrag in der Liste), **Abholung Kommentar**, **Abholung Bringzeit** (Uhrzeit, zu der das Kind
-an dem Tag gebracht wird) und **Abholung Abholzeit** (optional, `HH:MM`) und der Button **Abholung melden**.
+**Bedienung (Geräteseite des Kindes):** `date` **Datum** (Gerät „Abholung“) (Standard
+heute), `select` **Person** (Namen aus dem Sensor Abholpersonen plus
+„keine Auswahl“), `text` **Freitext** (abweichende Person ohne
+Eintrag in der Liste), **Kommentar**, **Bringzeit** (Uhrzeit, zu der das Kind
+an dem Tag gebracht wird) und **Abholzeit** (optional, `HH:MM`) und der Button **Melden**.
 Geprüft wird (Button und Service gleich): Datum heute bis 60 Tage voraus,
 genau eines von Abholperson/Freitext, Zeiten leer oder `HH:MM`, Abholzeit nicht
 vor Bringzeit. Nach Erfolg setzen sich alle Helfer zurück, bei einem Fehler
 bleiben die Eingaben erhalten. Ist die Abholpersonen-Liste nicht abrufbar,
 funktioniert weiterhin der Freitext.
 
-**Bringzeit-Vorbelegung:** **Abholung Bringzeit** wird mit der heutigen
+**Bringzeit-Vorbelegung:** **Bringzeit** wird mit der heutigen
 Eincheckzeit des Kindes vorbelegt, solange du nichts eingetragen hast. Der Wert
 wird aus den Kalenderdaten abgeleitet (`StartDate` des `CheckinStatus`-Items,
 früheste Eincheckzeit des Tages); ein eigener Wert wird nie überschrieben. Nach
@@ -443,7 +467,7 @@ dem Absenden und um Mitternacht beginnt das Feld wieder leer und füllt sich
 automatisch. Die Annahme, dass `StartDate` die Eincheckzeit ist, ist nicht für
 alle Einrichtungen bestätigt. 
 
-**Abholzeit-Vorbelegung:** Nach dem Auschecken wird **Abholung Abholzeit**
+**Abholzeit-Vorbelegung:** Nach dem Auschecken wird **Abholzeit**
 analog aus dem `EndDate` des `CheckinStatus`-Items (nur Status `CheckedOut`,
 bei mehreren Check-ins die späteste Zeit) vorbelegt; ein eigener Wert wird nie
 überschrieben, Reset wie bei der Bringzeit. Solange das Kind eingecheckt ist,
@@ -470,17 +494,17 @@ Abholung nötig. Details: `docs/recon/lkos-kita-pickup-sick-details-recon.md`.
 Die „Check-in Nachricht“ der App ist die Tagesmitteilung an die Kita
 (`/users/{childId}/dailymessages`). Seit Version 0.43.0 lässt sie sich
 vorbereiten: Der Service `lkos_kita.send_checkin_message` (Felder `device_id`,
-`message`, optional `date`) und der Button **Check-in Nachricht melden** bauen
+`message`, optional `date`) und der Button **Melden** bauen
 den Request `POST /users/{childId}/dailymessages` mit `{Message, UserId, Date}`
 und zeigen ihn nur in einer `persistent_notification` („DRY RUN, nichts
 gesendet“) an. Es gibt keinen Code-Pfad, der etwas sendet.
 
-**Bedienung (Geräteseite des Kindes):** `text` **Check-in Nachricht Text**,
-`date` **Check-in Nachricht Datum** (Standard heute, um 00:00:05 und nach dem
-Absenden zurück auf heute) und der Button **Check-in Nachricht melden**.
+**Bedienung (Geräteseite des Kindes):** `text` **Text** (Gerät „Check-in Nachricht“),
+`date` **Datum** (Standard heute, um 00:00:05 und nach dem
+Absenden zurück auf heute) und der Button **Melden**.
 Geprüft wird: Text nicht leer, höchstens 500 Zeichen (Schutzgrenze der
 Integration, kein App-Limit), Datum nicht in der Vergangenheit. Nach Erfolg setzen sich beide Helfer zurück, bei einem Fehler
-bleiben die Eingaben erhalten. Der Sensor **Check-in Nachricht heute** zeigt
+bleiben die Eingaben erhalten. Der Sensor **Heute** zeigt
 die heutige Tagesmitteilung.
 
 **Aus dem App-Code abgeleitet, nicht live bestätigt:** Body-Schlüssel `Date`

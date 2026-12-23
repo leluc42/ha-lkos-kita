@@ -19,7 +19,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import CONF_USERNAME, DOMAIN
+from .const import CONF_USERNAME, DOMAIN, ENTITY_GROUPS
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     ABHOLUNG_HELPER_KINDS,
@@ -51,17 +51,17 @@ _LOGGER = logging.getLogger(__name__)
 
 SEND_DESCRIPTION = ButtonEntityDescription(
     key="krankmeldung_dry_run_senden",
-    name="Abwesenheit melden",
+    name="Melden",
     icon="mdi:send-clock-outline",
 )
 ABHOLUNG_BUTTON_DESCRIPTION = ButtonEntityDescription(
     key="abholung_dry_run_senden",
-    name="Abholung melden",
+    name="Melden",
     icon="mdi:account-arrow-left",
 )
 CHECKIN_MESSAGE_BUTTON_DESCRIPTION = ButtonEntityDescription(
     key="checkin_message_dry_run_senden",
-    name="Check-in Nachricht melden",
+    name="Melden",
     icon="mdi:message-arrow-right-outline",
 )
 
@@ -79,19 +79,20 @@ async def async_setup_entry(
     entities: list[ButtonEntity] = []
     if children:
         legacy_child_name = children[0].get("name")
+        legacy_child_id = children[0].get("id")
         entities.append(
-            LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, child=child))
         entities.append(
-            LkosKitaAbholungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaAbholungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaAbholungDryRunButton(entry.entry_id, username, child=child))
 
         entities.append(
-            LkosKitaCheckinMessageButton(entry.entry_id, username, legacy_child_name=legacy_child_name)
+            LkosKitaCheckinMessageButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
         )
         for child in children[1:]:
             entities.append(LkosKitaCheckinMessageButton(entry.entry_id, username, child=child))
@@ -117,9 +118,15 @@ class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -187,9 +194,15 @@ class LkosKitaAbholungDryRunButton(ButtonEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -240,9 +253,15 @@ class LkosKitaCheckinMessageButton(ButtonEntity):
         username: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
-            entry_id, username, child=child, legacy_child_name=legacy_child_name
+            entry_id,
+            username,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(self.entity_description.key),
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info

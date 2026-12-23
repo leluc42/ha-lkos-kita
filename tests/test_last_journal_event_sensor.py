@@ -264,8 +264,8 @@ class TestLastJournalEventMultiChild:
         assert {
             frozenset(e._attr_device_info["identifiers"]) for e in journal_entities
         } == {
-            frozenset({("lkos_kita", "entryA")}),
-            frozenset({("lkos_kita", "entryA_100")}),
+            frozenset({("lkos_kita", "99_tagesbericht")}),
+            frozenset({("lkos_kita", "100_tagesbericht")}),
         }
 
     @pytest.mark.asyncio

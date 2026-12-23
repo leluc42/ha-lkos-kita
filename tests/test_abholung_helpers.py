@@ -137,13 +137,13 @@ class TestDefaults:
             button_mod.ABHOLUNG_BUTTON_DESCRIPTION.name,
         ]
         assert names == [
-            "Abholung Datum",
-            "Abholung Person",
-            "Abholung Freitext",
-            "Abholung Kommentar",
-            "Abholung Bringzeit",
-            "Abholung Abholzeit",
-            "Abholung melden",
+            "Datum",
+            "Person",
+            "Freitext",
+            "Kommentar",
+            "Bringzeit",
+            "Abholzeit",
+            "Melden",
         ]
         # display name only: key (entity_id/unique_id basis) stays stable
         assert text_mod.ABHOLUNG_ANKUNFT_DESCRIPTION.key == "abholung_ankunft"

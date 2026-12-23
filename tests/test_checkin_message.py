@@ -101,7 +101,7 @@ class TestSensor:
         d = sensor_mod.CHECKIN_MESSAGE_DESCRIPTION
         assert d.key == "checkin_message_today"
         assert d.translation_key == "checkin_message_today"
-        assert d.name == "Check-in Nachricht heute"
+        assert d.name == "Heute"
         assert (sensor_mod.LkosKitaCheckinMessageSensor, d) in sensor_mod._EXTRA_PER_CHILD_ENTITIES
         assert _sensor([]) ._attr_unique_id == "entryA_checkin_message_today"
 
@@ -178,16 +178,16 @@ class TestHelpers:
         h = Helpers(hass)
         assert h.text.native_value == ""
         assert h.datum.native_value == TODAY
-        assert text_mod.CHECKIN_MESSAGE_TEXT_DESCRIPTION.name == "Check-in Nachricht Text"
-        assert date_mod.CHECKIN_MESSAGE_DATUM_DESCRIPTION.name == "Check-in Nachricht Datum"
-        assert button_mod.CHECKIN_MESSAGE_BUTTON_DESCRIPTION.name == "Check-in Nachricht melden"
+        assert text_mod.CHECKIN_MESSAGE_TEXT_DESCRIPTION.name == "Text"
+        assert date_mod.CHECKIN_MESSAGE_DATUM_DESCRIPTION.name == "Datum"
+        assert button_mod.CHECKIN_MESSAGE_BUTTON_DESCRIPTION.name == "Melden"
         names = [
             sensor_mod.CHECKIN_MESSAGE_DESCRIPTION.name,
             text_mod.CHECKIN_MESSAGE_TEXT_DESCRIPTION.name,
             date_mod.CHECKIN_MESSAGE_DATUM_DESCRIPTION.name,
             button_mod.CHECKIN_MESSAGE_BUTTON_DESCRIPTION.name,
         ]
-        assert all(n.startswith("Check-in Nachricht") for n in names)
+        assert names == ["Heute", "Text", "Datum", "Melden"]  # Praefix steckt im Geraet
         assert not any(ch.isdigit() for n in names for ch in n)
         assert h.text._attr_unique_id == "entryA_checkin_message_text"
         assert h.datum._attr_unique_id == "entryA_checkin_message_datum"
@@ -473,7 +473,7 @@ class TestTranslations:
 
     def test_german_names(self):
         d = self._load("translations/de.json")["entity"]
-        assert d["sensor"]["checkin_message_today"]["name"] == "Check-in Nachricht heute"
-        assert d["text"]["checkin_message_text"]["name"] == "Check-in Nachricht Text"
-        assert d["date"]["checkin_message_datum"]["name"] == "Check-in Nachricht Datum"
-        assert d["button"]["checkin_message_dry_run_senden"]["name"] == "Check-in Nachricht melden"
+        assert d["sensor"]["checkin_message_today"]["name"] == "Heute"
+        assert d["text"]["checkin_message_text"]["name"] == "Text"
+        assert d["date"]["checkin_message_datum"]["name"] == "Datum"
+        assert d["button"]["checkin_message_dry_run_senden"]["name"] == "Melden"

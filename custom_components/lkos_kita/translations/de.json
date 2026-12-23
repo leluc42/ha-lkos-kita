@@ -41,14 +41,14 @@
   "entity": {
     "select": {
       "krankmeldung_typ": {
-        "name": "Abwesenheit Typ",
+        "name": "Typ",
         "state": {
           "Illness": "Krankheit",
           "DayOff": "Urlaub/Frei"
         }
       },
       "krankmeldung_grund": {
-        "name": "Abwesenheit Grund",
+        "name": "Grund",
         "state": {
           "Durchfall": "Durchfall",
           "Erbrechen": "Erbrechen",
@@ -69,7 +69,7 @@
         }
       },
       "abholung_person": {
-        "name": "Abholung Person",
+        "name": "Person",
         "state": {
           "keine Auswahl": "keine Auswahl"
         }
@@ -77,52 +77,52 @@
     },
     "date": {
       "krankmeldung_von": {
-        "name": "Abwesenheit Von"
+        "name": "Von"
       },
       "krankmeldung_bis": {
-        "name": "Abwesenheit Bis"
+        "name": "Bis"
       },
       "abholung_datum": {
-        "name": "Abholung Datum"
+        "name": "Datum"
       },
       "checkin_message_datum": {
-        "name": "Check-in Nachricht Datum"
+        "name": "Datum"
       }
     },
     "text": {
       "krankmeldung_kommentar": {
-        "name": "Abwesenheit Kommentar"
+        "name": "Kommentar"
       },
       "abholung_freitext": {
-        "name": "Abholung Freitext"
+        "name": "Freitext"
       },
       "abholung_kommentar": {
-        "name": "Abholung Kommentar"
+        "name": "Kommentar"
       },
       "abholung_ankunft": {
-        "name": "Abholung Bringzeit"
+        "name": "Bringzeit"
       },
       "abholung_abholzeit": {
-        "name": "Abholung Abholzeit"
+        "name": "Abholzeit"
       },
       "checkin_message_text": {
-        "name": "Check-in Nachricht Text"
+        "name": "Text"
       }
     },
     "button": {
       "krankmeldung_dry_run_senden": {
-        "name": "Abwesenheit melden"
+        "name": "Melden"
       },
       "abholung_dry_run_senden": {
-        "name": "Abholung melden"
+        "name": "Melden"
       },
       "checkin_message_dry_run_senden": {
-        "name": "Check-in Nachricht melden"
+        "name": "Melden"
       }
     },
     "binary_sensor": {
       "open_now": {
-        "name": "Kita geöffnet"
+        "name": "Geöffnet"
       }
     },
     "sensor": {
@@ -165,7 +165,7 @@
         "name": "Messenger letzte Nachricht"
       },
       "checkin_message_today": {
-        "name": "Check-in Nachricht heute"
+        "name": "Heute"
       }
     }
   },

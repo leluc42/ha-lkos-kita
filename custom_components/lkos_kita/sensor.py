@@ -11,7 +11,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_USERNAME, DOMAIN
+from .const import CONF_USERNAME, DOMAIN, ENTITY_GROUPS
+from .entity import group_device_info
 from .bulletin import summarize_bulletin
 from .checkin_message import todays_checkin_message
 from .holidays import summarize_holidays
@@ -107,7 +108,7 @@ MEALPLAN_TEXT_DESCRIPTION = SensorEntityDescription(
 )
 DIARY_TEXT_DESCRIPTION = SensorEntityDescription(
     key="tagesbericht_text",
-    name="Tagesbericht Text",
+    name="Text",
     icon="mdi:notebook-outline",
 )
 
@@ -175,7 +176,7 @@ MESSENGER_LAST_DESCRIPTION = SensorEntityDescription(
 # "Check-in Nachricht"), from the already fetched dailymessages (no new call).
 CHECKIN_MESSAGE_DESCRIPTION = SensorEntityDescription(
     key="checkin_message_today",
-    name="Check-in Nachricht heute",
+    name="Heute",
     icon="mdi:message-flash-outline",
     translation_key="checkin_message_today",
 )
@@ -264,6 +265,7 @@ async def async_setup_entry(
     entities: list[LkosKitaChildEntityBase | LkosKitaAggregateSensor] = []
     if children:
         legacy_child_name = children[0].get("name")
+        legacy_child_id = children[0].get("id")
         entities.extend(
             LkosKitaSensor(
                 coordinator,
@@ -271,6 +273,7 @@ async def async_setup_entry(
                 username,
                 entry.entry_id,
                 legacy_child_name=legacy_child_name,
+                legacy_child_id=legacy_child_id,
             )
             for description in SENSOR_DESCRIPTIONS
         )
@@ -285,6 +288,7 @@ async def async_setup_entry(
                 username,
                 entry.entry_id,
                 legacy_child_name=legacy_child_name,
+                legacy_child_id=legacy_child_id,
             )
             for entity_class, description in _EXTRA_PER_CHILD_ENTITIES
         )
@@ -308,7 +312,16 @@ async def async_setup_entry(
             LkosKitaAggregateSensor(coordinator, description, entry.entry_id)
             for description in AGGREGATE_SENSOR_DESCRIPTIONS
         )
-        entities.append(LkosKitaMailboxSensor(coordinator, MAILBOX_DESCRIPTION, entry.entry_id))
+        entities.append(
+            LkosKitaMailboxSensor(
+                coordinator,
+                MAILBOX_DESCRIPTION,
+                entry.entry_id,
+                username=username,
+                legacy_child_name=children[0].get("name"),
+                legacy_child_id=children[0].get("id"),
+            )
+        )
 
     async_add_entities(entities)
 
@@ -336,6 +349,7 @@ class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
         entry_id: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
@@ -357,12 +371,24 @@ class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
             self._attr_unique_id = f"{entry_id}_{child['id']}_{description.key}"
             device_identifier = f"{entry_id}_{child['id']}"
             device_name = child.get("name") or str(child["id"])
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_identifier)},
-            name=device_name,
-            manufacturer="Assemble/Nemborn (inoffiziell)",
-            model="LK Osnabrück Kita",
-        )
+        group = ENTITY_GROUPS.get(description.key)
+        if group:
+            # 0.45.0: Untergeraet der Funktionsgruppe (via_device = Kind-Geraet).
+            self._attr_device_info = group_device_info(
+                entry_id,
+                username,
+                group,
+                child=child,
+                legacy_child_name=legacy_child_name,
+                legacy_child_id=legacy_child_id,
+            )
+        else:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, device_identifier)},
+                name=device_name,
+                manufacturer="Assemble/Nemborn (inoffiziell)",
+                model="LK Osnabrück Kita",
+            )
 
     def _child_payload(self, data: dict[str, Any], flat_key: str) -> Any:
         """Resolve one flat data key, legacy-child-flat vs per-child-nested.
@@ -1018,6 +1044,27 @@ class LkosKitaMailboxSensor(LkosKitaAggregateSensor):
     and ``mails`` (subject, date, read, sender initials if present) - never
     mail bodies. Lives on the account-level device like the aggregates.
     """
+
+    def __init__(
+        self,
+        coordinator: LkosKitaCoordinator,
+        description: SensorEntityDescription,
+        entry_id: str,
+        username: str = "",
+        legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
+    ) -> None:
+        super().__init__(coordinator, description, entry_id)
+        # Das Postfach gehoert zum Elternkonto; in der Geraeteansicht liegt es
+        # (0.45.0) bei der Gruppe "Nachrichten" des ERSTEN Kindes. unique_id
+        # bleibt die Konto-ID.
+        self._attr_device_info = group_device_info(
+            entry_id,
+            username,
+            ENTITY_GROUPS[description.key],
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+        )
 
     def _summary(self) -> dict[str, Any] | None:
         data = self.coordinator.data or {}

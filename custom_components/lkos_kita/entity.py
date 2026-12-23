@@ -29,12 +29,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo, async_get as async_get_device_registry
 
-from .const import DOMAIN
+from .const import DEVICE_GROUP_NAMES, DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+
+MANUFACTURER = "Assemble/Nemborn (inoffiziell)"
+MODEL = "LK Osnabrück Kita"
 
 
 class ChildDeviceContext(NamedTuple):
@@ -50,6 +54,8 @@ def resolve_child_device_context(
     username: str,
     child: dict[str, Any] | None = None,
     legacy_child_name: str | None = None,
+    legacy_child_id: int | str | None = None,
+    group: str | None = None,
 ) -> ChildDeviceContext:
     """Compute (device_identifier, DeviceInfo) exactly like sensor.py/calendar.py.
 
@@ -66,13 +72,87 @@ def resolve_child_device_context(
         device_name = child.get("name") or str(child["id"])
         child_id = child["id"]
 
-    device_info = DeviceInfo(
-        identifiers={(DOMAIN, device_identifier)},
-        name=device_name,
-        manufacturer="Assemble/Nemborn (inoffiziell)",
-        model="LK Osnabrück Kita",
-    )
+    if group:
+        device_info = group_device_info(
+            entry_id,
+            username,
+            group,
+            child=child,
+            legacy_child_name=legacy_child_name,
+            legacy_child_id=legacy_child_id,
+        )
+    else:
+        device_info = DeviceInfo(
+            identifiers={(DOMAIN, device_identifier)},
+            name=device_name,
+            manufacturer=MANUFACTURER,
+            model=MODEL,
+        )
     return ChildDeviceContext(device_identifier, device_info, child_id)
+
+
+def group_device_info(
+    entry_id: str,
+    username: str,
+    group: str,
+    child: dict[str, Any] | None = None,
+    legacy_child_name: str | None = None,
+    legacy_child_id: int | str | None = None,
+) -> DeviceInfo:
+    """Untergeraet einer Funktionsgruppe je Kind (0.45.0).
+
+    Identifier ``(DOMAIN, f"{kind_id}_{gruppe}")`` (Kind-Id statt Entry-Id,
+    damit zwei Kinder getrennte Untergeraete bekommen), Name
+    ``"<Kind> <Gruppe>"``, ``via_device`` = bisheriges Kind-Geraet. Ist die
+    Id des Legacy-Kindes unbekannt (nur Alt-Aufrufer/Tests), dient die
+    Entry-Id als Ersatz.
+    """
+    if child is None:
+        parent_identifier = entry_id
+        child_name = legacy_child_name or username
+        child_key = legacy_child_id if legacy_child_id is not None else entry_id
+    else:
+        parent_identifier = f"{entry_id}_{child['id']}"
+        child_name = child.get("name") or str(child["id"])
+        child_key = child["id"]
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"{child_key}_{group}")},
+        name=f"{child_name} {DEVICE_GROUP_NAMES[group]}",
+        manufacturer=MANUFACTURER,
+        model=MODEL,
+        via_device=(DOMAIN, parent_identifier),
+    )
+
+
+def all_group_identifiers(children: list[dict[str, Any]]) -> set[str]:
+    """Alle Gruppen-Identifier der aktuellen Kinder (fuer die Geraete-Entfernung)."""
+    return {f"{child['id']}_{group}" for child in children for group in DEVICE_GROUP_NAMES}
+
+
+def async_ensure_devices(hass: "HomeAssistant", entry: Any) -> None:
+    """Kind-Geraete und Untergeraete im Device-Registry anlegen (vor den Plattformen).
+
+    ``via_device`` verlangt, dass das Kind-Geraet existiert, bevor eine
+    Entity des Untergeraets hinzugefuegt wird; deshalb zuerst Kind, dann
+    Gruppen. Ohne aufgeloeste Kinder passiert nichts.
+    """
+    children = entry.runtime_data.children if entry.runtime_data else []
+    if not children:
+        return
+    registry = async_get_device_registry(hass)
+    username = entry.data.get("username", "")
+    for idx, child in enumerate(children):
+        kwargs: dict[str, Any] = (
+            {"legacy_child_name": child.get("name"), "legacy_child_id": child.get("id")}
+            if idx == 0
+            else {}
+        )
+        sub = None if idx == 0 else child
+        ctx = resolve_child_device_context(entry.entry_id, username, sub, kwargs.get("legacy_child_name"))
+        registry.async_get_or_create(config_entry_id=entry.entry_id, **ctx.device_info)
+        for group in DEVICE_GROUP_NAMES:
+            info = group_device_info(entry.entry_id, username, group, child=sub, **kwargs)
+            registry.async_get_or_create(config_entry_id=entry.entry_id, **info)
 
 
 # --- Krankmeldung helper-entity registry (button.py reads this) ---

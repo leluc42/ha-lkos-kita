@@ -16,6 +16,7 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
+from .entity import all_group_identifiers, async_ensure_devices
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 from .services import async_setup_services
 
@@ -52,6 +53,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
     # krankmeldung_dry_run service (see services.py) - idempotent so a
     # second account/config entry does not try to double-register it.
     async_setup_services(hass)
+
+    # Kind- und Untergeraete vorab anlegen (via_device braucht das Kind-Geraet).
+    async_ensure_devices(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -99,6 +103,7 @@ def _current_device_identifiers(entry: LkosKitaConfigEntry) -> set[str] | None:
     entry_id = entry.entry_id
     identifiers = {entry_id, f"{entry_id}_aggregate"}
     identifiers.update(f"{entry_id}_{child['id']}" for child in children[1:])
+    identifiers.update(all_group_identifiers(children))
     return identifiers
 
 

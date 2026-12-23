@@ -105,11 +105,13 @@ class TestDefaults:
     def test_device_info_matches_child_device(self):
         """Same device identifier the child's existing sensors/calendar use."""
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99), _child(100, "Mia")])
-        typ = select_mod.LkosKitaKrankmeldungTypSelect(hass, "entryA", "user", legacy_child_name="Max")
-        assert ("lkos_kita", "entryA") in typ._attr_device_info["identifiers"]
+        typ = select_mod.LkosKitaKrankmeldungTypSelect(
+            hass, "entryA", "user", legacy_child_name="Max", legacy_child_id=99
+        )
+        assert ("lkos_kita", "99_abwesenheit") in typ._attr_device_info["identifiers"]
 
         other_typ = select_mod.LkosKitaKrankmeldungTypSelect(hass, "entryA", "user", child=_child(100, "Mia"))
-        assert ("lkos_kita", "entryA_100") in other_typ._attr_device_info["identifiers"]
+        assert ("lkos_kita", "100_abwesenheit") in other_typ._attr_device_info["identifiers"]
 
     def test_unique_id_scheme(self):
         hass, _client, entry = _make_hass_with_entry("entryA", [_child(99)])

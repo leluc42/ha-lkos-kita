@@ -265,6 +265,13 @@ sys.modules["homeassistant.core"] = ha_core
 ha_device_registry_for_init = types.ModuleType("homeassistant.helpers.device_registry")
 
 
+class DeviceInfo(dict):
+    """Stand-in for the DeviceInfo TypedDict (kwargs -> dict)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+
 class DeviceEntry:
     """Minimal stand-in for homeassistant.helpers.device_registry.DeviceEntry."""
 
@@ -287,6 +294,20 @@ class FakeDeviceRegistry:
     def async_get(self, device_id):
         return self.devices.get(device_id)
 
+    def async_get_or_create(self, config_entry_id=None, identifiers=None, **kwargs):
+        """Record created devices (0.45.0 sub-devices); via_device must exist."""
+        via = kwargs.get("via_device")
+        if via is not None and not any(via in d.identifiers for d in self.devices.values()):
+            raise AssertionError(f"via_device {via} not created before child device")
+        for dev in self.devices.values():
+            if identifiers & dev.identifiers:
+                return dev
+        entry = DeviceEntry(identifiers=set(identifiers), config_entries={config_entry_id})
+        entry.name = kwargs.get("name")
+        entry.via_device = via
+        self.devices[f"dev{len(self.devices)}"] = entry
+        return entry
+
 
 def _dr_async_get(hass):
     registry = getattr(hass, "device_registry", None)
@@ -297,6 +318,7 @@ def _dr_async_get(hass):
 
 
 ha_device_registry_for_init.DeviceEntry = DeviceEntry
+ha_device_registry_for_init.DeviceInfo = DeviceInfo
 ha_device_registry_for_init.FakeDeviceRegistry = FakeDeviceRegistry
 ha_device_registry_for_init.async_get = _dr_async_get
 sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry_for_init
@@ -382,11 +404,6 @@ ha_sensor.SensorEntityDescription = SensorEntityDescription
 sys.modules["homeassistant.components.sensor"] = ha_sensor
 
 ha_device_registry = ha_device_registry_for_init
-
-
-class DeviceInfo(dict):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
 
 
 ha_device_registry.DeviceInfo = DeviceInfo

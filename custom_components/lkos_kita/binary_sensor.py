@@ -20,14 +20,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_USERNAME
+from .const import CONF_USERNAME, ENTITY_GROUPS
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 from .entity import resolve_child_device_context
 from .openinghours import compute_open_now
 
 OPEN_NOW_DESCRIPTION = BinarySensorEntityDescription(
     key="open_now",
-    name="Kita geöffnet",
+    name="Geöffnet",
     icon="mdi:door-open",
     translation_key="open_now",
 )
@@ -46,11 +46,19 @@ class LkosKitaOpenNowBinarySensor(CoordinatorEntity[LkosKitaCoordinator], Binary
         entry_id: str,
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
+        legacy_child_id: int | str | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
         self._child = child
-        ctx = resolve_child_device_context(entry_id, username, child, legacy_child_name)
+        ctx = resolve_child_device_context(
+            entry_id,
+            username,
+            child,
+            legacy_child_name,
+            legacy_child_id=legacy_child_id,
+            group=ENTITY_GROUPS.get(description.key),
+        )
         self._attr_device_info = ctx.device_info
         if child is None:
             self._attr_unique_id = f"{entry_id}_{description.key}"
@@ -108,6 +116,7 @@ async def async_setup_entry(
                 username,
                 entry.entry_id,
                 legacy_child_name=children[0].get("name"),
+                legacy_child_id=children[0].get("id"),
             )
         )
         entities.extend(
