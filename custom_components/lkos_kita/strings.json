@@ -43,35 +43,35 @@
       "krankmeldung_typ": {
         "name": "Typ",
         "state": {
-          "Illness": "Illness",
-          "DayOff": "Day off"
+          "Illness": "Krankheit",
+          "DayOff": "Frei"
         }
       },
       "krankmeldung_grund": {
         "name": "Grund",
         "state": {
-          "Durchfall": "Diarrhea",
-          "Erbrechen": "Vomiting",
-          "Durchfall + Erbrechen": "Diarrhea + Vomiting",
-          "Eiterflechte": "Impetigo",
-          "Erkältung": "Cold",
-          "Mittelohrentzündung": "Otitis Media",
-          "Asthmatische Bronchitis": "Asthmatic Bronchitis",
-          "Lungenentzündung": "Pneumonia",
+          "Durchfall": "Durchfall",
+          "Erbrechen": "Erbrechen",
+          "Durchfall + Erbrechen": "Durchfall + Erbrechen",
+          "Eiterflechte": "Eiterflechte",
+          "Erkältung": "Erkältung",
+          "Mittelohrentzündung": "Mittelohrentzündung",
+          "Asthmatische Bronchitis": "Asthmatische Bronchitis",
+          "Lungenentzündung": "Lungenentzündung",
           "Asthma": "Asthma",
-          "Halsentzündung": "Sore Throat",
-          "Fieber, unbekannte Ursache": "Fever, unknown cause",
-          "Grippe": "Flu",
-          "Windpocken": "Chickenpox",
-          "Sonstiges": "Other",
-          "Covid-19 Quarantäne": "Covid-19 Quarantine",
-          "Augenentzündung": "Eye Infection"
+          "Halsentzündung": "Halsentzündung",
+          "Fieber, unbekannte Ursache": "Fieber, unbekannte Ursache",
+          "Grippe": "Grippe",
+          "Windpocken": "Windpocken",
+          "Sonstiges": "Sonstiges",
+          "Covid-19 Quarantäne": "Covid-19 Quarantäne",
+          "Augenentzündung": "Augenentzündung"
         }
       },
       "abholung_person": {
         "name": "Person",
         "state": {
-          "keine Auswahl": "No selection"
+          "keine Auswahl": "keine Auswahl"
         }
       }
     },

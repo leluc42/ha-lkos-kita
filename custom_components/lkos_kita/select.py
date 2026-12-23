@@ -30,6 +30,8 @@ from .entity import (
     HELPER_GRUND,
     HELPER_TYP,
     HelperChangeNotifier,
+    add_helper_listener,
+    get_krankmeldung_helpers,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -126,20 +128,28 @@ class _LkosKitaKrankmeldungSelectBase(RestoreEntity, SelectEntity):
         last_state = await self.async_get_last_state()
         if last_state is not None and last_state.state in self.options:
             self._attr_current_option = last_state.state
+            self._after_restore()
+
+    def _after_restore(self) -> None:
+        """Hook after a restored value (Typ informs Grund, 0.46.3)."""
+
+    def _state_changed(self) -> None:
+        """Write the state (HelperChangeNotifier hooks in here)."""
+        self.async_write_ha_state()
 
     async def async_select_option(self, option: str) -> None:
         self._attr_current_option = option
-        self.async_write_ha_state()
+        self._state_changed()
 
     _default_option: str | None = None
 
     async def async_reset_to_default(self) -> None:
         """Back to the initial value (after a report)."""
         self._attr_current_option = self._default_option
-        self.async_write_ha_state()
+        self._state_changed()
 
 
-class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
+class LkosKitaKrankmeldungTypSelect(HelperChangeNotifier, _LkosKitaKrankmeldungSelectBase):
     """select.<kind>_krankmeldung_typ - Illness/DayOff, default DayOff.
 
     See const.py KRANKMELDUNG_DEFAULT_TYPE for why this entity-only
@@ -151,9 +161,14 @@ class LkosKitaKrankmeldungTypSelect(_LkosKitaKrankmeldungSelectBase):
     _attr_options = list(KRANKMELDUNG_TYPE_OPTIONS)
     _helper_kind = HELPER_TYP
     _default_option = KRANKMELDUNG_DEFAULT_TYPE
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._attr_current_option = KRANKMELDUNG_DEFAULT_TYPE
+
+    def _after_restore(self) -> None:
+        # Grund-Verfuegbarkeit haengt am Typ: nach dem Restore neu schreiben lassen.
+        self._notify_helper_change()
 
 
 class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
@@ -169,12 +184,29 @@ class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
     """
 
     entity_description = GRUND_DESCRIPTION
+    # 0.46.3: Zustands-Uebersetzung (de = Wert, en englisch); Optionen bleiben deutsch.
+    _attr_translation_key = "krankmeldung_grund"
     _attr_options = list(KRANKMELDUNG_CAUSE_OPTIONS)
     _helper_kind = HELPER_GRUND
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._attr_current_option = None
+        self._registry_hass = args[0] if args else kwargs.get("hass")
+
+    @property
+    def available(self) -> bool:
+        """Nicht verfuegbar bei Typ Frei (DayOff): der Grund wird dann ignoriert (0.46.3)."""
+        typ = get_krankmeldung_helpers(self._registry_hass, self._entry_id, self._device_identifier).get(HELPER_TYP)
+        return getattr(typ, "current_option", None) != "DayOff"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            add_helper_listener(
+                self._registry_hass, self._entry_id, self._device_identifier, self.async_write_ha_state
+            )
+        )
 
 
 class LkosKitaAbholungPersonSelect(HelperChangeNotifier, SelectEntity):

@@ -2,6 +2,30 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.46.3] - 2026-12-23
+### Changed
+- **Typ zeigt „Krankheit“/„Frei“:** Die deutsche Zustands-Übersetzung des
+  Typ-Selects lautet jetzt „Frei“ statt „Urlaub/Frei“; die Optionswerte
+  bleiben `Illness`/`DayOff`. `strings.json` enthielt für Typ, Grund und
+  Person noch englische Zustandstexte und spiegelt jetzt `de.json`.
+- **Grund nur bei Krankheit:** Der Grund-Select ist bei Typ „Frei“ (`DayOff`)
+  nicht verfügbar (`available = False`), bei „Krankheit“ verfügbar. Er
+  aktualisiert sich sofort, wenn der Typ geändert oder nach einem Neustart
+  wiederhergestellt wird. Zusätzlich hat er jetzt einen `translation_key`
+  (englische Anzeige in `en.json`; deutsche Werte unverändert).
+- **Bis folgt Von:** Wird Von auf einen Tag nach Bis gesetzt, übernimmt Bis
+  automatisch den Von-Wert. Liegt Bis beim Melden trotzdem vor Von (z. B. per
+  Automation gesetzt), gibt es weiter die deutsche Fehlermeldung „Abwesend bis
+  darf nicht vor Abwesend von liegen.“
+
+### Hinweise
+- Ursache „Typ zeigt DayOff“ geprüft: Die Übersetzung war vorhanden und aktiv
+  (Registry-Eintrag mit `translation_key`, Home Assistant übersetzt den
+  Zustand). `DayOff` ist der technische Zustand, den Automationen, Templates,
+  die API und die Zustandsliste der Entwicklerwerkzeuge zeigen; die
+  Oberfläche zeigt die Übersetzung. Die Optionen sind korrekt zugeordnet.
+- Entity-IDs und unique_ids bleiben unverändert. Weiterhin nur Dry-Run.
+
 ## [0.46.2] - 2026-12-23
 ### Added
 - **Sensor „Vorschau“ (Gruppe Abholung, `pickup_preview`):** zeigt als

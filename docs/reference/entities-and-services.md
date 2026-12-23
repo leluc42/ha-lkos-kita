@@ -110,9 +110,9 @@ Assistant; erst der Button wertet sie aus. `unique_id` = `{device_identifier}_{k
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Neustart | Reset nach erfolgreichem Button | Weitere Regeln |
 |---|---|---|---|---|---|---|---|
-| select | Typ | `krankmeldung_typ` | `Illness` oder `DayOff` | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
-| select | Grund | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`) | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht |
-| date | Von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute |
+| select | Typ | `krankmeldung_typ` | `Illness` oder `DayOff` (angezeigt per Zustands-Übersetzung „Krankheit“/„Frei“, seit 0.46.3) | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
+| select | Grund | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`); seit 0.46.3 mit `translation_key` | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht; seit 0.46.3 `available = False` bei Typ `DayOff` |
+| date | Von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute; seit 0.46.3: liegt Bis davor, übernimmt Bis den neuen Von-Wert |
 | date | Bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
 | text | Kommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
 | button | Melden | `krankmeldung_dry_run_senden` | – | – | – | setzt alle fünf Helfer zurück | Dry-Run, siehe Service |

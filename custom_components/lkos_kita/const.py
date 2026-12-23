@@ -59,7 +59,7 @@ PLATFORMS = ["sensor", "binary_sensor", "calendar", "select", "date", "text", "t
 # is not an arbitrary addition.
 KRANKMELDUNG_TYPE_OPTIONS = ("Illness", "DayOff")
 # Default for the select.py ENTITY only (what a freshly-added device shows
-# before anyone touches it). "DayOff" (Urlaub/Frei) is the safer default
+# before anyone touches it). "DayOff" (Frei) is the safer default
 # here because it needs no Grund/Cause at all, unlike "Illness" which now
 # requires one (see services.py's Illness-without-Grund validation) - so a
 # never-touched button press does not immediately fail for picking Illness

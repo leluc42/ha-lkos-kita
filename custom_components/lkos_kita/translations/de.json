@@ -44,7 +44,7 @@
         "name": "Typ",
         "state": {
           "Illness": "Krankheit",
-          "DayOff": "Urlaub/Frei"
+          "DayOff": "Frei"
         }
       },
       "krankmeldung_grund": {

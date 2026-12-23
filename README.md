@@ -429,13 +429,15 @@ beide senden garantiert nichts an die echte API:
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
    - `date` **Von** (Standard: heute) / **Bis** (Gerät „Abwesenheit“)
-     (Standard: heute+1 Tag)
+     (Standard: heute+1 Tag; seit 0.46.3 übernimmt Bis automatisch den
+     Von-Wert, wenn Von auf einen späteren Tag gesetzt wird)
    - `select` **Typ** (vormals "Krankmeldung Typ";
      Illness/DayOff, Standard seit 0.23.0 **DayOff**; `entity_id`/
      `unique_id` unverändert: `select.<kind>_krankmeldung_typ`; die beiden
      Optionswerte werden in der HA-UI übersetzt angezeigt -
-     "Krankheit"/"Urlaub/Frei" - ohne dass sich der zugrunde liegende
-     API-Wert ändert)
+     "Krankheit"/"Frei" (seit 0.46.3, vorher "Urlaub/Frei") - ohne dass sich
+     der zugrunde liegende Wert ändert: der Zustand der Entity (z. B. in
+     Automationen, Templates oder der API) bleibt `Illness`/`DayOff`)
    - `text` **Kommentar** (vormals "Krankmeldung Kommentar";
      optional, Standard leer; `entity_id`/`unique_id` unverändert:
      `text.<kind>_krankmeldung_kommentar`)
@@ -443,7 +445,8 @@ beide senden garantiert nichts an die echte API:
      Krankheitsart-Liste der Original-App, exakte Reihenfolge, feste
      Optionen ohne Freitext; Standard seit 0.23.0 **keine Auswahl**
      (leer); `entity_id`/`unique_id` unverändert:
-     `select.<kind>_krankmeldung_grund`)
+     `select.<kind>_krankmeldung_grund`; seit 0.46.3 bei Typ „Frei“ nicht
+     verfügbar, weil der Grund dann ignoriert wird)
    - `button` **Melden** (vormals "Krankmeldung Dry-Run
      senden") — liest beim Drücken die aktuellen Werte der fünf
      Helfer-Entities aus und ruft intern exakt dieselbe Dry-Run-Logik wie

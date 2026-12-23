@@ -25,6 +25,7 @@ from .entity import (
     HELPER_CHECKIN_MESSAGE_DATUM,
     HELPER_VON,
     HelperChangeNotifier,
+    get_krankmeldung_helpers,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -171,6 +172,17 @@ class LkosKitaKrankmeldungVonDate(_LkosKitaKrankmeldungDateBase):
     entity_description = VON_DESCRIPTION
     _helper_kind = HELPER_VON
     _restore_last_value = False
+
+    async def async_set_value(self, value: date) -> None:
+        """Set Von; Bis of the same child follows if it would be earlier (0.46.3)."""
+        await super().async_set_value(value)
+        ctx = getattr(self, "_lkos_helper_ctx", None)
+        if ctx is None:
+            return
+        bis = get_krankmeldung_helpers(*ctx).get(HELPER_BIS)
+        current = getattr(bis, "native_value", None)
+        if bis is not None and isinstance(current, date) and current < value:
+            await bis.async_set_value(value)
 
 
 class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):

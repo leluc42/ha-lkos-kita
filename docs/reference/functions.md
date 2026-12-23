@@ -687,12 +687,17 @@ Je Kind ein `LkosKitaKrankmeldungTypSelect`,
 ### `LkosKitaKrankmeldungTypSelect`
 
 Optionen `Illness`, `DayOff`; Startwert und Reset `DayOff`;
-`translation_key` `krankmeldung_typ`; Kind `typ`.
+`translation_key` `krankmeldung_typ` (Anzeige „Krankheit“/„Frei“); Kind `typ`.
+Seit 0.46.3 mit `HelperChangeNotifier`: jede Änderung und ein
+wiederhergestellter Wert informieren den Grund-Select.
 
 ### `LkosKitaKrankmeldungGrundSelect`
 
 Optionen `KRANKMELDUNG_CAUSE_OPTIONS`; Startwert und Reset: keine Auswahl
-(`current_option is None`); Kind `grund`.
+(`current_option is None`); Kind `grund`. Seit 0.46.3 `translation_key`
+`krankmeldung_grund`; `available` (Property) ist `False`, solange der Typ
+desselben Kindes `DayOff` ist; ein Helfer-Listener schreibt den State bei
+jeder Typ-Änderung neu.
 
 ### `class LkosKitaAbholungPersonSelect(SelectEntity)`
 
@@ -730,7 +735,7 @@ Je Kind `LkosKitaKrankmeldungVonDate`, `LkosKitaKrankmeldungBisDate`,
 - `async_reset_to_default()`: Default setzen, State schreiben.
 - `async_set_value(value: date)`: setzen, State schreiben.
 
-Unterklassen: `LkosKitaKrankmeldungVonDate` (Offset 0, Kind `von`),
+Unterklassen: `LkosKitaKrankmeldungVonDate` (Offset 0, Kind `von`; seit 0.46.3 setzt `async_set_value` Bis desselben Kindes auf Von, wenn Bis früher läge),
 `LkosKitaKrankmeldungBisDate` (Offset 1, Kind `bis`),
 `LkosKitaAbholungDatumDate` (Offset 0, Kind `abholung_datum`,
 `translation_key` `abholung_datum`, Icon `mdi:calendar-account`).
