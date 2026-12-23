@@ -54,6 +54,7 @@ Device Class.
 | Geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
 | Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen), `names_text` (kommagetrennt, ≤ 255 Zeichen) | `unknown`, `{}` |
 | Abholpersonen Namen | `pickup_person_names` | Namen kommagetrennt (≤ 255 Zeichen, `…`), ohne Personen `keine` | `names` (Liste, keine Ids) | `keine`, `names: []` |
+| Vorschau (Gruppe Abholung, seit 0.46.2) | `pickup_preview` | Klartext der Abholung, die **Melden** senden würde (≤ 255 Zeichen, `…`), z. B. `Abholung am 22.12.2026 durch Erika Beispiel, Bringzeit 08:00` | `payload` (Dry-Run-Body, `ProxyId` verdeckt) | `unvollständig` mit `fehlend` (`Datum`, `Abholperson oder Freitext`) |
 | Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
 | Gesamt Tagesmitteilungen (alle Kinder) | `total_daily_messages` | Summe | – | `0` |
 | Anzahl eingecheckter Kinder | `checked_in_children_count` | Zahl (Einheit `Kinder`) | – | `0` |
@@ -273,7 +274,7 @@ Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `ent
 
 | Untergerät (Name) | Identifier | Entities (Schlüssel) |
 |---|---|---|
-| `<Kind> Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names` |
+| `<Kind> Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
 | `<Kind> Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
 | `<Kind> Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
 | `<Kind> Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |

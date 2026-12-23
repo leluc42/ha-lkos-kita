@@ -20,6 +20,7 @@ from .entity import (
     HELPER_ABHOLUNG_KOMMENTAR,
     HELPER_CHECKIN_MESSAGE_TEXT,
     HELPER_KOMMENTAR,
+    HelperChangeNotifier,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -158,16 +159,20 @@ class _LkosKitaAbholungText(TextEntity):
         self._device_identifier = device_identifier
         register_krankmeldung_helper(hass, entry_id, device_identifier, self._helper_kind, self)
 
+    def _state_changed(self) -> None:
+        """Write the state (HelperChangeNotifier hooks in here, 0.46.2)."""
+        self.async_write_ha_state()
+
     async def async_set_value(self, value: str) -> None:
         self._attr_native_value = value
-        self.async_write_ha_state()
+        self._state_changed()
 
     async def async_reset_to_default(self) -> None:
         self._attr_native_value = ""
-        self.async_write_ha_state()
+        self._state_changed()
 
 
-class LkosKitaAbholungFreitextText(_LkosKitaAbholungText):
+class LkosKitaAbholungFreitextText(HelperChangeNotifier, _LkosKitaAbholungText):
     """text.<kind>_abholung_freitext - abweichende Person als Freitext (Alternate)."""
 
     entity_description = ABHOLUNG_FREITEXT_DESCRIPTION
@@ -175,7 +180,7 @@ class LkosKitaAbholungFreitextText(_LkosKitaAbholungText):
     _helper_kind = HELPER_ABHOLUNG_FREITEXT
 
 
-class LkosKitaAbholungKommentarText(_LkosKitaAbholungText):
+class LkosKitaAbholungKommentarText(HelperChangeNotifier, _LkosKitaAbholungText):
     """text.<kind>_abholung_kommentar - optional comment."""
 
     entity_description = ABHOLUNG_KOMMENTAR_DESCRIPTION

@@ -531,9 +531,24 @@ class CoordinatorEntity(Generic[T]):
     def __init__(self, coordinator):
         self.coordinator = coordinator
 
+    hass = None
+
     @property
     def available(self):
         return True
+
+    async def async_added_to_hass(self):
+        """Real CoordinatorEntity registers its listener here (no-op in tests)."""
+
+    def async_on_remove(self, func):
+        self._on_remove_callbacks = getattr(self, "_on_remove_callbacks", [])
+        self._on_remove_callbacks.append(func)
+
+    def async_write_ha_state(self):
+        """Counts writes so tests can assert updates (0.46.2 Vorschau)."""
+        self._write_count = getattr(self, "_write_count", 0) + 1
+
+    _write_count = 0
 
 
 ha_update_coordinator.CoordinatorEntity = CoordinatorEntity

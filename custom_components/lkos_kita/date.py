@@ -24,6 +24,7 @@ from .entity import (
     HELPER_BIS,
     HELPER_CHECKIN_MESSAGE_DATUM,
     HELPER_VON,
+    HelperChangeNotifier,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -140,7 +141,7 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
         def _midnight(_now: Any) -> None:
             # Always reset, even a manually picked date (user request).
             self._attr_native_value = self._default_value()
-            self.async_write_ha_state()
+            self._state_changed()
 
         self.async_on_remove(async_track_time_change(self.hass, _midnight, hour=0, minute=0, second=5))
 
@@ -153,11 +154,15 @@ class _LkosKitaKrankmeldungDateBase(RestoreEntity, DateEntity):
     async def async_reset_to_default(self) -> None:
         """Back to today / today+1 (after a report and at midnight)."""
         self._attr_native_value = self._default_value()
+        self._state_changed()
+
+    def _state_changed(self) -> None:
+        """Write the state (HelperChangeNotifier hooks in here, 0.46.2)."""
         self.async_write_ha_state()
 
     async def async_set_value(self, value: date) -> None:
         self._attr_native_value = value
-        self.async_write_ha_state()
+        self._state_changed()
 
 
 class LkosKitaKrankmeldungVonDate(_LkosKitaKrankmeldungDateBase):
@@ -177,7 +182,7 @@ class LkosKitaKrankmeldungBisDate(_LkosKitaKrankmeldungDateBase):
     _restore_last_value = False
 
 
-class LkosKitaAbholungDatumDate(_LkosKitaKrankmeldungDateBase):
+class LkosKitaAbholungDatumDate(HelperChangeNotifier, _LkosKitaKrankmeldungDateBase):
     """date.<kind>_abholung_datum. Always today by default; never restored.
 
     Reuses the Krankmeldung date plumbing (dt_util.now() default, midnight

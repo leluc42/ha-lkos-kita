@@ -41,7 +41,7 @@ from .entity import (
     resolve_child_device_context,
 )
 from .const import ABHOLUNG_NO_PERSON
-from .time import format_hhmm
+from .common import format_hhmm
 from .services import (
     async_abholung_dry_run_for_identifier,
     async_checkin_message_dry_run_for_identifier,

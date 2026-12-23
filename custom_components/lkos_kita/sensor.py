@@ -12,7 +12,19 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_USERNAME, DOMAIN, ENTITY_GROUPS
-from .entity import group_device_info
+from .entity import (
+    HELPER_ABHOLUNG_ABHOLZEIT,
+    HELPER_ABHOLUNG_ANKUNFT,
+    HELPER_ABHOLUNG_DATUM,
+    HELPER_ABHOLUNG_FREITEXT,
+    HELPER_ABHOLUNG_KOMMENTAR,
+    HELPER_ABHOLUNG_PERSON,
+    add_helper_listener,
+    get_krankmeldung_helpers,
+    group_device_info,
+)
+from .services import build_abholung_preview
+from .common import format_hhmm
 from .bulletin import summarize_bulletin
 from .checkin_message import todays_checkin_message
 from .holidays import summarize_holidays
@@ -942,6 +954,76 @@ class LkosKitaPickupPersonNamesSensor(LkosKitaPickupPersonsSensor):
         return {"names": [p["name"] for p in summary["persons"]]}
 
 
+PICKUP_PREVIEW_DESCRIPTION = SensorEntityDescription(
+    key="pickup_preview",
+    name="Vorschau",
+    icon="mdi:text-box-search-outline",
+    translation_key="pickup_preview",
+)
+
+
+class LkosKitaPickupPreviewSensor(LkosKitaChildEntityBase):
+    """Abholung "Vorschau" (0.46.2): Klartext dessen, was "Melden" senden wuerde.
+
+    Liest die aktuellen Abholung-Helfer des Kindes aus der Helfer-Registry
+    und baut daraus per ``services.build_abholung_preview`` Zustand und
+    Attribute (``payload`` = Dry-Run-Body ohne ProxyId, bzw. ``fehlend``).
+    Aktualisiert sich bei jeder Helfer-Aenderung (``add_helper_listener``)
+    und mit dem Coordinator (Abholpersonen-Liste). Sendet nie etwas.
+    """
+
+    def _device_identifier(self) -> str:
+        entry_id = self._preview_entry_id
+        return entry_id if self._child is None else f"{entry_id}_{self._child['id']}"
+
+    def __init__(self, coordinator: LkosKitaCoordinator, description: SensorEntityDescription,
+                 username: str, entry_id: str, **kwargs: Any) -> None:
+        super().__init__(coordinator, description, username, entry_id, **kwargs)
+        self._preview_entry_id = entry_id
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            add_helper_listener(
+                self.hass, self._preview_entry_id, self._device_identifier(), self._on_helper_change
+            )
+        )
+
+    def _on_helper_change(self) -> None:
+        self.async_write_ha_state()
+
+    def _build(self) -> tuple[str, dict[str, Any]]:
+        helpers = (
+            get_krankmeldung_helpers(self.hass, self._preview_entry_id, self._device_identifier())
+            if self.hass is not None
+            else {}
+        )
+
+        def value(kind: str, attr: str = "native_value") -> Any:
+            entity = helpers.get(kind)
+            return getattr(entity, attr, None) if entity is not None else None
+
+        getter = getattr(self.coordinator, "cached_pickup_persons", None)
+        return build_abholung_preview(
+            value(HELPER_ABHOLUNG_DATUM),
+            value(HELPER_ABHOLUNG_PERSON, "current_option"),
+            value(HELPER_ABHOLUNG_FREITEXT),
+            value(HELPER_ABHOLUNG_KOMMENTAR),
+            format_hhmm(value(HELPER_ABHOLUNG_ANKUNFT)),
+            format_hhmm(value(HELPER_ABHOLUNG_ABHOLZEIT)),
+            getter() if callable(getter) else None,
+        )
+
+    @property
+    def native_value(self) -> Any:
+        return self._build()[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._build()[1]
+
+
+
 # Dedicated single-entity per-child sensors (one entity each, own entity
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
@@ -958,6 +1040,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaOpeningHoursSensor, OPENING_HOURS_DESCRIPTION),
     (LkosKitaPickupPersonsSensor, PICKUP_PERSONS_DESCRIPTION),
     (LkosKitaPickupPersonNamesSensor, PICKUP_PERSON_NAMES_DESCRIPTION),
+    (LkosKitaPickupPreviewSensor, PICKUP_PREVIEW_DESCRIPTION),
 )
 
 

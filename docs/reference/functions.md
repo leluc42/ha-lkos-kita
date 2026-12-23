@@ -349,6 +349,15 @@ Entfernt beim Setup je Kind nur die Registry-Einträge
 idempotent, mit INFO-Log je Eintrag; gibt die entfernten entity_ids zurück.
 Ohne aufgelöste Kinder passiert nichts.
 
+### `add_helper_listener(hass, entry_id, device_identifier, listener)` / `notify_helper_change(...)` / `HelperChangeNotifier` (seit 0.46.2)
+
+Kleine Listener-Liste je Kind-Gerät in `hass.data[DOMAIN]["helper_listeners"]`.
+Die Abholung-Helfer (Datum, Person, Freitext, Kommentar, Bringzeit, Abholzeit)
+melden über das Mixin `HelperChangeNotifier` jede Wertänderung
+(`_state_changed()`; `async_write_ha_state` ist in HA `@final` und wird nicht
+überschrieben). Der Sensor „Vorschau“ schreibt daraufhin seinen State neu.
+Listener-Fehler werden nur auf DEBUG geloggt.
+
 ### `register_krankmeldung_helper(hass, entry_id, device_identifier, kind, entity) -> None`
 
 Trägt eine Helper-Entity unter `kind` in die Registry ein. Aufrufer:
@@ -806,9 +815,10 @@ Services und gemeinsame Dry-Run-Logik. Felder und Regeln als Tabelle:
 | `_async_handle_krankmeldung_dry_run(call) -> None` | Service-Handler: parst `first_absent_day` und `last_absent_day` per `date.fromisoformat` (sonst `ServiceValidationError`), löst `device_id` auf, ruft die gemeinsame Funktion mit `type` (Standard `Illness`), `comment`, `cause` |
 | `_today() -> date` | `dt_util.now().date()` |
 | `_clean(value) -> str \| None` | trimmt, leer → `None` |
-| `_parse_hhmm(value, label) -> str \| None` | leer → `None`; sonst muss `HH:MM` passen (`_TIME_RE`), sonst `ServiceValidationError` |
+| `_parse_hhmm(value, label) -> str \| None` | leer → `None`; sonst muss `HH:MM` oder seit 0.46.0 `HH:MM:SS` passen (`_TIME_RE`, Rückgabe `HH:MM`), sonst `ServiceValidationError` |
 | `_build_abholung_payload(day, proxy_id, alternate, comment, arrive, leave) -> dict` | `PickupOverride`-Body: `Id` = 0, `Type` = `Pickup`, `DayOfTheWeek` = 0, `Arrive`/`Leave` = `{day}T{HH:MM}:00` (nur wenn gesetzt), `ProxyId` (0 ohne Auswahl), `Alternate` (nur wenn gesetzt), `Comment` (`""` bei leer); keine Nullfelder |
-| `_format_abholung_notification(preview, child_name, child_id, day, person) -> str` | Markdown; `ProxyId` wird als „aus Abholperson aufgelöst, nicht angezeigt“ ersetzt |
+| `_format_abholung_notification(preview, child_name, child_id, day, person) -> str` | Markdown; `ProxyId` wird als „aus Abholperson aufgelöst, nicht angezeigt“ ersetzt (`PROXY_ID_HIDDEN`) |
+| `build_abholung_preview(day, person, alternate, comment, arrive, leave, persons_raw) -> tuple[str, dict]` | seit 0.46.2, rein: Klartext (≤ 255 Zeichen, `…`) und `{"payload": Body}` (`ProxyId` verdeckt) bzw. `("unvollständig", {"fehlend": [...]})`; Grundlage des Sensors „Vorschau“ |
 | `_async_perform_abholung_dry_run(hass, entry, coordinator, child_id, child_name, day, person, alternate, comment, arrive, leave) -> None` | validiert (Datum nicht in der Vergangenheit und höchstens 60 Tage voraus, Person oder Freitext genau eins von beiden, Uhrzeiten `HH:MM` und Abholzeit nicht vor Ankunft, Person muss in `cached_pickup_persons()` stehen), baut `build_request_preview("POST", "/users/{child_id}/schedule/overrides")`, loggt und erzeugt die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) |
 | `async_abholung_dry_run_for_identifier(hass, entry_id, device_identifier, *, day, person, alternate, comment, arrive, leave) -> None` | Einstieg für den Abholung-Button |
 | `_async_perform_checkin_message_dry_run(hass, entry, coordinator, child_id, child_name, message, day) -> None` | validiert (Text nicht leer, ≤ 500 Zeichen (Schutzgrenze, kein App-Limit), Datum nicht vor heute; übersetzte `ServiceValidationError`), baut den Body und zeigt ihn als DRY-RUN-Benachrichtigung; kein HTTP |

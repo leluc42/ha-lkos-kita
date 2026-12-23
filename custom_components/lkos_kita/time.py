@@ -25,11 +25,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
+from .common import format_hhmm  # noqa: F401 - re-export (button/sensor)
 from .const import CONF_USERNAME, ENTITY_GROUPS
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     HELPER_ABHOLUNG_ABHOLZEIT,
     HELPER_ABHOLUNG_ANKUNFT,
+    HelperChangeNotifier,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -48,15 +50,6 @@ ABHOLZEIT_DESCRIPTION = TimeEntityDescription(
     key="abholung_abholzeit", name="Abholzeit", icon="mdi:clock-out"
 )
 UNIQUE_ID_SUFFIX = "_time"
-
-
-def format_hhmm(value: Any) -> str | None:
-    """``datetime.time`` -> ``"HH:MM"`` (strings pass through, empty -> None)."""
-    if isinstance(value, time):
-        return value.strftime("%H:%M")
-    if isinstance(value, str):
-        return value or None
-    return None
 
 
 async def async_setup_entry(
@@ -87,7 +80,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class _LkosKitaAbholungAutoTime(TimeEntity):
+class _LkosKitaAbholungAutoTime(HelperChangeNotifier, TimeEntity):
     """Shared plumbing: device, helper registry, auto-fill, resets."""
 
     _attr_has_entity_name = True
@@ -139,7 +132,7 @@ class _LkosKitaAbholungAutoTime(TimeEntity):
             # Stale data of the previous day must not refill right now.
             self._user_set = False
             self._attr_native_value = None
-            self._write_state()
+            self._state_changed()
 
         self.async_on_remove(async_track_time_change(self.hass, _midnight, hour=0, minute=0, second=5))
 
@@ -173,25 +166,27 @@ class _LkosKitaAbholungAutoTime(TimeEntity):
         self._attr_native_value = value
         return True
 
-    def _write_state(self) -> None:
+    def _state_changed(self) -> None:
+        """Write the state once in HA and inform the preview listeners (0.46.2)."""
         if self.hass is not None:
             self.async_write_ha_state()
+        self._notify_helper_change()
 
     @callback
     def _handle_coordinator_update(self) -> None:
         if self._apply_auto():
-            self._write_state()
+            self._state_changed()
 
     async def async_set_value(self, value: time | None) -> None:
         self._user_set = True
         self._attr_native_value = value
-        self._write_state()
+        self._state_changed()
 
     async def async_reset_to_default(self) -> None:
         self._user_set = False
         self._attr_native_value = None
         self._apply_auto()
-        self._write_state()
+        self._state_changed()
 
 
 class LkosKitaAbholungBringzeitTime(_LkosKitaAbholungAutoTime):

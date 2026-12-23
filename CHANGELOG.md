@@ -2,6 +2,28 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.46.2] - 2026-12-23
+### Added
+- **Sensor „Vorschau“ (Gruppe Abholung, `pickup_preview`):** zeigt als
+  deutschen Klartext, was **Melden** senden würde, z. B. „Abholung am
+  22.12.2026 durch Erika Beispiel, Bringzeit 08:00, Abholzeit 15:30,
+  Kommentar: …“ (höchstens 255 Zeichen, sonst mit „…“ gekürzt). Attribut
+  `payload` = Dry-Run-Body (die interne `ProxyId` bleibt verdeckt wie in der
+  Benachrichtigung).
+- Fehlen Datum oder Abholperson/Freitext, steht der Sensor auf
+  `unvollständig`; das Attribut `fehlend` nennt die fehlenden Felder.
+- Der Sensor aktualisiert sich sofort bei jeder Änderung der
+  Abholung-Eingaben (Datum, Person, Freitext, Bringzeit, Abholzeit,
+  Kommentar), auch nach dem Zurücksetzen durch **Melden**.
+
+### Hinweise
+- Neue Entity `sensor.<kind>_abholung_vorschau`; alle übrigen Entity-IDs und
+  unique_ids bleiben unverändert.
+- Die Vorschau prüft nur die Vollständigkeit; die übrigen Prüfungen
+  (Zeitraum, nicht Person und Freitext zugleich, Zeitfolge) erfolgen wie
+  bisher beim Melden.
+- Nur Dry-Run, nichts wird gesendet.
+
 ## [0.46.1] - 2026-12-23
 ### Changed
 - **Bringzeit und Abholzeit sind jetzt Uhrzeit-Entities (`time`):** Statt der

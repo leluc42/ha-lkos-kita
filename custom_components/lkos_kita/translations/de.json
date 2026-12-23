@@ -168,6 +168,9 @@
       },
       "checkin_message_today": {
         "name": "Heute"
+      },
+      "pickup_preview": {
+        "name": "Vorschau"
       }
     }
   },

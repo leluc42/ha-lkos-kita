@@ -75,6 +75,7 @@ OLD_PER_CHILD_KEYS = {
     "abholung_datum", "abholung_freitext", "abholung_kommentar",
     # 0.46.1: Bringzeit/Abholzeit sind time-Entities mit neuer unique_id
     "abholung_ankunft_time", "abholung_abholzeit_time",
+    "pickup_preview",  # 0.46.2: neuer Vorschau-Sensor
     "abholung_dry_run_senden", "checkin_message_text",
     "checkin_message_datum", "checkin_message_dry_run_senden",
 }
@@ -100,7 +101,7 @@ GROUP_KEYS = {
     "abholung": {
         "abholung_person", "abholung_datum", "abholung_freitext", "abholung_kommentar",
         "abholung_ankunft", "abholung_abholzeit", "abholung_dry_run_senden",
-        "pickup_persons", "pickup_person_names",
+        "pickup_persons", "pickup_person_names", "pickup_preview",
     },
     "abwesenheit": {
         "krankmeldung_typ", "krankmeldung_grund", "krankmeldung_von", "krankmeldung_bis",

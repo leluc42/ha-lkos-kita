@@ -237,6 +237,7 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor | `opening_hours` | Öffnungszeiten | `opening_hours` | `LkosKitaOpeningHoursSensor` |
 | binary_sensor | `open_now` | Geöffnet | `open_now` | `LkosKitaOpenNowBinarySensor` |
 | sensor | `pickup_persons` | Abholpersonen | `pickup_persons` | `LkosKitaPickupPersonsSensor` |
+| sensor | `pickup_preview` (seit 0.46.2) | Vorschau | `pickup_preview` | `LkosKitaPickupPreviewSensor` |
 | sensor (Aggregat) | `active_children_count` | Anzahl aktiver Kinder | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `total_daily_messages` | Gesamt Tagesmitteilungen (alle Kinder) | – | `LkosKitaAggregateSensor` |
 | sensor (Aggregat) | `checked_in_children_count` | Anzahl eingecheckter Kinder | – | `LkosKitaAggregateSensor` |
@@ -295,6 +296,7 @@ Kindern gleich.
 | `bulletin` | Anzahl ungelesener Einträge (`IsRead` ist JSON-`false`); leere Liste → `0`; Abruf-/Formfehler → `None` | `latest_title`, `latest_type`, `latest_published`, `items` (alle abgerufenen, bis zu 10: `type`, `title`, `teaser` max. 200 Zeichen, `published` ISO mit Zeitzone, `read`) | App-Analyse |
 | `holidays` | Anzahl noch nicht beendeter Perioden | `next_title`, `next_from`, `next_to`, `items` (nächste 5: `title` max. 100 Zeichen, `from`, `to`, `kind` = `holiday`\|`vacation`) | beide Abrufe gescheitert → `None` |
 | `opening_hours` | Öffnungszeit von heute, z. B. `07:00-16:00` oder `geschlossen` | `week`: Dict `Montag`…`Sonntag` → Text | Tag mit fehlendem oder gleichem Öffnen/Schließen zählt als geschlossen |
+| `pickup_preview` | Klartext der geplanten Abholung (≤ 255 Zeichen) oder `unvollständig` | `payload` (Dry-Run-Body) bzw. `fehlend` (Liste fehlender Felder) | `ProxyId` im Body verdeckt |
 | `pickup_persons` | Anzahl der Abholpersonen | `persons`: Liste `{"name"}` (max. 100 Zeichen) | nur Namen, nie Ids, Bilder, Kontaktdaten |
 | `active_children_count` | `len(children)` des Coordinators-Daten | – | Einheit `Kinder` |
 | `total_daily_messages` | Summe der Nachrichtenzahlen aller Kinder | – | |

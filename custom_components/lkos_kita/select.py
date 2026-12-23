@@ -29,6 +29,7 @@ from .entity import (
     HELPER_ABHOLUNG_PERSON,
     HELPER_GRUND,
     HELPER_TYP,
+    HelperChangeNotifier,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -176,7 +177,7 @@ class LkosKitaKrankmeldungGrundSelect(_LkosKitaKrankmeldungSelectBase):
         self._attr_current_option = None
 
 
-class LkosKitaAbholungPersonSelect(SelectEntity):
+class LkosKitaAbholungPersonSelect(HelperChangeNotifier, SelectEntity):
     """select.<kind>_abholung_person - names from the cached GetPickupPersons list.
 
     Options = "keine Auswahl" + the names of the coordinator's last good
@@ -217,6 +218,11 @@ class LkosKitaAbholungPersonSelect(SelectEntity):
         self._attr_current_option = ABHOLUNG_NO_PERSON
         register_krankmeldung_helper(hass, entry_id, device_identifier, HELPER_ABHOLUNG_PERSON, self)
 
+    def _state_changed(self) -> None:
+        """Write the state and inform the preview listeners (0.46.2)."""
+        self.async_write_ha_state()
+        self._notify_helper_change()
+
     @property
     def options(self) -> list[str]:
         getter = getattr(self._coordinator, "cached_pickup_persons", None)
@@ -233,7 +239,7 @@ class LkosKitaAbholungPersonSelect(SelectEntity):
         """Drop a selection that is no longer in the refreshed list."""
         if self._attr_current_option not in self.options:
             self._attr_current_option = ABHOLUNG_NO_PERSON
-        self.async_write_ha_state()
+        self._state_changed()
 
     async def async_select_option(self, option: str) -> None:
         if option not in self.options:
@@ -241,8 +247,8 @@ class LkosKitaAbholungPersonSelect(SelectEntity):
                 f"'{option}' steht nicht in der aktuellen Abholpersonen-Liste."
             )
         self._attr_current_option = option
-        self.async_write_ha_state()
+        self._state_changed()
 
     async def async_reset_to_default(self) -> None:
         self._attr_current_option = ABHOLUNG_NO_PERSON
-        self.async_write_ha_state()
+        self._state_changed()

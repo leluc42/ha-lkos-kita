@@ -566,6 +566,67 @@ def _build_abholung_payload(
     return body
 
 
+# ProxyId (personenbezogene Id) nie in Benachrichtigung oder Attributen zeigen.
+PROXY_ID_HIDDEN = "<aus Abholperson aufgelöst, nicht angezeigt>"
+PREVIEW_INCOMPLETE = "unvollständig"
+PREVIEW_MAX_LENGTH = 255
+
+
+def build_abholung_preview(
+    day: date | None,
+    person: str | None,
+    alternate: str | None,
+    comment: str | None,
+    arrive: str | None,
+    leave: str | None,
+    persons_raw: Any,
+) -> tuple[str, dict[str, Any]]:
+    """Klartext + Attribute der Abholung-Vorschau (0.46.2), rein und ohne HTTP.
+
+    Zeigt, was "Melden" senden wuerde: Datum, Person oder Freitext, Zeiten,
+    Kommentar (max. 255 Zeichen, sonst mit "…" gekuerzt) und als Attribut
+    ``payload`` den Dry-Run-Body (ProxyId verdeckt). Ohne Datum bzw. ohne
+    Person/Freitext: ``"unvollständig"`` und Attribut ``fehlend``. Die
+    Pruefungen beim Melden (Zeitraum, nicht beides, Zeitfolge) bleiben in
+    :func:`_async_perform_abholung_dry_run`.
+    """
+    person = _clean(person)
+    if person == ABHOLUNG_NO_PERSON:
+        person = None
+    alternate = _clean(alternate)
+    comment = _clean(comment)
+    arrive = _clean(arrive)
+    leave = _clean(leave)
+
+    missing = []
+    if day is None:
+        missing.append("Datum")
+    if person is None and alternate is None:
+        missing.append("Abholperson oder Freitext")
+    if missing:
+        return PREVIEW_INCOMPLETE, {"fehlend": missing}
+
+    who = person if person is not None else f"{alternate} (Freitext)"
+    parts = [f"Abholung am {day:%d.%m.%Y} durch {who}"]
+    if arrive:
+        parts.append(f"Bringzeit {arrive}")
+    if leave:
+        parts.append(f"Abholzeit {leave}")
+    if comment:
+        parts.append(f"Kommentar: {comment}")
+    text = ", ".join(parts)
+    if len(text) > PREVIEW_MAX_LENGTH:
+        text = text[: PREVIEW_MAX_LENGTH - 1] + "…"
+
+    proxy_id = 0
+    if person is not None:
+        proxy_id = pickup_person_ids(persons_raw).get(person, 0)
+    body = _build_abholung_payload(day, proxy_id, alternate if person is None else None, comment, arrive, leave)
+    if body.get("ProxyId"):
+        body["ProxyId"] = PROXY_ID_HIDDEN
+    return text, {"payload": body}
+
+
 def _format_abholung_notification(
     preview: dict[str, Any],
     child_name: str | None,
@@ -577,7 +638,7 @@ def _format_abholung_notification(
     # of the body is shown exactly as built.
     body = dict(preview["body"])
     if body.get("ProxyId"):
-        body["ProxyId"] = "<aus Abholperson aufgelöst, nicht angezeigt>"
+        body["ProxyId"] = PROXY_ID_HIDDEN
     return "\n".join(
         [
             "**⚠️ DRY RUN – es wurde NICHTS an die echte LKOS-Kita-API gesendet.**",

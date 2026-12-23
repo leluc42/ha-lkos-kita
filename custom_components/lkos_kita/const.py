@@ -159,6 +159,7 @@ ENTITY_GROUPS: dict[str, str] = {
     "abholung_dry_run_senden": GROUP_ABHOLUNG,
     "pickup_persons": GROUP_ABHOLUNG,
     "pickup_person_names": GROUP_ABHOLUNG,
+    "pickup_preview": GROUP_ABHOLUNG,  # 0.46.2
     # Abwesenheit
     "krankmeldung_typ": GROUP_ABWESENHEIT,
     "krankmeldung_grund": GROUP_ABWESENHEIT,

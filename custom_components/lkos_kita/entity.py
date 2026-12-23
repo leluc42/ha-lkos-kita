@@ -290,6 +290,63 @@ def register_krankmeldung_helper(
 ) -> None:
     """Register one Krankmeldung helper entity so the button can find it."""
     _registry(hass).setdefault((entry_id, device_identifier), {})[kind] = entity
+    try:
+        entity._lkos_helper_ctx = (hass, entry_id, device_identifier)
+    except AttributeError:  # pragma: no cover - slots/frozen test doubles
+        pass
+
+
+# --- Aenderungs-Listener der Helfer (0.46.2, Vorschau-Sensor) ---
+
+_LISTENER_KEY = "helper_listeners"
+
+
+def add_helper_listener(
+    hass: "HomeAssistant", entry_id: str, device_identifier: str, listener: Any
+) -> Any:
+    """Call ``listener()`` whenever a helper of this device writes its state.
+
+    Returns the unsubscribe callable (for ``async_on_remove``).
+    """
+    listeners = hass.data.setdefault(DOMAIN, {}).setdefault(_LISTENER_KEY, {})
+    bucket = listeners.setdefault((entry_id, device_identifier), [])
+    bucket.append(listener)
+
+    def _remove() -> None:
+        if listener in bucket:
+            bucket.remove(listener)
+
+    return _remove
+
+
+def notify_helper_change(hass: Any, entry_id: str, device_identifier: str) -> None:
+    """Inform the listeners of one device (fail-open: a listener error is only logged)."""
+    if hass is None:
+        return
+    listeners = hass.data.get(DOMAIN, {}).get(_LISTENER_KEY, {})
+    for listener in list(listeners.get((entry_id, device_identifier), [])):
+        try:
+            listener()
+        except Exception:  # noqa: BLE001 - eine Vorschau darf nie die Eingabe stoeren
+            _LOGGER.debug("Helper listener failed", exc_info=True)
+
+
+class HelperChangeNotifier:
+    """Mixin (vor der Basisklasse): meldet jede Wertaenderung an die Listener.
+
+    Die Basisklasse schreibt ihren State in ``_state_changed()``; das Mixin
+    ruft danach die Listener (``async_write_ha_state`` ist in HA ``@final``
+    und wird deshalb nicht ueberschrieben).
+    """
+
+    def _notify_helper_change(self) -> None:
+        ctx = getattr(self, "_lkos_helper_ctx", None)
+        if ctx is not None:
+            notify_helper_change(*ctx)
+
+    def _state_changed(self) -> None:
+        super()._state_changed()  # type: ignore[misc]
+        self._notify_helper_change()
 
 
 def get_krankmeldung_helpers(

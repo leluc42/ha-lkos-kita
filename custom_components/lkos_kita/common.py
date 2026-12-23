@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time as dt_time
 from html.parser import HTMLParser
 from typing import Any
 
@@ -125,3 +125,12 @@ def html_to_text(value: Any) -> str:
         raw = re.sub(r"<[^>]*>", " ", value)
     lines = (re.sub(r"[ \t\r\f\v\u00a0]+", " ", line).strip() for line in raw.split("\n"))
     return "\n".join(line for line in lines if line and line != "-")
+
+
+def format_hhmm(value: Any) -> str | None:
+    """``datetime.time`` -> ``"HH:MM"`` (strings pass through, empty -> None)."""
+    if isinstance(value, dt_time):
+        return value.strftime("%H:%M")
+    if isinstance(value, str):
+        return value or None
+    return None
