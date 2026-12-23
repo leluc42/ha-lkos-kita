@@ -99,14 +99,16 @@
       "abholung_kommentar": {
         "name": "Comment"
       },
+      "checkin_message_text": {
+        "name": "Text"
+      }
+    },
+    "time": {
       "abholung_ankunft": {
         "name": "Drop-off time"
       },
       "abholung_abholzeit": {
         "name": "Pickup time"
-      },
-      "checkin_message_text": {
-        "name": "Text"
       }
     },
     "button": {

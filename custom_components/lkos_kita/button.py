@@ -41,6 +41,7 @@ from .entity import (
     resolve_child_device_context,
 )
 from .const import ABHOLUNG_NO_PERSON
+from .time import format_hhmm
 from .services import (
     async_abholung_dry_run_for_identifier,
     async_checkin_message_dry_run_for_identifier,
@@ -227,8 +228,8 @@ class LkosKitaAbholungDryRunButton(ButtonEntity):
             person=None if person == ABHOLUNG_NO_PERSON else person,
             alternate=helpers[HELPER_ABHOLUNG_FREITEXT].native_value or None,
             comment=helpers[HELPER_ABHOLUNG_KOMMENTAR].native_value or None,
-            arrive=helpers[HELPER_ABHOLUNG_ANKUNFT].native_value or None,
-            leave=helpers[HELPER_ABHOLUNG_ABHOLZEIT].native_value or None,
+            arrive=format_hhmm(helpers[HELPER_ABHOLUNG_ANKUNFT].native_value),
+            leave=format_hhmm(helpers[HELPER_ABHOLUNG_ABHOLZEIT].native_value),
         )
 
         for kind in ABHOLUNG_HELPER_KINDS:

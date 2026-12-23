@@ -50,7 +50,7 @@ ERR_INVALID_OTP = "invalid_otp"
 ERR_UNKNOWN = "unknown"
 
 # Platforms provided by this integration.
-PLATFORMS = ["sensor", "binary_sensor", "calendar", "select", "date", "text", "button"]
+PLATFORMS = ["sensor", "binary_sensor", "calendar", "select", "date", "text", "time", "button"]
 
 # --- Krankmeldung helper entities (select/date/text/button) ---
 

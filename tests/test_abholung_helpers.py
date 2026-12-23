@@ -4,7 +4,7 @@ DRY RUN ONLY: no real HTTP request may ever happen. All names/ids are invented.
 """
 import json
 import sys
-from datetime import date, timedelta
+from datetime import date, time as dtime, timedelta
 
 import pytest
 
@@ -14,6 +14,7 @@ select_mod = sys.modules["custom_components.lkos_kita.select"]
 date_mod = sys.modules["custom_components.lkos_kita.date"]
 text_mod = sys.modules["custom_components.lkos_kita.text"]
 button_mod = sys.modules["custom_components.lkos_kita.button"]
+time_mod = sys.modules["custom_components.lkos_kita.time"]
 entity_mod = sys.modules["custom_components.lkos_kita.entity"]
 pickups_mod = sys.modules["custom_components.lkos_kita.pickups"]
 api_mod = sys.modules["custom_components.lkos_kita.api"]
@@ -88,8 +89,8 @@ class Child:
         )
         self.freitext = text_mod.LkosKitaAbholungFreitextText(hass, "entryA", "user", **kw)
         self.kommentar = text_mod.LkosKitaAbholungKommentarText(hass, "entryA", "user", **kw)
-        self.ankunft = text_mod.LkosKitaAbholungAnkunftText(hass, "entryA", "user", **kw)
-        self.abholzeit = text_mod.LkosKitaAbholungAbholzeitText(hass, "entryA", "user", **kw)
+        self.ankunft = time_mod.LkosKitaAbholungBringzeitTime(hass, "entryA", "user", **kw)
+        self.abholzeit = time_mod.LkosKitaAbholungAbholzeitTime(hass, "entryA", "user", **kw)
         self.button = button_mod.LkosKitaAbholungDryRunButton("entryA", "user", **kw)
         self.button.hass = hass
 
@@ -123,8 +124,9 @@ class TestDefaults:
         ch = Child(hass, coord)
         assert ch.datum.native_value == date.today()
         assert ch.person.current_option == NO_PERSON
-        for e in (ch.freitext, ch.kommentar, ch.ankunft, ch.abholzeit):
+        for e in (ch.freitext, ch.kommentar):
             assert e.native_value == ""
+        assert ch.ankunft.native_value is None and ch.abholzeit.native_value is None
 
     def test_names_share_prefix_and_ids_stable(self):
         names = [
@@ -132,8 +134,8 @@ class TestDefaults:
             select_mod.ABHOLUNG_PERSON_DESCRIPTION.name,
             text_mod.ABHOLUNG_FREITEXT_DESCRIPTION.name,
             text_mod.ABHOLUNG_KOMMENTAR_DESCRIPTION.name,
-            text_mod.ABHOLUNG_ANKUNFT_DESCRIPTION.name,
-            text_mod.ABHOLUNG_ABHOLZEIT_DESCRIPTION.name,
+            time_mod.BRINGZEIT_DESCRIPTION.name,
+            time_mod.ABHOLZEIT_DESCRIPTION.name,
             button_mod.ABHOLUNG_BUTTON_DESCRIPTION.name,
         ]
         assert names == [
@@ -146,9 +148,9 @@ class TestDefaults:
             "Melden",
         ]
         # display name only: key (entity_id/unique_id basis) stays stable
-        assert text_mod.ABHOLUNG_ANKUNFT_DESCRIPTION.key == "abholung_ankunft"
+        assert time_mod.BRINGZEIT_DESCRIPTION.key == "abholung_ankunft"
         hass, _c, coord = _setup()
-        assert Child(hass, coord).ankunft._attr_unique_id == "entryA_abholung_ankunft"
+        assert Child(hass, coord).ankunft._attr_unique_id == "entryA_abholung_ankunft_time"
 
     def test_unique_ids_distinct_per_child(self):
         hass, _c, coord = _setup()
@@ -412,8 +414,8 @@ class TestButton:
         await ch.datum.async_set_value(_tomorrow())
         await ch.person.async_select_option("Erika Beispiel")
         await ch.kommentar.async_set_value("Test")
-        await ch.ankunft.async_set_value("08:00")
-        await ch.abholzeit.async_set_value("16:00")
+        await ch.ankunft.async_set_value(dtime(8, 0))
+        await ch.abholzeit.async_set_value(dtime(16, 0))
         await ch.button.async_press()
         assert captured["body"]["ProxyId"] == 7001
         assert captured["body"]["Comment"] == "Test"
@@ -421,8 +423,9 @@ class TestButton:
         assert len(hass.notifications) == 1
         assert ch.datum.native_value == date.today()
         assert ch.person.current_option == NO_PERSON
-        for e in (ch.freitext, ch.kommentar, ch.ankunft, ch.abholzeit):
+        for e in (ch.freitext, ch.kommentar):
             assert e.native_value == ""
+        assert ch.ankunft.native_value is None and ch.abholzeit.native_value is None
 
     async def test_validation_error_keeps_inputs(self):
         hass, _c, coord = _setup()
@@ -486,7 +489,7 @@ class TestServicePath:
         day = _tomorrow()
         await ch.datum.async_set_value(day)
         await ch.person.async_select_option("Otto Muster")
-        await ch.ankunft.async_set_value("07:00")
+        await ch.ankunft.async_set_value(dtime(7, 0))
         await ch.button.async_press()
 
         call = core_mod.ServiceCall(

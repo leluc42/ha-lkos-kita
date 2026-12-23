@@ -31,6 +31,7 @@ import logging
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.helpers.device_registry import DeviceInfo, async_get as async_get_device_registry
+from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 
 try:  # HA ab 2026.9: echte Child Devices
     from homeassistant.helpers.device_registry import ChildDeviceInfo
@@ -227,6 +228,39 @@ def async_ensure_devices(hass: "HomeAssistant", entry: Any) -> None:
                 _drop_via_link(registry, device)
             else:
                 registry.async_get_or_create(config_entry_id=entry.entry_id, **_info_kwargs(info))
+
+
+# 0.46.1: Bringzeit/Abholzeit sind time-Entities; die alten text-Entities
+# (unique_id "<geraet>_abholung_ankunft" / "_abholung_abholzeit") entfallen.
+LEGACY_TIME_TEXT_KEYS = ("abholung_ankunft", "abholung_abholzeit")
+
+
+def async_remove_legacy_time_texts(hass: "HomeAssistant", entry: Any) -> list[str]:
+    """Remove ONLY the two old text registry entries per child (idempotent).
+
+    Looks each one up by (``text``, ``lkos_kita``, unique_id) - never by
+    entity_id pattern - so renamed entities are found and nothing else of
+    this or another integration is touched. Without resolved children
+    nothing happens. Returns the removed entity_ids (logged on INFO).
+    """
+    children = entry.runtime_data.children if entry.runtime_data else []
+    if not children:
+        return []
+    registry = async_get_entity_registry(hass)
+    removed: list[str] = []
+    for idx, child in enumerate(children):
+        device_identifier = entry.entry_id if idx == 0 else f"{entry.entry_id}_{child['id']}"
+        for key in LEGACY_TIME_TEXT_KEYS:
+            entity_id = registry.async_get_entity_id("text", DOMAIN, f"{device_identifier}_{key}")
+            if entity_id is None:
+                continue
+            registry.async_remove(entity_id)
+            removed.append(entity_id)
+            _LOGGER.info(
+                "Alte text-Entity %s entfernt (seit 0.46.1 time-Entity fuer Bringzeit/Abholzeit)",
+                entity_id,
+            )
+    return removed
 
 
 # --- Krankmeldung helper-entity registry (button.py reads this) ---

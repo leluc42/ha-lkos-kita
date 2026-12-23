@@ -99,14 +99,16 @@
       "abholung_kommentar": {
         "name": "Kommentar"
       },
+      "checkin_message_text": {
+        "name": "Text"
+      }
+    },
+    "time": {
       "abholung_ankunft": {
         "name": "Bringzeit"
       },
       "abholung_abholzeit": {
         "name": "Abholzeit"
-      },
-      "checkin_message_text": {
-        "name": "Text"
       }
     },
     "button": {

@@ -2,6 +2,30 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.46.1] - 2026-12-23
+### Changed
+- **Bringzeit und Abholzeit sind jetzt Uhrzeit-Entities (`time`):** Statt der
+  Textfelder (HH:MM) gibt es je Kind zwei `time`-Entities in der Gruppe
+  Abholung mit Uhrzeit-Auswahl. Vorbelegung aus Ein-/Auscheckzeit, Reset nach
+  dem Melden und um 00:00:05 bleiben wie bisher. Der Button **Melden** liest
+  die neuen Entities.
+
+### Removed
+- **Achtung, neue Entity-IDs:** Die bisherigen Entities
+  `text.<kind>_abholung_bringzeit` und `text.<kind>_abholung_abholzeit` fallen
+  weg. Neu sind `time.<kind>_abholung_bringzeit` und
+  `time.<kind>_abholung_abholzeit` (neue unique_ids mit Suffix `_time`).
+  **Automationen, Skripte und Dashboards, die die alten `text.*`-Entities
+  nutzen, bitte anpassen** (`time.set_value` statt `text.set_value`, Wert als
+  Uhrzeit).
+- Beim Setup werden die Registry-Einträge der alten text-Entities gezielt per
+  unique_id entfernt: nur diese zwei je Kind, idempotent, mit INFO-Logeintrag.
+  Alle übrigen Entities behalten unique_id und Entity-ID.
+
+### Hinweise
+- Nur gegen Mocks getestet, nicht gegen ein echtes Home Assistant.
+- Weiterhin nur Dry-Run, nichts wird gesendet.
+
 ## [0.46.0] - 2026-12-23
 ### Changed
 - **Aktions-Formulare in Eingabe-Reihenfolge:** Die Dry-Run-Aktionen fragen

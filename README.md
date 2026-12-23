@@ -472,8 +472,10 @@ der etwas sendet.
 **Bedienung (Geräteseite des Kindes):** `date` **Datum** (Gerät „Abholung“) (Standard
 heute), `select` **Person** (Namen aus dem Sensor Abholpersonen plus
 „keine Auswahl“), `text` **Freitext** (abweichende Person ohne
-Eintrag in der Liste), **Kommentar**, **Bringzeit** (Uhrzeit, zu der das Kind
-an dem Tag gebracht wird) und **Abholzeit** (optional, `HH:MM`) und der Button **Melden**.
+Eintrag in der Liste), **Kommentar**, `time` **Bringzeit** (Uhrzeit, zu der das Kind
+an dem Tag gebracht wird) und `time` **Abholzeit** (beide optional, Uhrzeit-Auswahl;
+seit 0.46.1 `time.<kind>_abholung_bringzeit`/`time.<kind>_abholung_abholzeit`
+statt der früheren `text`-Entities) und der Button **Melden**.
 Geprüft wird (Button und Service gleich): Datum heute bis 60 Tage voraus,
 genau eines von Abholperson/Freitext, Zeiten leer oder `HH:MM`, Abholzeit nicht
 vor Bringzeit. Nach Erfolg setzen sich alle Helfer zurück, bei einem Fehler

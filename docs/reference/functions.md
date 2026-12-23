@@ -36,6 +36,7 @@ Anzeigename.
 - [`select.py`](#selectpy)
 - [`date.py`](#datepy)
 - [`text.py`](#textpy)
+- [`time.py`](#timepy)
 - [`button.py`](#buttonpy)
 - [`services.py`](#servicespy)
 
@@ -339,6 +340,14 @@ werden von HA umgewandelt. Danach entfernt `_drop_via_link()` ein evtl.
 verbliebenes `via_device_id` (idempotent, Fehler nur als Warnung). Ohne
 `ChildDeviceInfo` oder ohne `async_get_or_create_child` im Registry: Fallback
 auf `via_device` mit Warnung im Log.
+
+### `async_remove_legacy_time_texts(hass, entry) -> list[str]` (seit 0.46.1)
+
+Entfernt beim Setup je Kind nur die Registry-Einträge
+`("text", "lkos_kita", "<geraet>_abholung_ankunft")` und
+`"<geraet>_abholung_abholzeit"` (alte text-Entities Bringzeit/Abholzeit),
+idempotent, mit INFO-Log je Eintrag; gibt die entfernten entity_ids zurück.
+Ohne aufgelöste Kinder passiert nichts.
 
 ### `register_krankmeldung_helper(hass, entry_id, device_identifier, kind, entity) -> None`
 
@@ -733,14 +742,22 @@ Je Kind `LkosKitaKrankmeldungKommentarText` und die vier Klassen aus
 
 ### `class _LkosKitaAbholungText(TextEntity)`
 
-Basis der vier Abholungs-Textfelder: `native_max = 255`, Startwert `""`,
+Basis der Abholungs-Textfelder: `native_max = 255`, Startwert `""`,
 nie wiederhergestellt; `async_set_value`, `async_reset_to_default`. Unterklassen:
 `LkosKitaAbholungFreitextText` (Kind `abholung_freitext`),
-`LkosKitaAbholungKommentarText` (`abholung_kommentar`),
-`LkosKitaAbholungAnkunftText` (`abholung_ankunft`, Anzeigename "Abholung Bringzeit", ab 0.33.0 mit Vorbelegung aus der Eincheckzeit, `native_max = 5`,
-`pattern = TIME_PATTERN`), `LkosKitaAbholungAbholzeitText`
-(`abholung_abholzeit`, ab 0.34.0 mit Vorbelegung aus der Auscheckzeit, `native_max = 5`, `pattern = TIME_PATTERN`).
-Beide Zeit-Helfer teilen die Basis `_LkosKitaAbholungAutoTimeText` (Klassenattribute `_data_time_key`/`_data_date_key` benennen die Coordinator-Schlüssel `checkin_*` bzw. `checkout_*`).
+`LkosKitaAbholungKommentarText` (`abholung_kommentar`). Bringzeit und
+Abholzeit sind seit 0.46.1 time-Entities (siehe `time.py`).
+
+## `time.py`
+
+Seit 0.46.1. `async_setup_entry` legt je Kind `LkosKitaAbholungBringzeitTime`
+(Key `abholung_ankunft`, Vorbelegung aus `checkin_time`/`checkin_date`) und
+`LkosKitaAbholungAbholzeitTime` (Key `abholung_abholzeit`, aus
+`checkout_time`/`checkout_date`) an; unique_id `<geraet>_<key>_time`. Gemeinsame
+Basis `_LkosKitaAbholungAutoTime`: `native_value` ist `datetime.time` oder
+`None`, Vorbelegung nur solange der Nutzer nichts gesetzt hat, Listener am
+Coordinator, Reset nach dem Dry-Run und um 00:00:05, kein Restore.
+`format_hhmm(value)` wandelt `datetime.time` in `"HH:MM"` (Button).
 
 ## `button.py`
 

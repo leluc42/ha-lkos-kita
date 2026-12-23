@@ -38,7 +38,7 @@ LkosKitaCoordinator (coordinator.py) ← Poll alle 5–240 Min (Standard 15), fa
       │                                 Cache 1 h / 15 min, Re-Logon bei Auth-Fehler
       │  coordinator.data  (flach = Legacy-Kind, "children" = alle Kinder)
       ▼
-Plattformen: sensor, calendar, select, date, text, button
+Plattformen: sensor, binary_sensor, calendar, select, date, text, time, button
       │       reine Logikmodule bereiten Daten auf
       │       (bulletin, holidays, openinghours, pickups, absences, common)
       ▼
@@ -132,7 +132,8 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── calendar.py                    # Kalender-Plattform
 │   ├── select.py                      # Select-Plattform (Typ, Grund, Abholperson)
 │   ├── date.py                        # Date-Plattform (von, bis, Abholdatum)
-│   ├── text.py                        # Text-Plattform (Kommentar, Abholung-Felder)
+│   ├── text.py                        # Text-Plattform (Kommentar, Abholung-Freitext/-Kommentar)
+│   ├── time.py                        # Time-Plattform (Abholung Bringzeit/Abholzeit, seit 0.46.1)
 │   ├── binary_sensor.py               # Binary-Sensor-Plattform (Kita geöffnet)
 │   ├── button.py                      # Button-Plattform (Dry-Run-Auslöser)
 │   ├── services.py                    # Service krankmeldung_dry_run-Logik

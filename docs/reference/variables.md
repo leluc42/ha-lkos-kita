@@ -190,8 +190,8 @@ ein Dict mit Schlüssel `(entry_id, device_identifier)` und innerem Dict
 | `HELPER_ABHOLUNG_PERSON` | `"abholung_person"` | Select Abholung Person | Abholung |
 | `HELPER_ABHOLUNG_FREITEXT` | `"abholung_freitext"` | Text Abholung Freitext | Abholung |
 | `HELPER_ABHOLUNG_KOMMENTAR` | `"abholung_kommentar"` | Text Abholung Kommentar | Abholung |
-| `HELPER_ABHOLUNG_ANKUNFT` | `"abholung_ankunft"` | Text Abholung Bringzeit | Abholung |
-| `HELPER_ABHOLUNG_ABHOLZEIT` | `"abholung_abholzeit"` | Text Abholung Abholzeit | Abholung |
+| `HELPER_ABHOLUNG_ANKUNFT` | `"abholung_ankunft"` | Time Abholung Bringzeit (seit 0.46.1) | Abholung |
+| `HELPER_ABHOLUNG_ABHOLZEIT` | `"abholung_abholzeit"` | Time Abholung Abholzeit (seit 0.46.1) | Abholung |
 | `ABHOLUNG_HELPER_KINDS` | Tupel der sechs Abholung-Kinds | Prüfmenge des Abholung-Buttons | Abholung |
 
 Der Krankmeldung-Button prüft die fünf Krankmeldung-Kinds, der
@@ -253,8 +253,8 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | text | `krankmeldung_kommentar` | Kommentar | – | `LkosKitaKrankmeldungKommentarText` |
 | text | `abholung_freitext` | Freitext | `abholung_freitext` | `LkosKitaAbholungFreitextText` |
 | text | `abholung_kommentar` | Kommentar | `abholung_kommentar` | `LkosKitaAbholungKommentarText` |
-| text | `abholung_ankunft` | Bringzeit | `abholung_ankunft` | `LkosKitaAbholungAnkunftText` |
-| text | `abholung_abholzeit` | Abholzeit | `abholung_abholzeit` | `LkosKitaAbholungAbholzeitText` |
+| time | `abholung_ankunft` (unique_id-Suffix `_time`, seit 0.46.1) | Bringzeit | `abholung_ankunft` | `LkosKitaAbholungBringzeitTime` |
+| time | `abholung_abholzeit` (unique_id-Suffix `_time`, seit 0.46.1) | Abholzeit | `abholung_abholzeit` | `LkosKitaAbholungAbholzeitTime` |
 | button | `krankmeldung_dry_run_senden` | Melden | – | `LkosKitaKrankmeldungDryRunButton` |
 | button | `abholung_dry_run_senden` | Melden | `abholung_dry_run_senden` | `LkosKitaAbholungDryRunButton` |
 | button | `checkin_message_dry_run_senden` | Melden | `checkin_message_dry_run_senden` | `LkosKitaCheckinMessageButton` |

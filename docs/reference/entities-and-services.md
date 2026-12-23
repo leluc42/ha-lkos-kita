@@ -132,9 +132,14 @@ spätere Meldungen rutschen).
 | date | Datum | `abholung_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute |
 | text | Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
 | text | Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
-| text | Bringzeit | `abholung_ankunft` | `str`, max. 5, Muster leer oder `HH:MM` | `""` | `""` | |
-| text | Abholzeit | `abholung_abholzeit` | `str`, max. 5, Muster leer oder `HH:MM` | `""`, ab 0.34.0 nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `""` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt |
-| button | Melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run |
+| time | Bringzeit | `abholung_ankunft` (unique_id `<geraet>_abholung_ankunft_time`, seit 0.46.1) | `datetime.time` oder `None` | `None`, mit heutiger Eincheckzeit (`StartDate`, `CheckinStatus`) vorbelegt, solange nicht vom Nutzer geändert | `None` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt; ersetzt `text.<kind>_abholung_bringzeit` |
+| time | Abholzeit | `abholung_abholzeit` (unique_id `<geraet>_abholung_abholzeit_time`, seit 0.46.1) | `datetime.time` oder `None` | `None`, nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `None` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt; ersetzt `text.<kind>_abholung_abholzeit` |
+| button | Melden | `abholung_dry_run_senden` | – | – | setzt alle sechs Helfer zurück | Dry-Run; liest die time-Entities und übergibt `HH:MM` |
+
+Seit 0.46.1 entfernt `entity.async_remove_legacy_time_texts` beim Setup die
+Registry-Einträge der alten text-Entities Bringzeit/Abholzeit (gezielt per
+`("text", "lkos_kita", "<geraet>_abholung_ankunft"/"_abholung_abholzeit")`,
+nur diese zwei je Kind, idempotent, INFO-Log).
 
 ## Helfer und Buttons (Check-in Nachricht)
 

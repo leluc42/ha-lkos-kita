@@ -1,9 +1,9 @@
-"""Abholzeit helper (text.abholung_abholzeit): auto-fill from today's check-out time.
+"""Abholzeit helper (time.abholung_abholzeit, 0.46.1): auto-fill from today's check-out time.
 
 Invented ids/names only. Berlin zone is patched in explicitly.
 """
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, time as dtime
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -11,7 +11,7 @@ import pytest
 from tests.test_abholung_helpers import Child, ServiceValidationError, _setup, entity_mod
 from tests.test_multichild import FakeApiClientForDailyMessages, ONE_CHILD_ME, make_bare_coordinator
 
-text_mod = sys.modules["custom_components.lkos_kita.text"]
+time_mod = sys.modules["custom_components.lkos_kita.time"]
 dt_mod = sys.modules["homeassistant.util.dt"]
 event_mod = sys.modules["homeassistant.helpers.event"]
 
@@ -33,7 +33,7 @@ def _make(data=None, child_id=99):
     hass, _c, coord = _setup()
     coord.data = data
     ch = Child(hass, coord)
-    ent = text_mod.LkosKitaAbholungAbholzeitText(
+    ent = time_mod.LkosKitaAbholungAbholzeitTime(
         hass, "entryA", "user", legacy_child_name="Max", coordinator=coord, child_id=child_id
     )
     ent.hass = hass
@@ -52,12 +52,12 @@ class TestAutoFill:
     async def test_filled_on_added_when_data_present(self):
         _h, _c, _ch, ent = _make(_data())
         await ent.async_added_to_hass()
-        assert ent.native_value == "14:18"
+        assert ent.native_value == dtime(14, 18)
 
     async def test_empty_when_no_data(self):
         _h, _c, _ch, ent = _make(None)
         await ent.async_added_to_hass()
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
     @pytest.mark.parametrize(
         "data",
@@ -76,107 +76,107 @@ class TestAutoFill:
     async def test_fail_open_on_unexpected_data(self, data):
         _h, _c, _ch, ent = _make(data)
         await ent.async_added_to_hass()
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
     async def test_stale_day_not_used(self):
         _h, _c, _ch, ent = _make(_data(day="2026-12-08"))
         await ent.async_added_to_hass()
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
     async def test_filled_on_coordinator_update(self):
         _h, coord, _ch, ent = _make(None)
         await ent.async_added_to_hass()
         _push(coord, _data("15:30"))
-        assert ent.native_value == "15:30"
+        assert ent.native_value == dtime(15, 30)
 
     async def test_no_restore_of_old_text(self):
         _h, _c, _ch, ent = _make(None)
         ent._mock_last_state = sys.modules["homeassistant.helpers.restore_state"].State("16:00")
         await ent.async_added_to_hass()
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
     async def test_no_coordinator_stays_empty(self):
         hass, _c, _coord = _setup()
-        ent = text_mod.LkosKitaAbholungAbholzeitText(hass, "entryA", "user", legacy_child_name="Max")
+        ent = time_mod.LkosKitaAbholungAbholzeitTime(hass, "entryA", "user", legacy_child_name="Max")
         ent.hass = hass
         await ent.async_added_to_hass()
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
     async def test_bringzeit_unaffected_by_checkout_data(self):
         hass, _c, coord = _setup()
         coord.data = _data()
         ch = Child(hass, coord)
-        ent = text_mod.LkosKitaAbholungAnkunftText(
+        ent = time_mod.LkosKitaAbholungBringzeitTime(
             hass, "entryA", "user", legacy_child_name="Max", coordinator=coord, child_id=99
         )
         ent.hass = hass
         await ent.async_added_to_hass()
-        assert ent.native_value == ""
-        assert ch.ankunft.native_value == ""
+        assert ent.native_value is None
+        assert ch.ankunft.native_value is None
 
 
 class TestUserValueWins:
     async def test_user_value_not_overwritten(self):
         _h, coord, _ch, ent = _make(None)
         await ent.async_added_to_hass()
-        await ent.async_set_value("16:15")
+        await ent.async_set_value(dtime(16, 15))
         _push(coord, _data("15:30"))
-        assert ent.native_value == "16:15"
+        assert ent.native_value == dtime(16, 15)
 
     async def test_user_override_of_auto_value_kept(self):
         _h, coord, _ch, ent = _make(_data("14:00"))
         await ent.async_added_to_hass()
-        await ent.async_set_value("14:30")
+        await ent.async_set_value(dtime(14, 30))
         _push(coord, _data("15:00"))
-        assert ent.native_value == "14:30"
+        assert ent.native_value == dtime(14, 30)
 
     async def test_user_clearing_the_field_is_respected(self):
         _h, coord, _ch, ent = _make(_data("14:00"))
         await ent.async_added_to_hass()
-        await ent.async_set_value("")
+        await ent.async_set_value(None)
         _push(coord, _data("14:00"))
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
 
 class TestReset:
     async def test_reset_after_dry_run_then_refilled(self):
         hass, coord, ch, ent = _make(_data("14:18"))
         await ent.async_added_to_hass()
-        await ent.async_set_value("16:00")
+        await ent.async_set_value(dtime(16, 0))
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.datum.async_set_value(date.today())
         await ch.button.async_press()
         assert len(hass.notifications) == 1
-        assert ent.native_value == "14:18"
+        assert ent.native_value == dtime(14, 18)
         _push(coord, _data("15:45"))
-        assert ent.native_value == "15:45"
+        assert ent.native_value == dtime(15, 45)
 
     async def test_reset_after_dry_run_without_data_is_empty(self):
         hass, _coord, ch, ent = _make(None)
         await ent.async_added_to_hass()
-        await ent.async_set_value("16:00")
+        await ent.async_set_value(dtime(16, 0))
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.button.async_press()
-        assert ent.native_value == ""
+        assert ent.native_value is None
 
     async def test_validation_error_keeps_user_value(self):
         _h, _c, ch, ent = _make(_data("14:18"))
         await ent.async_added_to_hass()
-        await ent.async_set_value("16:00")
+        await ent.async_set_value(dtime(16, 0))
         with pytest.raises(ServiceValidationError):
             await ch.button.async_press()
-        assert ent.native_value == "16:00"
+        assert ent.native_value == dtime(16, 0)
 
     async def test_midnight_reset_registered_and_clears(self):
         _h, coord, _ch, ent = _make(_data("14:18"))
         await ent.async_added_to_hass()
         regs = event_mod.TIME_CHANGE_REGISTRATIONS
         assert len(regs) == 1 and regs[0][2] == {"hour": 0, "minute": 0, "second": 5}
-        await ent.async_set_value("16:00")
+        await ent.async_set_value(dtime(16, 0))
         regs[0][1](None)
-        assert ent.native_value == ""
+        assert ent.native_value is None
         _push(coord, _data("15:10"))
-        assert ent.native_value == "15:10"
+        assert ent.native_value == dtime(15, 10)
 
 
 class TestListenerLifecycle:
@@ -207,7 +207,7 @@ class TestValidationWithAutoValues:
                 }
             }
         }
-        bring = text_mod.LkosKitaAbholungAnkunftText(
+        bring = time_mod.LkosKitaAbholungBringzeitTime(
             hass, "entryA", "user", legacy_child_name="Max", coordinator=coord, child_id=99
         )
         bring.hass = hass
@@ -215,7 +215,7 @@ class TestValidationWithAutoValues:
         ch.ankunft = bring
         await bring.async_added_to_hass()
         await ent.async_added_to_hass()
-        assert (bring.native_value, ent.native_value) == ("08:09", "14:18")
+        assert (bring.native_value, ent.native_value) == (dtime(8, 9), dtime(14, 18))
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.button.async_press()
         assert len(hass.notifications) == 1
@@ -232,7 +232,7 @@ class TestValidationWithAutoValues:
                 }
             }
         }
-        bring = text_mod.LkosKitaAbholungAnkunftText(
+        bring = time_mod.LkosKitaAbholungBringzeitTime(
             hass, "entryA", "user", legacy_child_name="Max", coordinator=coord, child_id=99
         )
         bring.hass = hass
@@ -289,7 +289,7 @@ class TestPlatformSetup:
         hass, _c, coord = _setup(children=[_child(99), _child(100, "Mia")])
         entry = FakeConfigEntry("entryA", coord, data={"username": "user"})
         added = []
-        await text_mod.async_setup_entry(hass, entry, added.extend)
-        out = [e for e in added if isinstance(e, text_mod.LkosKitaAbholungAbholzeitText)]
+        await time_mod.async_setup_entry(hass, entry, added.extend)
+        out = [e for e in added if isinstance(e, time_mod.LkosKitaAbholungAbholzeitTime)]
         assert sorted(e._child_id for e in out) == [99, 100]
         assert all(e._coordinator is coord for e in out)

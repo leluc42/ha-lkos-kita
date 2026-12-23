@@ -16,7 +16,7 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
-from .entity import all_group_identifiers, async_ensure_devices
+from .entity import all_group_identifiers, async_ensure_devices, async_remove_legacy_time_texts
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 from .services import async_setup_services
 
@@ -56,6 +56,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
 
     # Kind- und Untergeraete vorab anlegen (via_device braucht das Kind-Geraet).
     async_ensure_devices(hass, entry)
+
+    # 0.46.1: alte text-Entities Bringzeit/Abholzeit (jetzt time) entfernen.
+    async_remove_legacy_time_texts(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

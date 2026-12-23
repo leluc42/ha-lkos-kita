@@ -14,7 +14,7 @@ entity_mod = sys.modules["custom_components.lkos_kita.entity"]
 core_mod = sys.modules["homeassistant.core"]
 PLATFORM_MODS = {
     name: sys.modules[f"custom_components.lkos_kita.{name}"]
-    for name in ("sensor", "binary_sensor", "calendar", "select", "date", "text", "button")
+    for name in ("sensor", "binary_sensor", "calendar", "select", "date", "text", "time", "button")
 }
 BASE = Path(__file__).resolve().parent.parent / "custom_components" / "lkos_kita"
 DOMAIN = "lkos_kita"
@@ -72,8 +72,10 @@ OLD_PER_CHILD_KEYS = {
     "messenger_last_message", "checkin_message_today", "open_now", "calendar",
     "krankmeldung_typ", "krankmeldung_grund", "krankmeldung_von", "krankmeldung_bis",
     "krankmeldung_kommentar", "krankmeldung_dry_run_senden", "abholung_person",
-    "abholung_datum", "abholung_freitext", "abholung_kommentar", "abholung_ankunft",
-    "abholung_abholzeit", "abholung_dry_run_senden", "checkin_message_text",
+    "abholung_datum", "abholung_freitext", "abholung_kommentar",
+    # 0.46.1: Bringzeit/Abholzeit sind time-Entities mit neuer unique_id
+    "abholung_ankunft_time", "abholung_abholzeit_time",
+    "abholung_dry_run_senden", "checkin_message_text",
     "checkin_message_datum", "checkin_message_dry_run_senden",
 }
 OLD_LEGACY_ONLY = {"unread_mail"}
@@ -136,6 +138,7 @@ def _parents(entities):
 
 
 def _expected_group(unique_id):
+    unique_id = unique_id.removesuffix("_time")  # 0.46.1: time-Entities der Abholung
     for group, keys in GROUP_KEYS.items():
         if any(unique_id.endswith("_" + k) for k in keys):
             return group
@@ -238,8 +241,8 @@ EXPECTED_DE = {
     ("date", "abholung_datum"): "Datum",
     ("text", "abholung_freitext"): "Freitext",
     ("text", "abholung_kommentar"): "Kommentar",
-    ("text", "abholung_ankunft"): "Bringzeit",
-    ("text", "abholung_abholzeit"): "Abholzeit",
+    ("time", "abholung_ankunft"): "Bringzeit",
+    ("time", "abholung_abholzeit"): "Abholzeit",
     ("button", "abholung_dry_run_senden"): "Melden",
     ("sensor", "checkin_message_today"): "Heute",
     ("text", "checkin_message_text"): "Text",

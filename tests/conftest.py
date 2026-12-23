@@ -389,6 +389,47 @@ ha_device_registry_for_init.FakeDeviceRegistry = FakeDeviceRegistry
 ha_device_registry_for_init.async_get = _dr_async_get
 sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry_for_init
 
+# Stand-in for homeassistant.helpers.entity_registry (0.46.1: Bereinigung der
+# alten text-Entities Bringzeit/Abholzeit). Eintraege sind
+# (domain, platform, unique_id) -> entity_id, wie im echten Registry-Index.
+ha_entity_registry = types.ModuleType("homeassistant.helpers.entity_registry")
+
+
+class FakeEntityRegistry:
+    def __init__(self):
+        self._entries: dict[tuple[str, str, str], str] = {}
+        self.removed: list[str] = []
+
+    def add(self, domain, platform, unique_id, entity_id):
+        self._entries[(domain, platform, unique_id)] = entity_id
+
+    def entity_ids(self):
+        return sorted(self._entries.values())
+
+    def async_get_entity_id(self, domain, platform, unique_id):
+        return self._entries.get((domain, platform, unique_id))
+
+    def async_remove(self, entity_id):
+        for key, value in list(self._entries.items()):
+            if value == entity_id:
+                del self._entries[key]
+                self.removed.append(entity_id)
+                return
+        raise KeyError(entity_id)
+
+
+def _er_async_get(hass):
+    registry = getattr(hass, "entity_registry", None)
+    if registry is None:
+        registry = FakeEntityRegistry()
+        hass.entity_registry = registry
+    return registry
+
+
+ha_entity_registry.FakeEntityRegistry = FakeEntityRegistry
+ha_entity_registry.async_get = _er_async_get
+sys.modules["homeassistant.helpers.entity_registry"] = ha_entity_registry
+
 ha_aiohttp = types.ModuleType("homeassistant.helpers.aiohttp_client")
 
 
@@ -692,10 +733,30 @@ ha_button.ButtonEntity = ButtonEntity
 ha_button.ButtonEntityDescription = ButtonEntityDescription
 sys.modules["homeassistant.components.button"] = ha_button
 
+# --- time platform (0.46.1: Abholung Bringzeit/Abholzeit) ---
+ha_time = types.ModuleType("homeassistant.components.time")
+
+
+class TimeEntityDescription(_GenericEntityDescription):
+    pass
+
+
+class TimeEntity(Entity):
+    @property
+    def native_value(self):
+        return getattr(self, "_attr_native_value", None)
+
+
+ha_time.TimeEntity = TimeEntity
+ha_time.TimeEntityDescription = TimeEntityDescription
+sys.modules["homeassistant.components.time"] = ha_time
+
 _select = _load("custom_components.lkos_kita.select", "select.py")
 _date_platform = _load("custom_components.lkos_kita.date", "date.py")
 _text = _load("custom_components.lkos_kita.text", "text.py")
 _button = _load("custom_components.lkos_kita.button", "button.py")
+_time_platform = sys.modules.get("custom_components.lkos_kita.time") or _load("custom_components.lkos_kita.time", "time.py")
+
 ha_binary_sensor = types.ModuleType("homeassistant.components.binary_sensor")
 
 
