@@ -2,6 +2,23 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.47.1] - 2026-12-24
+### Geändert
+- **Abholung vereinfacht:** Der Select „Person“ (`abholung_person`) hat als
+  letzte Option **„Andere Person“** (technischer Wert `other`, Anzeige per
+  Zustands-Übersetzung, en „Other person“). „Freitext“
+  (`abholung_freitext`) ist nur verfügbar, wenn „Andere Person“ gewählt ist;
+  sonst ist er nicht verfügbar und wird von „Melden“ und „Vorschau“
+  ignoriert.
+- „Andere Person“ ohne Freitext: Vorschau `unvollständig` mit
+  `fehlend: ["Freitext"]`, „Melden“ bricht mit einer deutschen Meldung ab
+  (Eingaben bleiben erhalten). Ohne Person heißt der fehlende Eintrag jetzt
+  `Abholperson` statt `Abholperson oder Freitext`.
+- Aktion `abholung_dry_run`: Beschreibung von „Freitext“ („nur bei anderer
+  Person“) angepasst; `person: other` (oder „Andere Person“) verlangt
+  `alternate`. Alte Aufrufe nur mit Freitext bleiben gültig.
+- Entity-IDs und unique_ids bleiben unverändert; weiterhin nur Dry-Run.
+
 ## [0.47.0] - 2026-12-24
 ### Geändert
 - **Untergerät „Check-in Nachricht“ heißt jetzt „Tagesmitteilung“.** Beides

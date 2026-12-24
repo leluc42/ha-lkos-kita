@@ -143,6 +143,7 @@ class TestReset:
         hass, coord, ch, ent = _make(_data("14:18"))
         await ent.async_added_to_hass()
         await ent.async_set_value(dtime(16, 0))
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.datum.async_set_value(date.today())
         await ch.button.async_press()
@@ -155,6 +156,7 @@ class TestReset:
         hass, _coord, ch, ent = _make(None)
         await ent.async_added_to_hass()
         await ent.async_set_value(dtime(16, 0))
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.button.async_press()
         assert ent.native_value is None
@@ -216,6 +218,7 @@ class TestValidationWithAutoValues:
         await bring.async_added_to_hass()
         await ent.async_added_to_hass()
         assert (bring.native_value, ent.native_value) == (dtime(8, 9), dtime(14, 18))
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.button.async_press()
         assert len(hass.notifications) == 1
@@ -240,6 +243,7 @@ class TestValidationWithAutoValues:
         ch.ankunft = bring
         await bring.async_added_to_hass()
         await ent.async_added_to_hass()
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         with pytest.raises(ServiceValidationError):
             await ch.button.async_press()

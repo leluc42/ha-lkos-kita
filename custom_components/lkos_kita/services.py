@@ -40,6 +40,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ABHOLUNG_MAX_FUTURE_DAYS,
     ABHOLUNG_NO_PERSON,
+    ABHOLUNG_OTHER_PERSON_ALIASES,
     ABHOLUNG_OVERRIDE_TYPE,
     CHECKIN_MESSAGE_MAX_LENGTH,
     DEVICE_GROUP_NAMES,
@@ -541,6 +542,11 @@ def _parse_hhmm(value: str | None, label: str) -> str | None:
     return value[:5]
 
 
+def _is_other_person(person: str | None) -> bool:
+    """True fuer "Andere Person" (Schluessel ``other`` oder Anzeigetext, 0.47.1)."""
+    return person is not None and person.casefold() in ABHOLUNG_OTHER_PERSON_ALIASES
+
+
 def _build_abholung_payload(
     day: date,
     proxy_id: int,
@@ -585,15 +591,20 @@ def build_abholung_preview(
 
     Zeigt, was "Melden" senden wuerde: Datum, Person oder Freitext, Zeiten,
     Kommentar (max. 255 Zeichen, sonst mit "…" gekuerzt) und als Attribut
-    ``payload`` den Dry-Run-Body (ProxyId verdeckt). Ohne Datum bzw. ohne
-    Person/Freitext: ``"unvollständig"`` und Attribut ``fehlend``. Die
+    ``payload`` den Dry-Run-Body (ProxyId verdeckt). Der Freitext zaehlt
+    nur bei Person "Andere Person" (0.47.1, wie die Verfuegbarkeit des
+    Freitext-Helfers). Ohne Datum, ohne Person bzw. bei "Andere Person"
+    ohne Freitext: ``"unvollständig"`` und Attribut ``fehlend``. Die
     Pruefungen beim Melden (Zeitraum, nicht beides, Zeitfolge) bleiben in
     :func:`_async_perform_abholung_dry_run`.
     """
     person = _clean(person)
     if person == ABHOLUNG_NO_PERSON:
         person = None
-    alternate = _clean(alternate)
+    other = _is_other_person(person)
+    alternate = _clean(alternate) if other else None
+    if other:
+        person = None
     comment = _clean(comment)
     arrive = _clean(arrive)
     leave = _clean(leave)
@@ -601,8 +612,10 @@ def build_abholung_preview(
     missing = []
     if day is None:
         missing.append("Datum")
-    if person is None and alternate is None:
-        missing.append("Abholperson oder Freitext")
+    if other and alternate is None:
+        missing.append("Freitext")
+    elif not other and person is None:
+        missing.append("Abholperson")
     if missing:
         return PREVIEW_INCOMPLETE, {"fehlend": missing}
 
@@ -704,10 +717,17 @@ async def _async_perform_abholung_dry_run(
         person = None
     alternate = _clean(alternate)
     comment = _clean(comment)
+    if _is_other_person(person):
+        # 0.47.1: "Andere Person" verlangt den Freitext.
+        if alternate is None:
+            raise ServiceValidationError(
+                "Bei „Andere Person“ bitte im Freitext angeben, wer abholt."
+            )
+        person = None
     if person is None and alternate is None:
         raise ServiceValidationError(
-            "Bitte eine Abholperson auswählen oder einen Freitext "
-            "(abweichende Person) angeben."
+            "Bitte eine Abholperson auswählen oder „Andere Person“ wählen "
+            "und einen Freitext angeben."
         )
     if person is not None and alternate is not None:
         raise ServiceValidationError(

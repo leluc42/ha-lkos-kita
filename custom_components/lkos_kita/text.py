@@ -13,14 +13,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import CHECKIN_MESSAGE_MAX_LENGTH, CONF_USERNAME, ENTITY_GROUPS
+from .const import ABHOLUNG_OTHER_PERSON, CHECKIN_MESSAGE_MAX_LENGTH, CONF_USERNAME, ENTITY_GROUPS
 from .coordinator import LkosKitaConfigEntry
 from .entity import (
     HELPER_ABHOLUNG_FREITEXT,
     HELPER_ABHOLUNG_KOMMENTAR,
+    HELPER_ABHOLUNG_PERSON,
     HELPER_CHECKIN_MESSAGE_TEXT,
     HELPER_KOMMENTAR,
     HelperChangeNotifier,
+    add_helper_listener,
+    get_krankmeldung_helpers,
     register_krankmeldung_helper,
     resolve_child_device_context,
 )
@@ -157,6 +160,7 @@ class _LkosKitaAbholungText(TextEntity):
         self._attr_native_value = ""
         self._entry_id = entry_id
         self._device_identifier = device_identifier
+        self._registry_hass = hass
         register_krankmeldung_helper(hass, entry_id, device_identifier, self._helper_kind, self)
 
     def _state_changed(self) -> None:
@@ -173,11 +177,30 @@ class _LkosKitaAbholungText(TextEntity):
 
 
 class LkosKitaAbholungFreitextText(HelperChangeNotifier, _LkosKitaAbholungText):
-    """text.<kind>_abholung_freitext - abweichende Person als Freitext (Alternate)."""
+    """text.<kind>_abholung_freitext - abweichende Person als Freitext (Alternate).
+
+    0.47.1: nur verfuegbar, wenn im Person-Select "Andere Person" gewaehlt
+    ist; folgt dessen Aenderungen ueber den Helfer-Listener.
+    """
 
     entity_description = ABHOLUNG_FREITEXT_DESCRIPTION
     _attr_translation_key = "abholung_freitext"
     _helper_kind = HELPER_ABHOLUNG_FREITEXT
+
+    @property
+    def available(self) -> bool:
+        person = get_krankmeldung_helpers(
+            self._registry_hass, self._entry_id, self._device_identifier
+        ).get(HELPER_ABHOLUNG_PERSON)
+        return getattr(person, "current_option", None) == ABHOLUNG_OTHER_PERSON
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            add_helper_listener(
+                self._registry_hass, self._entry_id, self._device_identifier, self.async_write_ha_state
+            )
+        )
 
 
 class LkosKitaAbholungKommentarText(HelperChangeNotifier, _LkosKitaAbholungText):

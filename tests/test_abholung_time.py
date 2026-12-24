@@ -88,6 +88,7 @@ class TestButtonUsesTimeEntities:
             return original(method, path, json_body=json_body, params=params)
 
         monkeypatch.setattr(client, "build_request_preview", spy)
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.ankunft.async_set_value(dtime(8, 5))
         await ch.abholzeit.async_set_value(dtime(15, 30))

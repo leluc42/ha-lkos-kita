@@ -53,7 +53,7 @@ Device Class.
 | Geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
 | Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen), `names_text` (kommagetrennt, ≤ 255 Zeichen) | `unknown`, `{}` |
 | Abholpersonen Namen | `pickup_person_names` | Namen kommagetrennt (≤ 255 Zeichen, `…`), ohne Personen `keine` | `names` (Liste, keine Ids) | `keine`, `names: []` |
-| Vorschau (Gruppe Abholung, seit 0.46.2) | `pickup_preview` | Klartext der Abholung, die **Melden** senden würde (≤ 255 Zeichen, `…`), z. B. `Abholung am 22.12.2026 durch Erika Beispiel, Bringzeit 08:00` | `payload` (Dry-Run-Body, `ProxyId` verdeckt) | `unvollständig` mit `fehlend` (`Datum`, `Abholperson oder Freitext`) |
+| Vorschau (Gruppe Abholung, seit 0.46.2) | `pickup_preview` | Klartext der Abholung, die **Melden** senden würde (≤ 255 Zeichen, `…`), z. B. `Abholung am 22.12.2026 durch Erika Beispiel, Bringzeit 08:00` | `payload` (Dry-Run-Body, `ProxyId` verdeckt) | `unvollständig` mit `fehlend` (`Datum`, `Abholperson`, bei „Andere Person“ `Freitext`; seit 0.47.1) |
 | Anzahl aktiver Kinder | `active_children_count` | Zahl (Einheit `Kinder`) | – | `0` ohne Daten |
 | Gesamt Tagesmitteilungen (alle Kinder) | `total_daily_messages` | Summe | – | `0` |
 | Anzahl eingecheckter Kinder | `checked_in_children_count` | Zahl (Einheit `Kinder`) | – | `0` |
@@ -128,9 +128,9 @@ spätere Meldungen rutschen).
 
 | Plattform | Anzeigename | Key | Zustand/Typ | Standardwert | Reset nach Erfolg | Weitere Regeln |
 |---|---|---|---|---|---|---|
-| select | Person | `abholung_person` | `keine Auswahl` oder ein Name aus dem Coordinator-Cache | `keine Auswahl` | `keine Auswahl` | Optionen folgen der Abholpersonen-Liste; verschwindet die gewählte Person, fällt die Auswahl zurück |
+| select | Person | `abholung_person` | `keine Auswahl`, ein Name aus dem Coordinator-Cache oder `other` („Andere Person“, Zustands-Übersetzung, seit 0.47.1, immer letzte Option) | `keine Auswahl` | `keine Auswahl` | Optionen folgen der Abholpersonen-Liste; verschwindet die gewählte Person, fällt die Auswahl zurück |
 | date | Datum | `abholung_datum` | `date` | heute (HA-Zeit) | heute | 00:00:05 täglich auf heute |
-| text | Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`) |
+| text | Freitext | `abholung_freitext` | `str`, max. 255 | `""` | `""` | Abweichende Person (`Alternate`); seit 0.47.1 nur `available`, wenn Person = `other`, sonst ignoriert |
 | text | Kommentar | `abholung_kommentar` | `str`, max. 255 | `""` | `""` | |
 | time | Bringzeit | `abholung_ankunft` (unique_id `<geraet>_abholung_ankunft_time`, seit 0.46.1) | `datetime.time` oder `None` | `None`, mit heutiger Eincheckzeit (`StartDate`, `CheckinStatus`) vorbelegt, solange nicht vom Nutzer geändert | `None` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt; ersetzt `text.<kind>_abholung_bringzeit` |
 | time | Abholzeit | `abholung_abholzeit` (unique_id `<geraet>_abholung_abholzeit_time`, seit 0.46.1) | `datetime.time` oder `None` | `None`, nach dem Auschecken mit heutiger Auscheckzeit (`EndDate`, `CheckedOut`) vorbelegt, solange nicht vom Nutzer geändert | `None` (füllt sich danach wieder automatisch) | Reset auch 00:00:05; nie wiederhergestellt; ersetzt `text.<kind>_abholung_abholzeit` |
@@ -234,8 +234,8 @@ live bestätigt, siehe [api.md](api.md#43-schreibende-aufrufe-nur-dry-run)).
 |---|---|---|---|
 | `device_id` | ja | `str` | Gerät des Kindes (Kind-Gerät oder Untergerät) |
 | `date` | nein (seit 0.46.0) | `str` `YYYY-MM-DD` | ohne Angabe heute; nicht vor heute und höchstens 60 Tage voraus (`dt_util.now().date()`, HA-Zeit) |
-| `person` | nein | `str` oder `null` | Name aus der Abholpersonen-Liste (Textfeld, ein Formular-Selektor kann die Liste nicht dynamisch anbieten); muss im Coordinator-Cache stehen, sonst Fehler; `keine Auswahl` zählt als leer |
-| `alternate` | nein | `str` oder `null` | abweichende Person als Freitext |
+| `person` | nein | `str` oder `null` | Name aus der Abholpersonen-Liste (Textfeld, ein Formular-Selektor kann die Liste nicht dynamisch anbieten); muss im Coordinator-Cache stehen, sonst Fehler; `keine Auswahl` zählt als leer; `other` oder „Andere Person“ verlangt `alternate` (seit 0.47.1) |
+| `alternate` | nein | `str` oder `null` | abweichende Person als Freitext; nur bei anderer Person (Person leer oder `other`); Name plus Freitext ist ein Fehler |
 | `arrive` | nein | `str` oder `null`; Formular: time-Selector | `HH:MM` oder `HH:MM:SS` (Sekunden werden verworfen) oder leer |
 | `leave` | nein | `str` oder `null`; Formular: time-Selector | wie `arrive`, nicht vor `arrive` |
 | `comment` | nein | `str` oder `null` (mehrzeilig) | Kommentar |

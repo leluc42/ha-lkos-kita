@@ -32,6 +32,7 @@ async def _filled(**over):
     if over.get("person"):
         await ch.person.async_select_option(over["person"])
     if over.get("alternate"):
+        await ch.person.async_select_option("other")  # 0.47.1: Freitext nur bei Andere Person
         await ch.freitext.async_set_value(over["alternate"])
     if over.get("arrive"):
         await ch.ankunft.async_set_value(over["arrive"])
@@ -102,7 +103,7 @@ class TestIncomplete:
     async def test_without_person_and_free_text(self):
         _h, _c, _ch, ent = await _filled()
         assert ent.native_value == "unvollständig"
-        assert ent.extra_state_attributes["fehlend"] == ["Abholperson oder Freitext"]
+        assert ent.extra_state_attributes["fehlend"] == ["Abholperson"]
         assert "payload" not in ent.extra_state_attributes
 
     async def test_without_date(self):
@@ -115,7 +116,7 @@ class TestIncomplete:
         hass, _c, coord = _setup()
         ent = _preview(hass, coord)
         assert ent.native_value == "unvollständig"
-        assert ent.extra_state_attributes["fehlend"] == ["Datum", "Abholperson oder Freitext"]
+        assert ent.extra_state_attributes["fehlend"] == ["Datum", "Abholperson"]
 
 
 class TestUpdates:
@@ -137,6 +138,7 @@ class TestUpdates:
         ch = Child(hass, coord)
         ent = _preview(hass, coord)
         await ent.async_added_to_hass()
+        await ch.person.async_select_option("other")
         await ch.freitext.async_set_value("Oma Beispiel")
         assert ent.native_value.startswith("Abholung am")
         await ch.button.async_press()

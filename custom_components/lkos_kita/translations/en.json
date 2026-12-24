@@ -71,7 +71,8 @@
       "abholung_person": {
         "name": "Person",
         "state": {
-          "keine Auswahl": "No selection"
+          "keine Auswahl": "No selection",
+          "other": "Other person"
         }
       }
     },
@@ -247,11 +248,11 @@
         },
         "person": {
           "name": "Pickup person",
-          "description": "Name from the pickup person list (sensor Abholpersonen Namen). Either pickup person or free text."
+          "description": "Name from the pickup person list (sensor Abholpersonen Namen) or \"Other person\" (then free text)."
         },
         "alternate": {
           "name": "Free text",
-          "description": "Only if someone not on the list picks up the child."
+          "description": "Name of the person picking up, only for another person (pickup person \"Other person\" or empty)."
         },
         "arrive": {
           "name": "Drop-off time",

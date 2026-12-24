@@ -111,6 +111,11 @@ KRANKMELDUNG_MAX_PAST_DAYS = 7
 # "keine Auswahl" option of the Abholung Person select (an empty select
 # option is not representable in HA); never a real person.
 ABHOLUNG_NO_PERSON = "keine Auswahl"
+# 0.47.1: letzte Option des Person-Selects; schaltet den Freitext frei.
+# Technischer Schluessel, Anzeige "Andere Person" per Zustands-Uebersetzung.
+ABHOLUNG_OTHER_PERSON = "other"
+# Auch der Anzeigetext wird im Aktions-Formular als "Andere Person" akzeptiert.
+ABHOLUNG_OTHER_PERSON_ALIASES = (ABHOLUNG_OTHER_PERSON, "andere person")
 # A deviating pickup may be announced at most this many days ahead.
 ABHOLUNG_MAX_FUTURE_DAYS = 60
 # ASSUMPTION (not live confirmed): PickupOverride.Type is the enum

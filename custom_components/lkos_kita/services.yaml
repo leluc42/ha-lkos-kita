@@ -93,14 +93,16 @@ abholung_dry_run:
     person:
       name: Abholperson
       description: >-
-        Name aus der Abholpersonen-Liste (siehe Sensor Abholpersonen Namen).
-        Entweder Abholperson oder Freitext.
+        Name aus der Abholpersonen-Liste (siehe Sensor Abholpersonen Namen)
+        oder „Andere Person“ (dann Freitext).
       required: false
       selector:
         text:
     alternate:
       name: Freitext
-      description: Nur wenn eine andere Person abholt, die nicht in der Liste steht.
+      description: >-
+        Name der abholenden Person, nur bei anderer Person (Abholperson
+        „Andere Person“ oder leer).
       required: false
       selector:
         text:

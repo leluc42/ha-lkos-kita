@@ -148,6 +148,7 @@ class TestReset:
         hass, coord, ch, ent = _make(_data("08:09"))
         await ent.async_added_to_hass()
         await ent.async_set_value(dtime(9, 0))
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.datum.async_set_value(date.today())
         await ch.button.async_press()
@@ -160,6 +161,7 @@ class TestReset:
         hass, coord, ch, ent = _make(None)
         await ent.async_added_to_hass()
         await ent.async_set_value(dtime(9, 0))
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.button.async_press()
         assert ent.native_value is None

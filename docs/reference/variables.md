@@ -50,6 +50,8 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `KRANKMELDUNG_DEFAULT_CAUSE` | `KRANKMELDUNG_CAUSE_OPTIONS[0]` (`"Durchfall"`) | nur von Tests verwendet; das Grund-Select startet ohne Auswahl | – |
 | `KRANKMELDUNG_MAX_PAST_DAYS` | `7` | Ein Krankmeldungs-Beginn darf höchstens 7 Tage vor heute liegen | `services` |
 | `ABHOLUNG_NO_PERSON` | `"keine Auswahl"` | Platzhalter-Option des Abholperson-Selects (leere Option ist in HA nicht darstellbar); nie eine echte Person | `services`, `select`, `button` |
+| `ABHOLUNG_OTHER_PERSON` | `"other"` | Letzte Option des Abholperson-Selects („Andere Person“ per Zustands-Übersetzung, seit 0.47.1); schaltet den Freitext frei | `select`, `text`, `button` |
+| `ABHOLUNG_OTHER_PERSON_ALIASES` | `("other", "andere person")` | Im Aktions-Formular akzeptierte Schreibweisen (Vergleich per `casefold`) | `services` |
 | `ABHOLUNG_MAX_FUTURE_DAYS` | `60` | maximale Vorlaufzeit einer abweichenden Abholung in Tagen | `services` |
 | `ABHOLUNG_OVERRIDE_TYPE` | `"Pickup"` | Annahme für `PickupOverride.Type` (Enum `ScheduleDays$PickupType`: `None`, `Pickup`, `Bus`, `CanLeaveBy`, `MustLeaveBy`, `AfternoonActivity`), nicht live bestätigt | `services` |
 

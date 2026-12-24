@@ -71,7 +71,8 @@
       "abholung_person": {
         "name": "Person",
         "state": {
-          "keine Auswahl": "keine Auswahl"
+          "keine Auswahl": "keine Auswahl",
+          "other": "Andere Person"
         }
       }
     },
@@ -247,11 +248,11 @@
         },
         "person": {
           "name": "Abholperson",
-          "description": "Name aus der Abholpersonen-Liste (Sensor Abholpersonen Namen). Entweder Abholperson oder Freitext."
+          "description": "Name aus der Abholpersonen-Liste (Sensor Abholpersonen Namen) oder „Andere Person“ (dann Freitext)."
         },
         "alternate": {
           "name": "Freitext",
-          "description": "Nur wenn eine andere Person abholt, die nicht in der Liste steht."
+          "description": "Name der abholenden Person, nur bei anderer Person (Abholperson „Andere Person“ oder leer)."
         },
         "arrive": {
           "name": "Bringzeit",

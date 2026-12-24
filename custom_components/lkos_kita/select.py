@@ -18,6 +18,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import (
     ABHOLUNG_NO_PERSON,
+    ABHOLUNG_OTHER_PERSON,
     CONF_USERNAME,
     ENTITY_GROUPS,
     KRANKMELDUNG_CAUSE_OPTIONS,
@@ -213,9 +214,10 @@ class LkosKitaAbholungPersonSelect(HelperChangeNotifier, SelectEntity):
     """select.<kind>_abholung_person - names from the cached GetPickupPersons list.
 
     Options = "keine Auswahl" + the names of the coordinator's last good
-    pickup-person list (account-wide, same for all children); they follow
-    the list when it changes. Fail-open: no/empty list -> only "keine
-    Auswahl" (the free-text helper still works). The ProxyId behind a name
+    pickup-person list (account-wide, same for all children) + "other"
+    ("Andere Person", 0.47.1); they follow the list when it changes.
+    Fail-open: no/empty list -> "keine Auswahl" and "other" (the free-text
+    helper is only available with "other"). The ProxyId behind a name
     is resolved internally by services.py and never shown here; no extra
     attributes. Default "keine Auswahl", never restored.
     """
@@ -258,8 +260,12 @@ class LkosKitaAbholungPersonSelect(HelperChangeNotifier, SelectEntity):
     @property
     def options(self) -> list[str]:
         getter = getattr(self._coordinator, "cached_pickup_persons", None)
-        names = [n for n in pickup_person_ids(getter() if getter else None) if n != ABHOLUNG_NO_PERSON]
-        return [ABHOLUNG_NO_PERSON, *names]
+        names = [
+            n
+            for n in pickup_person_ids(getter() if getter else None)
+            if n not in (ABHOLUNG_NO_PERSON, ABHOLUNG_OTHER_PERSON)
+        ]
+        return [ABHOLUNG_NO_PERSON, *names, ABHOLUNG_OTHER_PERSON]
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

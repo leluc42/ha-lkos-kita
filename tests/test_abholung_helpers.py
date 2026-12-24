@@ -174,19 +174,19 @@ class TestPersonSelect:
     def test_options_from_cached_list(self):
         hass, _c, coord = _setup()
         ch = Child(hass, coord)
-        assert ch.person.options == [NO_PERSON, "Erika Beispiel", "Otto Muster"]
+        assert ch.person.options == [NO_PERSON, "Erika Beispiel", "Otto Muster", "other"]
 
     def test_options_change_with_list(self):
         hass, _c, coord = _setup()
         ch = Child(hass, coord)
         coord.persons = [{"id": 1, "name": "Neue Person"}]
-        assert ch.person.options == [NO_PERSON, "Neue Person"]
+        assert ch.person.options == [NO_PERSON, "Neue Person", "other"]
 
     @pytest.mark.parametrize("raw", [None, [], "kaputt", [{"name": "ohne id"}]])
     def test_fail_open_only_no_selection(self, raw):
         hass, _c, coord = _setup(persons=raw)
         ch = Child(hass, coord)
-        assert ch.person.options == [NO_PERSON]
+        assert ch.person.options == [NO_PERSON, "other"]
 
     async def test_selection_dropped_when_person_vanishes(self):
         hass, _c, coord = _setup()
@@ -439,6 +439,7 @@ class TestButton:
     async def test_fail_open_free_text_works_with_empty_person_list(self):
         hass, _c, coord = _setup(persons=None)
         ch = Child(hass, coord)
+        await ch.person.async_select_option("other")
         await ch.freitext.async_set_value("Nachbarin")
         await ch.button.async_press()
         assert len(hass.notifications) == 1
@@ -455,6 +456,7 @@ class TestButton:
         ch = Child(hass, coord)
         typ = select_mod.LkosKitaKrankmeldungTypSelect(hass, "entryA", "user", legacy_child_name="Max")
         await typ.async_select_option("Illness")
+        await ch.person.async_select_option("other")
         await ch.freitext.async_set_value("X")
         await ch.button.async_press()
         assert typ.current_option == "Illness"

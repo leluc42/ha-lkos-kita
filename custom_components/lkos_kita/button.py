@@ -40,7 +40,7 @@ from .entity import (
     get_krankmeldung_helpers,
     resolve_child_device_context,
 )
-from .const import ABHOLUNG_NO_PERSON
+from .const import ABHOLUNG_NO_PERSON, ABHOLUNG_OTHER_PERSON
 from .common import format_hhmm
 from .services import (
     async_abholung_dry_run_for_identifier,
@@ -226,7 +226,10 @@ class LkosKitaAbholungDryRunButton(ButtonEntity):
             self._device_identifier,
             day=helpers[HELPER_ABHOLUNG_DATUM].native_value,
             person=None if person == ABHOLUNG_NO_PERSON else person,
-            alternate=helpers[HELPER_ABHOLUNG_FREITEXT].native_value or None,
+            # 0.47.1: Freitext nur bei "Andere Person" (sonst nicht verfuegbar).
+            alternate=(helpers[HELPER_ABHOLUNG_FREITEXT].native_value or None)
+            if person == ABHOLUNG_OTHER_PERSON
+            else None,
             comment=helpers[HELPER_ABHOLUNG_KOMMENTAR].native_value or None,
             arrive=format_hhmm(helpers[HELPER_ABHOLUNG_ANKUNFT].native_value),
             leave=format_hhmm(helpers[HELPER_ABHOLUNG_ABHOLZEIT].native_value),

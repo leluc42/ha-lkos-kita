@@ -723,8 +723,9 @@ jeder Typ-Änderung neu.
 
 - `__init__(hass, entry_id, username, coordinator, child=None, legacy_child_name=None)`:
   Startwert `keine Auswahl`; registriert sich unter `abholung_person`.
-- `options` (Property): `keine Auswahl` plus die Namen aus
-  `coordinator.cached_pickup_persons()` (über `pickup_person_ids`).
+- `options` (Property): `keine Auswahl`, die Namen aus
+  `coordinator.cached_pickup_persons()` (über `pickup_person_ids`) und als
+  letzte Option `ABHOLUNG_OTHER_PERSON` (`other`, „Andere Person“, seit 0.47.1).
 - `async_added_to_hass()`: registriert `_handle_coordinator_update` als
   Coordinator-Listener (Abmeldung über `async_on_remove`).
 - `_handle_coordinator_update()`: verwirft eine Auswahl, die nicht mehr in
@@ -778,7 +779,9 @@ Je Kind `LkosKitaKrankmeldungKommentarText` und die vier Klassen aus
 
 Basis der Abholungs-Textfelder: `native_max = 255`, Startwert `""`,
 nie wiederhergestellt; `async_set_value`, `async_reset_to_default`. Unterklassen:
-`LkosKitaAbholungFreitextText` (Kind `abholung_freitext`),
+`LkosKitaAbholungFreitextText` (Kind `abholung_freitext`; seit 0.47.1
+`available` nur bei Person `other`, hört per `add_helper_listener` auf Änderungen
+der Person),
 `LkosKitaAbholungKommentarText` (`abholung_kommentar`). Bringzeit und
 Abholzeit sind seit 0.46.1 time-Entities (siehe `time.py`).
 
@@ -816,7 +819,8 @@ Je Kind ein `LkosKitaKrankmeldungDryRunButton` und ein
 
 - `__init__(entry_id, username, child=None, legacy_child_name=None)`.
 - `async_press()`: prüft die sechs Kinds aus `ABHOLUNG_HELPER_KINDS`,
-  übergibt Datum, Person (`keine Auswahl` → `None`), Freitext, Kommentar,
+  übergibt Datum, Person (`keine Auswahl` → `None`), Freitext (nur bei Person
+  `other`, seit 0.47.1), Kommentar,
   Ankunft, Abholzeit (leer → `None`) an
   `async_abholung_dry_run_for_identifier` und setzt bei Erfolg alle sechs
   zurück.
@@ -844,7 +848,7 @@ Services und gemeinsame Dry-Run-Logik. Felder und Regeln als Tabelle:
 | `_build_abholung_payload(day, proxy_id, alternate, comment, arrive, leave) -> dict` | `PickupOverride`-Body: `Id` = 0, `Type` = `Pickup`, `DayOfTheWeek` = 0, `Arrive`/`Leave` = `{day}T{HH:MM}:00` (nur wenn gesetzt), `ProxyId` (0 ohne Auswahl), `Alternate` (nur wenn gesetzt), `Comment` (`""` bei leer); keine Nullfelder |
 | `_format_abholung_notification(preview, child_name, child_id, day, person) -> str` | Markdown; `ProxyId` wird als „aus Abholperson aufgelöst, nicht angezeigt“ ersetzt (`PROXY_ID_HIDDEN`) |
 | `build_abholung_preview(day, person, alternate, comment, arrive, leave, persons_raw) -> tuple[str, dict]` | seit 0.46.2, rein: Klartext (≤ 255 Zeichen, `…`) und `{"payload": Body}` (`ProxyId` verdeckt) bzw. `("unvollständig", {"fehlend": [...]})`; Grundlage des Sensors „Vorschau“ |
-| `_async_perform_abholung_dry_run(hass, entry, coordinator, child_id, child_name, day, person, alternate, comment, arrive, leave) -> None` | validiert (Datum nicht in der Vergangenheit und höchstens 60 Tage voraus, Person oder Freitext genau eins von beiden, Uhrzeiten `HH:MM` und Abholzeit nicht vor Ankunft, Person muss in `cached_pickup_persons()` stehen), baut `build_request_preview("POST", "/users/{child_id}/schedule/overrides")`, loggt und erzeugt die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) |
+| `_async_perform_abholung_dry_run(hass, entry, coordinator, child_id, child_name, day, person, alternate, comment, arrive, leave) -> None` | validiert (Datum nicht in der Vergangenheit und höchstens 60 Tage voraus, Person oder Freitext genau eins von beiden, Person `other`/„Andere Person“ verlangt den Freitext (seit 0.47.1), Uhrzeiten `HH:MM` und Abholzeit nicht vor Ankunft, Person muss in `cached_pickup_persons()` stehen), baut `build_request_preview("POST", "/users/{child_id}/schedule/overrides")`, loggt und erzeugt die Benachrichtigung (`lkos_kita_abholung_dry_run_{entry_id}_{child_id}`, Titel `LKOS Kita – Abholung (DRY RUN, nichts gesendet)`) |
 | `async_abholung_dry_run_for_identifier(hass, entry_id, device_identifier, *, day, person, alternate, comment, arrive, leave) -> None` | Einstieg für den Abholung-Button |
 | `_async_perform_checkin_message_dry_run(hass, entry, coordinator, child_id, child_name, message, day) -> None` | validiert (Text nicht leer, ≤ 500 Zeichen (Schutzgrenze, kein App-Limit), Datum nicht vor heute; übersetzte `ServiceValidationError`), baut den Body und zeigt ihn als DRY-RUN-Benachrichtigung; kein HTTP |
 | `async_checkin_message_dry_run_for_identifier(hass, entry_id, device_identifier, *, message, day) -> None` | Einstieg für `LkosKitaCheckinMessageButton` |

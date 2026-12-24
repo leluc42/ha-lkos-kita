@@ -72,6 +72,7 @@ class TestAbholungDatumButtonFlow:
         hass, _c, coord = _setup()
         ch = Child(hass, coord)
         await ch.datum.async_set_value(date.today() + timedelta(days=1))
+        await ch.person.async_select_option("other")  # 0.47.1
         await ch.freitext.async_set_value("Oma Beispiel")
         await ch.button.async_press()
         assert ch.datum.native_value == HA_TODAY
