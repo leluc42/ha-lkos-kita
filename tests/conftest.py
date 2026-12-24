@@ -295,6 +295,14 @@ class DeviceEntry:
         self.parent_device_id = None
 
 
+class ChildDeviceEntry:
+    """Stand-in for homeassistant.helpers.device_registry.ChildDeviceEntry (HA 2026.9+).
+
+    Nur als Typ fuer die Child-Erkennung (0.49.2); echte Child Devices haben
+    kein via_device_id (Zugriff warnt in HA, ab 2027.9 Fehler).
+    """
+
+
 class FakeDeviceRegistry:
     """Minimal stand-in for homeassistant.helpers.device_registry.DeviceRegistry.
 
@@ -384,6 +392,7 @@ def _dr_async_get(hass):
 
 ha_device_registry_for_init.DeviceEntry = DeviceEntry
 ha_device_registry_for_init.DeviceInfo = DeviceInfo
+ha_device_registry_for_init.ChildDeviceEntry = ChildDeviceEntry
 ha_device_registry_for_init.ChildDeviceInfo = ChildDeviceInfo
 ha_device_registry_for_init.FakeDeviceRegistry = FakeDeviceRegistry
 ha_device_registry_for_init.async_get = _dr_async_get

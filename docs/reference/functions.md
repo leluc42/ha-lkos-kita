@@ -357,8 +357,11 @@ Eltern-Id unbekannt ist. Vorhandene Geräte bekommen den neuen Namen über
 Legt vor dem Plattform-Setup je Kind das Kind-Gerät an (merkt dessen
 `DeviceEntry.id` seit 0.49.1 in `hass.data["lkos_kita"][entry_id]["parent_device_ids"]`) und danach die sechs Gruppen-Geräte per
 `async_get_or_create_child`. Vorhandene Geräte aus 0.45.0 (gleiche Identifier)
-werden von HA umgewandelt. Danach entfernt `_drop_via_link()` ein evtl.
-verbliebenes `via_device_id` (idempotent, Fehler nur als Warnung). Ohne
+werden von HA umgewandelt. `_drop_via_link()` entfernt ein `via_device_id`
+nur bei klassischen `DeviceEntry` ohne Eltern-Id; Child Devices (Typ
+`ChildDeviceEntry` oder gesetztes `parent_device_id`, `_is_child_device()`)
+werden seit 0.49.2 übersprungen, ohne `via_device_id` zu lesen (HA warnt
+sonst, ab 2027.9 Fehler). Idempotent, Fehler nur als Warnung. Ohne
 `ChildDeviceInfo` oder ohne `async_get_or_create_child` im Registry: Fallback
 auf `via_device` mit Warnung im Log.
 

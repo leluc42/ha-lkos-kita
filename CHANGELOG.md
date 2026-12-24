@@ -2,6 +2,16 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.49.2] - 2026-12-24
+### Behoben
+- Warnung von Home Assistant „accesses ChildDeviceEntry.via_device_id“
+  (ab HA 2027.9 ein Fehler): Die Migration aus 0.45.0 liest
+  `via_device_id` bei Untergeräten (Child Devices) nicht mehr. Erkannt
+  werden sie am Typ `ChildDeviceEntry` bzw. an gesetzter `parent_device_id`;
+  nur klassische Geräte ohne Eltern-Id mit verbliebenem via-Link werden
+  weiterhin bereinigt. Keine Änderung an Geräten, Entity-IDs oder
+  unique_ids.
+
 ## [0.49.1] - 2026-12-24
 ### Geändert
 - Technische Schulden: Die Registry-Ids der Kind-Geräte (Eltern der

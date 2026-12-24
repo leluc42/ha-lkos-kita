@@ -42,6 +42,11 @@ try:  # HA ab 2026.9: echte Child Devices
 except ImportError:  # aeltere HA-Version: Fallback auf via_device (0.45.0)
     ChildDeviceInfo = None  # type: ignore[assignment,misc]
 
+try:  # Typ der Child-Device-Eintraege (0.49.2, nur fuer die Erkennung)
+    from homeassistant.helpers.device_registry import ChildDeviceEntry
+except ImportError:
+    ChildDeviceEntry = None  # type: ignore[assignment,misc]
+
 from .const import DEVICE_GROUP_NAMES, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -198,14 +203,28 @@ def _info_kwargs(info: Any) -> dict[str, Any]:
     return dict(as_dict() if callable(as_dict) else info)
 
 
-def _drop_via_link(registry: Any, device: Any) -> None:
-    """Migration aus 0.45.0: ein Child Device darf kein via_device_id tragen.
+def _is_child_device(device: Any) -> bool:
+    """Child Device erkennen, ohne ``via_device_id`` anzufassen (0.49.2).
 
-    Die HA-Doku nennt nur, dass die Umwandlung ueber gleiche Identifier die
-    Geraete-Id erhaelt; dass dabei ``via_device_id`` entfernt wird, steht dort
-    nicht. Bleibt der Link bestehen, wird er hier entfernt (idempotent:
-    ohne Link passiert nichts). Fehler brechen das Setup nicht ab.
+    Typ ``ChildDeviceEntry`` (falls importierbar) oder gesetztes
+    ``parent_device_id``. HA warnt beim Lesen von ``via_device_id`` auf
+    Child Devices (ab 2027.9 Fehler).
     """
+    if ChildDeviceEntry is not None and isinstance(device, ChildDeviceEntry):
+        return True
+    return bool(getattr(device, "parent_device_id", None))
+
+
+def _drop_via_link(registry: Any, device: Any) -> None:
+    """Migration aus 0.45.0: via-Link eines klassischen Geraets entfernen.
+
+    Nur fuer klassische ``DeviceEntry`` ohne Eltern-Id; bei Child Devices
+    wird ``via_device_id`` nie gelesen (0.49.2), HA kennt dort keinen
+    via-Link. Idempotent: ohne Link passiert nichts. Fehler brechen das
+    Setup nicht ab.
+    """
+    if _is_child_device(device):
+        return
     if not getattr(device, "via_device_id", None):
         return
     try:

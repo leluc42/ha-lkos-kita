@@ -108,7 +108,8 @@ def test_existing_0450_devices_are_converted_in_place_and_via_removed():
     assert reg.update_calls == []  # HA raeumt selbst auf, keine Migration noetig
 
 
-def test_migration_clears_via_when_registry_keeps_it_and_is_idempotent():
+def test_converted_child_is_never_migrated_even_if_registry_keeps_via():
+    """0.49.2: via_device_id wird bei Child Devices nie gelesen/geaendert."""
     reg = dr_mod.FakeDeviceRegistry(clear_via_on_convert=False)
     reg.async_get_or_create(config_entry_id="entryA", identifiers={(DOMAIN, "entryA")}, name="Max Muster")
     old = reg.async_get_or_create(
@@ -118,29 +119,23 @@ def test_migration_clears_via_when_registry_keeps_it_and_is_idempotent():
         via_device=(DOMAIN, "entryA"),
     )
     hass, entry, _ = _setup([TWO[0]], registry=reg)
-    assert reg.devices[old.id].via_device_id is None
     assert reg.devices[old.id].parent_device_id is not None
-    calls = len(reg.update_calls)
-    assert calls == 1
+    assert reg.update_calls == []
     entity_mod.async_ensure_devices(hass, entry)  # zweiter Lauf
-    assert len(reg.update_calls) == calls
+    assert reg.update_calls == []
 
 
 def test_migration_failure_does_not_break_setup(caplog):
     class Boom(dr_mod.FakeDeviceRegistry):
         def async_update_device(self, device_id, **kwargs):
-            raise RuntimeError("rejected for child device")
+            raise RuntimeError("rejected")
 
-    reg = Boom(clear_via_on_convert=False)
-    reg.async_get_or_create(config_entry_id="entryA", identifiers={(DOMAIN, "entryA")}, name="Max Muster")
-    reg.async_get_or_create(
-        config_entry_id="entryA",
-        identifiers={(DOMAIN, "99_kita")},
-        name="x",
-        via_device=(DOMAIN, "entryA"),
-    )
+    reg = Boom()
+    old = dr_mod.DeviceEntry(identifiers={(DOMAIN, "99_kita")})
+    old.id = "devOld"
+    old.via_device_id = "devP"
     with caplog.at_level(logging.WARNING):
-        _setup([TWO[0]], registry=reg)
+        entity_mod._drop_via_link(reg, old)
     assert "via_device_id" in caplog.text
 
 
