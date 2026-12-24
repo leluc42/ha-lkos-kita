@@ -2,6 +2,39 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.46.4] - 2026-12-24
+### Fixed
+- **Kindname nicht mehr doppelt:** Die sechs Untergeräte (Child Devices)
+  heißen nur noch wie ihre Gruppe („Abholung“, „Abwesenheit“, „Check-in
+  Nachricht“, „Nachrichten“, „Tagesbericht“, „Kita“). Home Assistant stellt
+  bei Child Devices den Namen des Kind-Geräts selbst voran (Entwickler-Doku
+  „Introducing child devices“: „Drop any parent-name prefix from the child's
+  name“); bisher ergab das volle Namen wie „<Kind> <Kind> Abholung …“ und
+  neue Entity-IDs wie `time.<kind>_<kind>_abholung_bringzeit`. Vorhandene
+  Geräte bekommen den neuen Namen beim nächsten Setup automatisch, ein vom
+  Nutzer vergebener Gerätename bleibt. Im Fallback ohne Child Devices
+  (`via_device`, ältere HA-Version) bleibt „<Kind> <Gruppe>“.
+- **Entity-IDs mit doppeltem Kindnamen werden korrigiert:** Beim Setup
+  benennt die Integration einmalig nur ihre eigenen Entities mit dem Muster
+  `<domain>.<kind>_<kind>_<rest>` in `<domain>.<kind>_<rest>` um, wenn die
+  Ziel-ID frei ist; sonst bleibt die alte ID und es gibt eine Warnung im
+  Log. Andere Entity-IDs und alle unique_ids bleiben unverändert.
+  Automationen und Dashboards, die die doppelte ID schon nutzen, müssen
+  angepasst werden.
+
+### Changed
+- **Abwesenheit: „Zeitraum Beginn“/„Zeitraum Ende“** statt „Von“/„Bis“
+  (englisch „Period start“/„Period end“), damit beide auf der Geräteseite
+  alphabetisch nebeneinander stehen. Gleiche Beschriftung im Aktions-Formular
+  „Abwesenheit melden“ (Feldschlüssel `first_absent_day`/`last_absent_day`
+  unverändert). Entity-IDs und unique_ids der beiden Datums-Entities bleiben.
+- Hinweis: Das Zustandsattribut `friendly_name` der Untergeräte-Entities ist
+  bei Child Devices Gerät + Entity (z. B. „Abholung Bringzeit“); den
+  Kindnamen ergänzt HA im vollen Namen der Oberfläche.
+
+### Hinweise
+- Weiterhin nur Dry-Run, nichts wird gesendet.
+
 ## [0.46.3] - 2026-12-23
 ### Changed
 - **Typ zeigt „Krankheit“/„Frei“:** Die deutsche Zustands-Übersetzung des

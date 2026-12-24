@@ -64,8 +64,8 @@ def test_same_keys_as_de(rel):
 EXPECTED_DE = {
     ("select", "krankmeldung_typ"): "Typ",
     ("select", "krankmeldung_grund"): "Grund",
-    ("date", "krankmeldung_von"): "Von",
-    ("date", "krankmeldung_bis"): "Bis",
+    ("date", "krankmeldung_von"): "Zeitraum Beginn",
+    ("date", "krankmeldung_bis"): "Zeitraum Ende",
     ("text", "krankmeldung_kommentar"): "Kommentar",
     ("button", "krankmeldung_dry_run_senden"): "Melden",
     ("sensor", "bulletin"): "Bulletin ungelesen",
@@ -81,8 +81,8 @@ def test_de_new_names(ident):
 def test_python_fallback_names_match_de():
     assert select_mod.TYP_DESCRIPTION.name == "Typ"
     assert select_mod.GRUND_DESCRIPTION.name == "Grund"
-    assert date_mod.VON_DESCRIPTION.name == "Von"
-    assert date_mod.BIS_DESCRIPTION.name == "Bis"
+    assert date_mod.VON_DESCRIPTION.name == "Zeitraum Beginn"
+    assert date_mod.BIS_DESCRIPTION.name == "Zeitraum Ende"
     assert text_mod.KOMMENTAR_DESCRIPTION.name == "Kommentar"
     assert sensor_mod.LAST_MESSAGE_DESCRIPTION.name == "Tagesmitteilung zuletzt"
 

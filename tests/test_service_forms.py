@@ -173,8 +173,8 @@ class TestTranslations:
         assert de["abholung_dry_run"]["fields"]["person"]["name"] == "Abholperson"
         assert de["abholung_dry_run"]["fields"]["arrive"]["name"] == "Bringzeit"
         assert de["abholung_dry_run"]["fields"]["leave"]["name"] == "Abholzeit"
-        assert de["krankmeldung_dry_run"]["fields"]["first_absent_day"]["name"] == "Von"
-        assert de["krankmeldung_dry_run"]["fields"]["last_absent_day"]["name"] == "Bis"
+        assert de["krankmeldung_dry_run"]["fields"]["first_absent_day"]["name"] == "Zeitraum Beginn"
+        assert de["krankmeldung_dry_run"]["fields"]["last_absent_day"]["name"] == "Zeitraum Ende"
         assert de["krankmeldung_dry_run"]["fields"]["cause"]["name"] == "Grund"
         assert de["send_checkin_message"]["fields"]["message"]["name"] == "Text"
         strings = _translations()["strings"]["services"]

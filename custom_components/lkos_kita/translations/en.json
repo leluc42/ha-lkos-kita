@@ -77,10 +77,10 @@
     },
     "date": {
       "krankmeldung_von": {
-        "name": "From"
+        "name": "Period start"
       },
       "krankmeldung_bis": {
-        "name": "To"
+        "name": "Period end"
       },
       "abholung_datum": {
         "name": "Date"
@@ -213,12 +213,12 @@
           "description": "Illness or day off."
         },
         "first_absent_day": {
-          "name": "From",
+          "name": "Period start",
           "description": "First day of absence; defaults to today."
         },
         "last_absent_day": {
-          "name": "Until",
-          "description": "Last day of absence, not before From; defaults to From."
+          "name": "Period end",
+          "description": "Last day of absence, not before the start; defaults to the start."
         },
         "cause": {
           "name": "Reason",

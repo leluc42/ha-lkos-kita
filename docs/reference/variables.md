@@ -182,8 +182,8 @@ ein Dict mit Schlüssel `(entry_id, device_identifier)` und innerem Dict
 |---|---|---|---|
 | `HELPER_TYP` | `"typ"` | Select Abwesenheit Typ | Krankmeldung |
 | `HELPER_GRUND` | `"grund"` | Select Abwesenheit Grund | Krankmeldung |
-| `HELPER_VON` | `"von"` | Date Abwesenheit Von | Krankmeldung |
-| `HELPER_BIS` | `"bis"` | Date Abwesenheit Bis | Krankmeldung |
+| `HELPER_VON` | `"von"` | Date Abwesenheit Zeitraum Beginn | Krankmeldung |
+| `HELPER_BIS` | `"bis"` | Date Abwesenheit Zeitraum Ende | Krankmeldung |
 | `HELPER_KOMMENTAR` | `"kommentar"` | Text Abwesenheit Kommentar | Krankmeldung |
 | `HELPER_ABHOLUNG_DATUM` | `"abholung_datum"` | Date Abholung Datum | Abholung |
 | `HELPER_CHECKIN_MESSAGE_TEXT` / `HELPER_CHECKIN_MESSAGE_DATUM` | `"checkin_message_text"` / `"checkin_message_datum"` | Text Check-in Nachricht Text / Date Check-in Nachricht Datum | Check-in Nachricht (`CHECKIN_MESSAGE_HELPER_KINDS`) |
@@ -246,8 +246,8 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | select | `krankmeldung_typ` | Typ | `krankmeldung_typ` | `LkosKitaKrankmeldungTypSelect` |
 | select | `krankmeldung_grund` | Grund | – (siehe Hinweis) | `LkosKitaKrankmeldungGrundSelect` |
 | select | `abholung_person` | Person | `abholung_person` | `LkosKitaAbholungPersonSelect` |
-| date | `krankmeldung_von` | Von | – | `LkosKitaKrankmeldungVonDate` |
-| date | `krankmeldung_bis` | Bis | – | `LkosKitaKrankmeldungBisDate` |
+| date | `krankmeldung_von` | Zeitraum Beginn | – | `LkosKitaKrankmeldungVonDate` |
+| date | `krankmeldung_bis` | Zeitraum Ende | – | `LkosKitaKrankmeldungBisDate` |
 | date | `abholung_datum` | Datum | `abholung_datum` | `LkosKitaAbholungDatumDate` |
 | date | `checkin_message_datum` | Datum | `checkin_message_datum` | `LkosKitaCheckinMessageDatumDate` |
 | text | `checkin_message_text` | Text | `checkin_message_text` | `LkosKitaCheckinMessageText` |

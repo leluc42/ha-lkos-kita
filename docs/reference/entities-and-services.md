@@ -112,8 +112,8 @@ Assistant; erst der Button wertet sie aus. `unique_id` = `{device_identifier}_{k
 |---|---|---|---|---|---|---|---|
 | select | Typ | `krankmeldung_typ` | `Illness` oder `DayOff` (angezeigt per Zustands-Übersetzung „Krankheit“/„Frei“, seit 0.46.3) | `DayOff` | letzte gültige Option wird wiederhergestellt | `DayOff` | |
 | select | Grund | `krankmeldung_grund` | eine von 16 Ursachen (`KRANKMELDUNG_CAUSE_OPTIONS`); seit 0.46.3 mit `translation_key` | keine Auswahl (`None`) | letzte gültige Option wird wiederhergestellt | keine Auswahl | bei Typ `Illness` Pflicht; seit 0.46.3 `available = False` bei Typ `DayOff` |
-| date | Von | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute; seit 0.46.3: liegt Bis davor, übernimmt Bis den neuen Von-Wert |
-| date | Bis | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
+| date | Zeitraum Beginn (vor 0.46.4 „Von“) | `krankmeldung_von` | `date` | heute (HA-Zeit) | **nicht** wiederhergestellt | heute | 00:00:05 täglich auf heute; seit 0.46.3: liegt Bis davor, übernimmt Bis den neuen Von-Wert |
+| date | Zeitraum Ende (vor 0.46.4 „Bis“) | `krankmeldung_bis` | `date` | heute + 1 Tag | **nicht** wiederhergestellt | heute + 1 | 00:00:05 täglich auf heute + 1 |
 | text | Kommentar | `krankmeldung_kommentar` | `str` | `""` | letzter Text wird wiederhergestellt | `""` | HA-Standardlänge (im Code nicht gesetzt) |
 | button | Melden | `krankmeldung_dry_run_senden` | – | – | – | setzt alle fünf Helfer zurück | Dry-Run, siehe Service |
 
@@ -270,16 +270,18 @@ Titel `LKOS Kita – Check-in Nachricht (DRY RUN, nichts gesendet)`.
 
 ## Untergeräte je Funktionsgruppe (seit 0.45.0)
 
-Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `entity.group_device_info()`, `entity.async_ensure_devices()`. Der Anzeigename ist Gerätename + Entity-Name (z. B. „<Kind> Abwesenheit Typ“); die Namensspalten oben sind die Entity-Namen.
+Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `entity.group_device_info()`, `entity.async_ensure_devices()`. Seit 0.46.4 heißen die Untergeräte (Child Devices) nur wie die Gruppe; HA setzt den Namen des Kind-Geräts selbst davor (voller Name „<Kind> Abwesenheit Typ“, Entity-ID-Vorschlag `<kind>_abwesenheit_typ`; das Zustandsattribut `friendly_name` ist Gerät + Entity, also „Abwesenheit Typ“). Im Fallback `via_device` bleibt der Gerätename „<Kind> <Gruppe>“. Die Namensspalten oben sind die Entity-Namen.
+
+`entity.async_fix_doubled_entity_ids` benennt beim Setup einmalig nur Entities dieses Config-Entries um, deren Entity-ID das Muster `DOMAIN.X_X_REST` hat (X = slug des Kindnamens, entstanden unter 0.46.1–0.46.3), auf `DOMAIN.X_REST`, wenn das Ziel frei ist; sonst Warnung im Log. unique_ids bleiben.
 
 | Untergerät (Name) | Identifier | Entities (Schlüssel) |
 |---|---|---|
-| `<Kind> Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
-| `<Kind> Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
-| `<Kind> Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
-| `<Kind> Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
-| `<Kind> Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
-| `<Kind> Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
+| `Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
+| `Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
+| `Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
+| `Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
+| `Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
+| `Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
 
 Seit 0.45.1 sind die Untergeräte echte Child Devices (HA-Doku „Child
 devices“, ab Core 2026.9): `parent_device_id` = Registry-Id des Kind-Geräts,

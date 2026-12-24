@@ -63,7 +63,7 @@ def test_child_device_info_has_parent_and_no_forbidden_fields():
     assert isinstance(info, dr_mod.ChildDeviceInfo)
     assert info.parent_device_id == _by_ident(_reg, "entryA").id
     assert info.identifiers == {(DOMAIN, "7_kita")}
-    assert info.name == "Zoe Kita"
+    assert info.name == "Kita"  # 0.46.4: HA stellt den Kindnamen selbst voran
     assert not FORBIDDEN & {f.name for f in dataclasses.fields(info)}
 
 
@@ -76,7 +76,7 @@ def test_ensure_registers_group_devices_as_children_of_their_own_child():
             dev = _by_ident(reg, f"{cid}_{group}")
             assert dev.parent_device_id == parent_id
             assert dev.via_device_id is None
-            assert dev.name == f"{'Max' if cid == 99 else 'Mia'} Muster {const_mod.DEVICE_GROUP_NAMES[group]}"
+            assert dev.name == const_mod.DEVICE_GROUP_NAMES[group]
     assert len(reg.devices) == 14
 
 

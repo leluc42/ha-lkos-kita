@@ -95,16 +95,18 @@ unten):
 
 ### Untergeräte je Funktionsgruppe (seit 0.45.0)
 
-Die Geräteseite zeigt je Kind Kacheln pro Funktionsgruppe. Anzeigename = Gerätename + Entity-Name, z. B. „Max Abwesenheit Typ“.
+Die Geräteseite zeigt je Kind Kacheln pro Funktionsgruppe. Seit 0.46.4 heißen die Untergeräte nur noch wie die Gruppe (z. B. „Abwesenheit“): Home Assistant stellt bei Child Devices den Namen des Kind-Geräts selbst voran, der volle Name lautet also z. B. „Max Abwesenheit Zeitraum Beginn“, neu angelegte Entities bekommen Entity-IDs wie `sensor.max_abholung_vorschau` (bestehende Entity-IDs bleiben). Im Fallback ohne Child Devices (ältere HA-Version, `via_device`) bleibt der Name „<Kind> <Gruppe>“.
+
+Entity-IDs mit doppeltem Kindnamen (z. B. `time.max_max_abholung_bringzeit`, angelegt unter 0.46.1 bis 0.46.3) korrigiert die Integration beim Setup einmalig auf `time.max_abholung_bringzeit`, wenn diese ID frei ist; sonst bleibt die alte ID und es gibt eine Warnung im Log. Andere Entity-IDs ändern sich nicht.
 
 | Untergerät (Name) | Identifier | Entities (Schlüssel) |
 |---|---|---|
-| `<Kind> Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
-| `<Kind> Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
-| `<Kind> Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
-| `<Kind> Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
-| `<Kind> Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
-| `<Kind> Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
+| `Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
+| `Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
+| `Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
+| `Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
+| `Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
+| `Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
 
 Seit 0.45.1 sind die Untergeräte echte Child Devices (HA-Doku „Child
 devices“, ab Core 2026.9): `parent_device_id` = Registry-Id des Kind-Geräts,
@@ -361,8 +363,9 @@ aktuell schlicht keinen Code-Pfad, der einen echten Request losschickt.
 
 **Felder (Formular-Reihenfolge seit 0.46.0):** **Kind** (`device_id`,
 Kind-Gerät oder eines seiner Untergeräte), **Typ** (`type`, Auswahl
-Krankheit/Frei, im Body `Illness`/`DayOff`), **Von** (`first_absent_day`,
-ohne Angabe heute), **Bis** (`last_absent_day`, ohne Angabe gleich Von),
+Krankheit/Frei, im Body `Illness`/`DayOff`), **Zeitraum Beginn** (`first_absent_day`,
+ohne Angabe heute), **Zeitraum Ende** (`last_absent_day`, ohne Angabe gleich
+dem Beginn; vor 0.46.4 „Von“/„Bis“),
 **Grund** (`cause`, Auswahl der 16 deutschen Gründe, nur bei Krankheit) und
 **Kommentar** (`comment`, mehrzeilig).
 
@@ -428,9 +431,11 @@ beide senden garantiert nichts an die echte API:
    ohne eigenes Skript/Dashboard): jedes Kind bekommt auf seiner
    Geräteseite (**Einstellungen → Geräte & Dienste → LK Osnabrück Kita →
    Gerät des Kindes**) fünf zusätzliche Helfer-Entities plus einen Button:
-   - `date` **Von** (Standard: heute) / **Bis** (Gerät „Abwesenheit“)
-     (Standard: heute+1 Tag; seit 0.46.3 übernimmt Bis automatisch den
-     Von-Wert, wenn Von auf einen späteren Tag gesetzt wird)
+   - `date` **Zeitraum Beginn** (Standard: heute) / **Zeitraum Ende**
+     (Gerät „Abwesenheit“; Standard: heute+1 Tag; seit 0.46.3 übernimmt das
+     Ende automatisch den Beginn, wenn der Beginn auf einen späteren Tag
+     gesetzt wird). Vor 0.46.4 hießen sie „Von“/„Bis“; Entity-IDs
+     (`date.<kind>_..._von`/`_bis`) und unique_ids bleiben unverändert.
    - `select` **Typ** (vormals "Krankmeldung Typ";
      Illness/DayOff, Standard seit 0.23.0 **DayOff**; `entity_id`/
      `unique_id` unverändert: `select.<kind>_krankmeldung_typ`; die beiden
@@ -454,8 +459,8 @@ beide senden garantiert nichts an die echte API:
      ignoriert; bei "Illness" ist seit 0.23.0 ein gesetzter Grund
      **Pflicht** - ohne Grund bricht der Button-Press (und der Service-
      Aufruf) mit einer klaren Fehlermeldung ab, statt stillschweigend mit
-     leerem Grund weiterzumachen. Ebenso geprüft: "Abwesenheit Bis" darf
-     nicht vor "Abwesend von" liegen, und "Abwesenheit Von" darf nicht mehr
+     leerem Grund weiterzumachen. Ebenso geprüft: "Zeitraum Ende" darf
+     nicht vor "Zeitraum Beginn" liegen, und "Zeitraum Beginn" darf nicht mehr
      als 7 Tage in der Vergangenheit liegen (beides wieder mit klarer
      Fehlermeldung statt stillschweigend falschem Request).
 

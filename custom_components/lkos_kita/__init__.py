@@ -16,7 +16,12 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
-from .entity import all_group_identifiers, async_ensure_devices, async_remove_legacy_time_texts
+from .entity import (
+    all_group_identifiers,
+    async_ensure_devices,
+    async_fix_doubled_entity_ids,
+    async_remove_legacy_time_texts,
+)
 from .coordinator import LkosKitaConfigEntry, LkosKitaCoordinator
 from .services import async_setup_services
 
@@ -59,6 +64,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
 
     # 0.46.1: alte text-Entities Bringzeit/Abholzeit (jetzt time) entfernen.
     async_remove_legacy_time_texts(hass, entry)
+
+    # 0.46.4: Entity-IDs mit doppeltem Kindnamen (X_X_...) einmalig korrigieren.
+    async_fix_doubled_entity_ids(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

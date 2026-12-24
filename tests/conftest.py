@@ -395,13 +395,51 @@ sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry_for_in
 ha_entity_registry = types.ModuleType("homeassistant.helpers.entity_registry")
 
 
+class FakeRegistryEntry:
+    """Minimal stand-in for entity_registry.RegistryEntry."""
+
+    def __init__(self, entity_id, platform, unique_id, config_entry_id):
+        self.entity_id = entity_id
+        self.domain = entity_id.split(".", 1)[0]
+        self.platform = platform
+        self.unique_id = unique_id
+        self.config_entry_id = config_entry_id
+
+
 class FakeEntityRegistry:
     def __init__(self):
         self._entries: dict[tuple[str, str, str], str] = {}
+        self._config_entry: dict[tuple[str, str, str], str | None] = {}
         self.removed: list[str] = []
+        self.renamed: list[tuple[str, str]] = []
 
-    def add(self, domain, platform, unique_id, entity_id):
+    def add(self, domain, platform, unique_id, entity_id, config_entry_id=None):
         self._entries[(domain, platform, unique_id)] = entity_id
+        self._config_entry[(domain, platform, unique_id)] = config_entry_id
+
+    def _entry(self, key):
+        return FakeRegistryEntry(self._entries[key], key[1], key[2], self._config_entry.get(key))
+
+    def async_get(self, entity_id):
+        for key, value in self._entries.items():
+            if value == entity_id:
+                return self._entry(key)
+        return None
+
+    def async_update_entity(self, entity_id, *, new_entity_id=None, **kwargs):
+        """Wie HA: ValueError, wenn die neue entity_id schon vergeben ist."""
+        if kwargs:
+            raise AssertionError(f"unexpected update fields {sorted(kwargs)}")
+        if new_entity_id is not None and new_entity_id != entity_id:
+            if new_entity_id in self._entries.values():
+                raise ValueError("Entity with this ID is already registered")
+            for key, value in self._entries.items():
+                if value == entity_id:
+                    self._entries[key] = new_entity_id
+                    self.renamed.append((entity_id, new_entity_id))
+                    return self._entry(key)
+            raise KeyError(entity_id)
+        return self.async_get(entity_id)
 
     def entity_ids(self):
         return sorted(self._entries.values())
@@ -426,7 +464,17 @@ def _er_async_get(hass):
     return registry
 
 
+def _er_entries_for_config_entry(registry, config_entry_id):
+    return [
+        registry._entry(key)
+        for key in list(registry._entries)
+        if registry._config_entry.get(key) == config_entry_id
+    ]
+
+
 ha_entity_registry.FakeEntityRegistry = FakeEntityRegistry
+ha_entity_registry.FakeRegistryEntry = FakeRegistryEntry
+ha_entity_registry.async_entries_for_config_entry = _er_entries_for_config_entry
 ha_entity_registry.async_get = _er_async_get
 sys.modules["homeassistant.helpers.entity_registry"] = ha_entity_registry
 
@@ -467,7 +515,20 @@ ha_util_dt = types.ModuleType("homeassistant.util.dt")
 ha_util_dt.DEFAULT_TIME_ZONE = timezone.utc
 # Stand-in for dt_util.now(): system-local aware time (tests compare with date.today()).
 ha_util_dt.now = lambda: datetime.now(timezone.utc).astimezone()
-sys.modules["homeassistant.util"] = types.ModuleType("homeassistant.util")
+ha_util = types.ModuleType("homeassistant.util")
+
+
+def _slugify(text, *, separator="_"):
+    """Stand-in for homeassistant.util.slugify (Umlaute -> ASCII, Rest -> _)."""
+    import re
+    import unicodedata
+
+    ascii_text = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", separator, ascii_text.lower()).strip(separator)
+
+
+ha_util.slugify = _slugify
+sys.modules["homeassistant.util"] = ha_util
 sys.modules["homeassistant.util.dt"] = ha_util_dt
 
 _api = _load("custom_components.lkos_kita.api", "api.py")

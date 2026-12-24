@@ -325,11 +325,14 @@ Buttons.
 
 ### `group_device_info(entry_id, username, group, child=None, legacy_child_name=None, legacy_child_id=None)` (seit 0.45.1 Child Device)
 
-Gerät einer Funktionsgruppe je Kind. Identifier `(lkos_kita, "{kind_id}_{gruppe}")`,
-Name `"<Kind> <Gruppe>"`. Rückgabe `ChildDeviceInfo(identifiers, name,
-parent_device_id)` mit der Registry-Id des Kind-Geräts aus `_PARENT_IDS`;
-Fallback `DeviceInfo` mit `via_device` (Hersteller/Modell wie 0.45.0), wenn
-`ChildDeviceInfo` nicht importierbar oder die Eltern-Id unbekannt ist.
+Gerät einer Funktionsgruppe je Kind. Identifier `(lkos_kita, "{kind_id}_{gruppe}")`.
+Rückgabe `ChildDeviceInfo(identifiers, name, parent_device_id)` mit der
+Registry-Id des Kind-Geräts aus `_PARENT_IDS` und seit 0.46.4 Name nur
+`"<Gruppe>"` (HA stellt bei Child Devices den Elternnamen selbst voran);
+Fallback `DeviceInfo` mit `via_device` (Hersteller/Modell wie 0.45.0) und
+Name `"<Kind> <Gruppe>"`, wenn `ChildDeviceInfo` nicht importierbar oder die
+Eltern-Id unbekannt ist. Vorhandene Geräte bekommen den neuen Namen über
+`async_get_or_create_child` (HA aktualisiert `name`, `name_by_user` bleibt).
 
 ### `async_ensure_devices(hass, entry) -> None`
 
@@ -348,6 +351,15 @@ Entfernt beim Setup je Kind nur die Registry-Einträge
 `"<geraet>_abholung_abholzeit"` (alte text-Entities Bringzeit/Abholzeit),
 idempotent, mit INFO-Log je Eintrag; gibt die entfernten entity_ids zurück.
 Ohne aufgelöste Kinder passiert nichts.
+
+### `async_fix_doubled_entity_ids(hass, entry) -> list[tuple[str, str]]` (seit 0.46.4)
+
+Korrigiert beim Setup (nach `async_ensure_devices`, vor den Plattformen)
+einmalig Entity-IDs mit doppeltem Kindnamen: nur Registry-Einträge dieses
+Config-Entries mit Plattform `lkos_kita` und Muster `DOMAIN.X_X_REST`
+(X = `slugify(Kindname)`) werden auf `DOMAIN.X_REST` umbenannt, wenn das Ziel
+frei ist; sonst (Ziel registriert oder `ValueError` der Registry) nur eine
+Warnung. Idempotent; gibt die Paare (alt, neu) zurück, INFO-Log je Umbenennung.
 
 ### `add_helper_listener(hass, entry_id, device_identifier, listener)` / `notify_helper_change(...)` / `HelperChangeNotifier` (seit 0.46.2)
 

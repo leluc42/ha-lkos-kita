@@ -32,8 +32,8 @@ from .entity import (
 
 _LOGGER = logging.getLogger(__name__)
 
-VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Von")
-BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Bis")
+VON_DESCRIPTION = DateEntityDescription(key="krankmeldung_von", name="Zeitraum Beginn")
+BIS_DESCRIPTION = DateEntityDescription(key="krankmeldung_bis", name="Zeitraum Ende")
 ABHOLUNG_DATUM_DESCRIPTION = DateEntityDescription(
     key="abholung_datum", name="Datum", icon="mdi:calendar-account"
 )

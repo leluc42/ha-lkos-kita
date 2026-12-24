@@ -27,14 +27,14 @@ krankmeldung_dry_run:
             - Illness
             - DayOff
     first_absent_day:
-      name: Von
+      name: Zeitraum Beginn
       description: Erster Abwesenheitstag; ohne Angabe heute.
       required: false
       selector:
         date:
     last_absent_day:
-      name: Bis
-      description: Letzter Abwesenheitstag (nicht vor Von); ohne Angabe gleich Von.
+      name: Zeitraum Ende
+      description: Letzter Abwesenheitstag (nicht vor dem Beginn); ohne Angabe gleich dem Beginn.
       required: false
       selector:
         date:

@@ -31,7 +31,11 @@ import logging
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.helpers.device_registry import DeviceInfo, async_get as async_get_device_registry
-from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
+from homeassistant.helpers.entity_registry import (
+    async_entries_for_config_entry,
+    async_get as async_get_entity_registry,
+)
+from homeassistant.util import slugify
 
 try:  # HA ab 2026.9: echte Child Devices
     from homeassistant.helpers.device_registry import ChildDeviceInfo
@@ -118,12 +122,15 @@ def group_device_info(
     """Untergeraet einer Funktionsgruppe je Kind (Child Device, 0.45.1).
 
     Identifier ``(DOMAIN, f"{kind_id}_{gruppe}")`` (Kind-Id statt Entry-Id,
-    damit zwei Kinder getrennte Untergeraete bekommen), Name
-    ``"<Kind> <Gruppe>"``. Als ``ChildDeviceInfo`` mit ``parent_device_id`` =
-    Registry-Id des Kind-Geraets (aus ``async_ensure_devices``), ohne
-    via_device/Hersteller/Modell. Fallback (``ChildDeviceInfo`` nicht
-    importierbar oder Eltern-Id unbekannt): ``DeviceInfo`` mit ``via_device``
-    wie in 0.45.0. Ist die Id des Legacy-Kindes unbekannt (nur
+    damit zwei Kinder getrennte Untergeraete bekommen). Als
+    ``ChildDeviceInfo`` mit ``parent_device_id`` = Registry-Id des
+    Kind-Geraets (aus ``async_ensure_devices``), ohne
+    via_device/Hersteller/Modell, Name nur ``"<Gruppe>"`` (0.46.4): HA stellt
+    bei Child Devices den Namen des Elterngeraets selbst voran (voller Name
+    und neue Entity-IDs), ein ``"<Kind> <Gruppe>"`` ergab den Kindnamen
+    doppelt. Fallback (``ChildDeviceInfo`` nicht importierbar oder Eltern-Id
+    unbekannt): ``DeviceInfo`` mit ``via_device`` und Name
+    ``"<Kind> <Gruppe>"`` wie in 0.45.0. Ist die Id des Legacy-Kindes unbekannt (nur
     Alt-Aufrufer/Tests), dient die Entry-Id als Ersatz.
     """
     if child is None:
@@ -135,13 +142,13 @@ def group_device_info(
         child_name = child.get("name") or str(child["id"])
         child_key = child["id"]
     identifiers = {(DOMAIN, f"{child_key}_{group}")}
-    name = f"{child_name} {DEVICE_GROUP_NAMES[group]}"
+    group_name = DEVICE_GROUP_NAMES[group]
     parent_id = _PARENT_IDS.get((entry_id, parent_identifier))
     if ChildDeviceInfo is not None and parent_id:
-        return ChildDeviceInfo(identifiers=identifiers, name=name, parent_device_id=parent_id)
+        return ChildDeviceInfo(identifiers=identifiers, name=group_name, parent_device_id=parent_id)
     return DeviceInfo(
         identifiers=identifiers,
-        name=name,
+        name=f"{child_name} {group_name}",
         manufacturer=MANUFACTURER,
         model=MODEL,
         via_device=(DOMAIN, parent_identifier),
@@ -382,3 +389,54 @@ CHECKIN_MESSAGE_HELPER_KINDS = (
     HELPER_CHECKIN_MESSAGE_TEXT,
     HELPER_CHECKIN_MESSAGE_DATUM,
 )
+
+
+def async_fix_doubled_entity_ids(hass: "HomeAssistant", entry: Any) -> list[tuple[str, str]]:
+    """Einmalige Korrektur der Entity-IDs mit doppeltem Kindnamen (0.46.4).
+
+    Bis 0.46.3 hiessen die Untergeraete ``"<Kind> <Gruppe>"``; HA stellt bei
+    Child Devices den Elternnamen selbst voran, neu angelegte Entities
+    bekamen so ``DOMAIN.X_X_REST`` (X = slug des Kindnamens). Nur Entities
+    dieses Config-Entries und dieser Integration mit genau diesem Muster
+    werden auf ``DOMAIN.X_REST`` umbenannt, wenn das Ziel frei ist; sonst nur
+    eine Warnung. Idempotent: nach der Korrektur passt das Muster nicht mehr.
+    Gibt die Paare (alt, neu) zurueck.
+    """
+    children = entry.runtime_data.children if entry.runtime_data else []
+    slugs = sorted(
+        {slugify(name) for child in children if (name := child.get("name"))} - {""},
+        key=len,
+        reverse=True,
+    )
+    if not slugs:
+        return []
+    registry = async_get_entity_registry(hass)
+    renamed: list[tuple[str, str]] = []
+    for reg_entry in async_entries_for_config_entry(registry, entry.entry_id):
+        if reg_entry.platform != DOMAIN:
+            continue
+        domain, object_id = reg_entry.entity_id.split(".", 1)
+        slug = next((x for x in slugs if object_id.startswith(f"{x}_{x}_")), None)
+        if slug is None or len(object_id) <= 2 * len(slug) + 2:
+            continue
+        target = f"{domain}.{object_id[len(slug) + 1:]}"
+        if registry.async_get(target) is not None:
+            _LOGGER.warning(
+                "Entity-ID %s nicht korrigiert: Ziel %s ist schon vergeben",
+                reg_entry.entity_id,
+                target,
+            )
+            continue
+        try:
+            registry.async_update_entity(reg_entry.entity_id, new_entity_id=target)
+        except ValueError as err:
+            _LOGGER.warning(
+                "Entity-ID %s konnte nicht auf %s korrigiert werden: %s",
+                reg_entry.entity_id,
+                target,
+                err,
+            )
+            continue
+        renamed.append((reg_entry.entity_id, target))
+        _LOGGER.info("Entity-ID %s -> %s (doppelter Kindname entfernt)", reg_entry.entity_id, target)
+    return renamed

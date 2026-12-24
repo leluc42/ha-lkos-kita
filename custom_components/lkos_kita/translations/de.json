@@ -77,10 +77,10 @@
     },
     "date": {
       "krankmeldung_von": {
-        "name": "Von"
+        "name": "Zeitraum Beginn"
       },
       "krankmeldung_bis": {
-        "name": "Bis"
+        "name": "Zeitraum Ende"
       },
       "abholung_datum": {
         "name": "Datum"
@@ -213,12 +213,12 @@
           "description": "Krankheit oder Frei."
         },
         "first_absent_day": {
-          "name": "Von",
+          "name": "Zeitraum Beginn",
           "description": "Erster Abwesenheitstag; ohne Angabe heute."
         },
         "last_absent_day": {
-          "name": "Bis",
-          "description": "Letzter Abwesenheitstag, nicht vor Von; ohne Angabe gleich Von."
+          "name": "Zeitraum Ende",
+          "description": "Letzter Abwesenheitstag, nicht vor dem Beginn; ohne Angabe gleich dem Beginn."
         },
         "cause": {
           "name": "Grund",

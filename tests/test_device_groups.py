@@ -190,7 +190,7 @@ async def test_each_entity_in_expected_group():
         else:
             cid, cname, parent = 99, "Max Muster", "entryA"
         assert info.identifiers == {(DOMAIN, f"{cid}_{group}")}, uid
-        assert info.name == f"{cname} {GROUP_NAMES[group]}"
+        assert info.name == GROUP_NAMES[group]  # 0.46.4: Kindname setzt HA davor
         parent_dev = registry_of[parent]
         assert info.parent_device_id == parent_dev.id
 
@@ -208,8 +208,10 @@ async def test_identifiers_unique_per_child_and_group():
     group_idents = [i for i in idents if i[1].split("_")[-1] in set(GROUP_NAMES) or i[1].endswith("checkin_nachricht")]
     assert len(group_idents) == 12  # 2 Kinder x 6 Gruppen
     assert len(set(group_idents)) == 12
+    # 0.46.4: Child-Device-Namen nur Gruppe; eindeutig je Kind (Eltern-Id)
     names = [idents[i] for i in group_idents]
-    assert len(set(names)) == 12
+    assert len(set(names)) == 6
+    assert len({(i[1].split("_")[0], idents[i]) for i in group_idents}) == 12
 
 
 def test_group_device_info_function():
@@ -217,7 +219,7 @@ def test_group_device_info_function():
     entity_mod._PARENT_IDS[("entryA", "entryA")] = "parentL"
     info = entity_mod.group_device_info("entryA", "user", "abwesenheit", child={"id": 7, "name": "Zoe"})
     assert info.identifiers == {(DOMAIN, "7_abwesenheit")}
-    assert info.name == "Zoe Abwesenheit"
+    assert info.name == "Abwesenheit"
     assert info.parent_device_id == "parent7"
     legacy = entity_mod.group_device_info(
         "entryA", "user", "kita", legacy_child_name="Zoe", legacy_child_id=7
@@ -234,8 +236,8 @@ def _names(rel):
 EXPECTED_DE = {
     ("select", "krankmeldung_typ"): "Typ",
     ("select", "krankmeldung_grund"): "Grund",
-    ("date", "krankmeldung_von"): "Von",
-    ("date", "krankmeldung_bis"): "Bis",
+    ("date", "krankmeldung_von"): "Zeitraum Beginn",
+    ("date", "krankmeldung_bis"): "Zeitraum Ende",
     ("text", "krankmeldung_kommentar"): "Kommentar",
     ("button", "krankmeldung_dry_run_senden"): "Melden",
     ("select", "abholung_person"): "Person",
