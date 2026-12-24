@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
+from urllib.parse import urlencode
 
 import aiohttp
 
@@ -76,6 +77,9 @@ _SENSITIVE_FIELDS = {
     "metadata",
     # 0.48.0: ScheduleDays/PickupOverride.Alternate = Freitext-Abholperson.
     "alternate",
+    # 0.49.0: Messenger-Chat-Ids nie im Debug-Log.
+    "chatid",
+    "threadid",
 }
 # Settings lists (roughly 100 entries per child) are only counted in logs.
 _COUNTED_FIELDS = {"appconfigurationsettings"}
@@ -269,13 +273,18 @@ class LkosKitaApiClient:
         path: str,
         json: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
+        log_path: str | None = None,
     ) -> Any:
         url = f"{BASE_URL}{path}"
+        # 0.49.0: ``log_path`` ersetzt den Pfad in Log und Fehlermeldung
+        # (Chat-Ids im Query des Messenger-Verlaufs).
+        log_url = f"{BASE_URL}{log_path}" if log_path is not None else url
+        shown_path = log_path if log_path is not None else path
         headers = self._build_headers()
         _LOGGER.debug(
             "-> %s %s headers=%s params=%s body_fields=%s",
             method,
-            url,
+            log_url,
             sorted(headers.keys()),
             params,
             _redact(json) if json is not None else None,
@@ -295,7 +304,7 @@ class LkosKitaApiClient:
                 _LOGGER.debug(
                     "<- %s %s status=%s response_headers=%s body=%s",
                     method,
-                    url,
+                    log_url,
                     resp.status,
                     sorted(resp.headers.keys()),
                     _redact(data),
@@ -324,6 +333,12 @@ class LkosKitaApiClient:
                     )
                 return data
         except aiohttp.ClientError as err:
+            if log_path is not None:
+                # Fehlertext kann die URL samt Query enthalten: nur den Typ nennen.
+                _LOGGER.debug("x- %s %s network error: %s", method, log_url, type(err).__name__)
+                raise LkosKitaApiError(
+                    f"Network error calling {shown_path}: {type(err).__name__}"
+                ) from err
             _LOGGER.debug("x- %s %s network error: %s", method, url, err, exc_info=True)
             raise LkosKitaApiError(f"Network error calling {path}: {err}") from err
 
@@ -884,11 +899,29 @@ class LkosKitaApiClient:
         Thread list with the latest message per thread (``threadId``,
         ``siteId``, ``lastMessage``, ``lastMessageDate``, ``hasUnreadMessage``).
         Static-only finding (APK recon), NOT live-confirmed; no query
-        parameters. The thread-history endpoint is deliberately not wrapped
-        here: it might mark messages as read for the staff.
+        parameters. The thread history is only read by
+        ``get_messenger_thread`` when the user enabled the option (0.49.0).
         """
         return await self._request(
             "GET", "/ContactBook/GetLatestMessagesForProxyChildrenAndGroups"
+        )
+
+    async def get_messenger_thread(self, institution_id: Any, chat_id: Any) -> Any:
+        """GET /ContactBook/GetContactBookByChatId?institutionId=..&chatid=.. (0.49.0).
+
+        Thread history (``ContactBookModel``: ``Posts[]`` with
+        ``PublisherName``, ``PublisherIsEmployee``, ``PublishDate``,
+        ``Message``). Static-only finding (docs/recon/lkos-kita-messages-recon.md),
+        NOT live-confirmed. Probably marks the thread as read on the server,
+        therefore only called when the option ``messenger_fetch_sender`` is on
+        (coordinator). The chat id never appears in logs or error texts.
+        Errors propagate (the coordinator is fail-open).
+        """
+        query = urlencode({"institutionId": str(institution_id), "chatid": str(chat_id)})
+        return await self._request(
+            "GET",
+            f"/ContactBook/GetContactBookByChatId?{query}",
+            log_path="/ContactBook/GetContactBookByChatId?<redacted>",
         )
 
     async def get_messenger_badges(self, parent_id: int, child_ids: list[int]) -> Any:

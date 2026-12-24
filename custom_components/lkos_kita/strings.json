@@ -33,7 +33,11 @@
         "title": "Abfrageintervall",
         "description": "Wie oft (in Minuten) soll die Integration neue Daten von der LK-Osnabrück-Kita-API abrufen? Gilt erst nach dem Speichern - bestehende Installationen bleiben ohne Änderung beim bisherigen Standardwert von 15 Minuten.",
         "data": {
-          "update_interval_minutes": "Abfrageintervall (Minuten)"
+          "update_interval_minutes": "Abfrageintervall (Minuten)",
+          "messenger_fetch_sender": "Messenger-Absender abrufen (kann Nachrichten in der App als gelesen markieren)"
+        },
+        "data_description": {
+          "messenger_fetch_sender": "Ruft je neuer Messenger-Nachricht einmal den Verlauf ab, um Absender und Mitarbeiter-Kennzeichen für „Messenger letzte Nachricht“ zu zeigen. Der Abruf kann die Nachricht in der App als gelesen markieren (Lesebestätigung für die Kita). Standard: aus."
         }
       }
     }

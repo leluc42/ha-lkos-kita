@@ -44,10 +44,12 @@ from .api import (
 )
 from .const import (
     CONF_INSTANCE_GUID,
+    CONF_MESSENGER_FETCH_SENDER,
     CONF_PASSWORD,
     CONF_SESSION_TOKEN,
     CONF_UPDATE_INTERVAL_MINUTES,
     CONF_USERNAME,
+    DEFAULT_MESSENGER_FETCH_SENDER,
     DEFAULT_UPDATE_INTERVAL_MINUTES,
     DOMAIN,
     ERR_CANNOT_CONNECT,
@@ -74,7 +76,9 @@ STEP_OTP_SCHEMA = vol.Schema(
 )
 
 
-def _options_schema(current_interval: int) -> vol.Schema:
+def _options_schema(
+    current_interval: int, fetch_sender: bool = DEFAULT_MESSENGER_FETCH_SENDER
+) -> vol.Schema:
     """Build the options-flow schema, prefilled with the current interval.
 
     ``current_interval`` is the poll interval (in minutes) already in
@@ -91,6 +95,8 @@ def _options_schema(current_interval: int) -> vol.Schema:
                 vol.Coerce(int),
                 vol.Range(min=MIN_UPDATE_INTERVAL_MINUTES, max=MAX_UPDATE_INTERVAL_MINUTES),
             ),
+            # 0.49.0: Messenger-Verlauf (kann serverseitig als gelesen markieren).
+            vol.Optional(CONF_MESSENGER_FETCH_SENDER, default=fetch_sender): bool,
         }
     )
 
@@ -114,8 +120,13 @@ class LkosKitaOptionsFlowHandler(OptionsFlow):
         current_interval = self.config_entry.options.get(
             CONF_UPDATE_INTERVAL_MINUTES, DEFAULT_UPDATE_INTERVAL_MINUTES
         )
+        fetch_sender = bool(
+            self.config_entry.options.get(
+                CONF_MESSENGER_FETCH_SENDER, DEFAULT_MESSENGER_FETCH_SENDER
+            )
+        )
         return self.async_show_form(
-            step_id="init", data_schema=_options_schema(current_interval)
+            step_id="init", data_schema=_options_schema(current_interval, fetch_sender)
         )
 
 

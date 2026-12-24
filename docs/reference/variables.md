@@ -36,6 +36,7 @@ Services als Tabelle: [entities-and-services.md](entities-and-services.md);
 | `DEFAULT_UPDATE_INTERVAL` | `timedelta(minutes=15)` | Poll-Intervall, wenn die Option fehlt (bestehende Installationen) | `coordinator` (`_update_interval_from_options`) |
 | `DEFAULT_UPDATE_INTERVAL_MINUTES` | `15` | Vorbelegung des Options-Formulars | `config_flow` |
 | `CONF_UPDATE_INTERVAL_MINUTES` | `"update_interval_minutes"` | Schlüssel in `entry.options` | `config_flow`, `coordinator` |
+| `CONF_MESSENGER_FETCH_SENDER` / `DEFAULT_MESSENGER_FETCH_SENDER` | `"messenger_fetch_sender"` / `False` | Options-Schalter „Messenger-Absender abrufen“ (seit 0.49.0) | `config_flow`, `coordinator` |
 | `MIN_UPDATE_INTERVAL_MINUTES` | `5` | untere Grenze des Poll-Intervalls | `config_flow` |
 | `MAX_UPDATE_INTERVAL_MINUTES` | `240` | obere Grenze des Poll-Intervalls | `config_flow` |
 | `ERR_INVALID_AUTH` | `"invalid_auth"` | Fehlerschlüssel „Zugangsdaten falsch“ (`strings.json` `config.error`) | `config_flow` |
@@ -80,6 +81,7 @@ markiert den Eintrag, eine neue Anmeldung erfolgt über das Neuanlegen.
 | Schlüssel | Typ | Wertebereich | Standard | Wirkung |
 |---|---|---|---|---|
 | `update_interval_minutes` | `int` | 5 bis 240 (`vol.Range`, `vol.Coerce(int)`) | Formular: 15; ohne gespeicherte Option nutzt der Coordinator `DEFAULT_UPDATE_INTERVAL` (15 Minuten) | Poll-Intervall des Coordinators. Speichern löst über `entry.add_update_listener(async_reload_entry)` einen Reload des Eintrags aus. |
+| `messenger_fetch_sender` | `bool` | an/aus | aus | Seit 0.49.0: nur wenn an, ruft der Coordinator je neuer Messenger-Nachricht einmal `GetContactBookByChatId` ab (Absender, `sender_is_staff`); kann serverseitig als gelesen markieren. Speichern lädt den Eintrag neu. |
 
 ### Config-Flow-Felder
 
@@ -87,7 +89,7 @@ markiert den Eintrag, eine neue Anmeldung erfolgt über das Neuanlegen.
 |---|---|---|
 | `user` | `username`, `password` | `STEP_USER_SCHEMA`: beide `vol.Required(str)` |
 | `otp` | `one_time_code` | `STEP_OTP_SCHEMA`: `vol.Required(str)` |
-| Options `init` | `update_interval_minutes` | siehe oben, gebaut von `_options_schema(current_interval)` |
+| Options `init` | `update_interval_minutes`, `messenger_fetch_sender` | siehe oben, gebaut von `_options_schema(current_interval, fetch_sender)` |
 
 Fehlerschlüssel und Texte stehen in `strings.json` und
 `translations/de.json`, `en.json` (`config.error`, `config.abort`,

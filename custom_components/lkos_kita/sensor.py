@@ -719,8 +719,13 @@ class _MessengerSensorBase(LkosKitaChildEntityBase):
             child_id = self._child.get("id")
         else:
             child_id = ids[0] if ids else None
+        senders = payload.get("senders")
         return summarize_messenger(
-            payload.get("threads"), payload.get("badges"), child_id=child_id, known_child_ids=ids
+            payload.get("threads"),
+            payload.get("badges"),
+            child_id=child_id,
+            known_child_ids=ids,
+            senders=senders if isinstance(senders, dict) else None,
         )
 
 

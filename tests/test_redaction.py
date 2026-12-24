@@ -69,7 +69,7 @@ def test_messenger_title_initials_locations_redacted():
     for secret in ("Kim", "Beispiel", "Sonne", "KB", "00000000", "52.1", "8.2", "Hallo"):
         assert secret not in text
     thread = out["MessengerThreads"][0]
-    assert thread["ChatId"] == "chat-1" and thread["ObjectId"] == "obj-1"
+    assert thread["ChatId"] != "chat-1" and thread["ObjectId"] == "obj-1"  # 0.49.0: Chat-Ids geschwaerzt
     assert thread["Portrait"] == {"MediaId": "media-1"}
     assert set(thread) == set(body["MessengerThreads"][0])
 

@@ -40,6 +40,11 @@ CONF_SESSION_TOKEN = "session_token"
 DEFAULT_UPDATE_INTERVAL = timedelta(minutes=15)
 DEFAULT_UPDATE_INTERVAL_MINUTES = 15
 CONF_UPDATE_INTERVAL_MINUTES = "update_interval_minutes"
+# 0.49.0: Options-Flow-Schalter, Standard AUS. Nur wenn AN ruft der
+# Coordinator den Messenger-Verlauf (GetContactBookByChatId) ab; das kann
+# serverseitig als gelesen markieren.
+CONF_MESSENGER_FETCH_SENDER = "messenger_fetch_sender"
+DEFAULT_MESSENGER_FETCH_SENDER = False
 MIN_UPDATE_INTERVAL_MINUTES = 5
 MAX_UPDATE_INTERVAL_MINUTES = 240
 

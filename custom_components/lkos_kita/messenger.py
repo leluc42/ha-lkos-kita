@@ -5,8 +5,9 @@ live-confirmed): ``GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups``
 (thread list: ``threadId``, ``siteId``, ``lastMessage``, ``lastMessageDate``,
 ``hasUnreadMessage``, ``objectId``) and ``GET /users/bagdecount/{parentId}``
 (``MessengerThreads[].ChatId``/``UnreadMessagesCount``). The thread history
-endpoint is deliberately never used (it might mark messages as read for the
-staff). Everything is read case-insensitively and defensively; unknown shapes
+(``GetContactBookByChatId``) is only read when the user enabled the option
+``messenger_fetch_sender`` (0.49.0, it might mark messages as read for the
+staff); :func:`extract_latest_sender` reads sender and staff flag from it. Everything is read case-insensitively and defensively; unknown shapes
 yield "no data", never an error. Ids are never exposed.
 """
 from __future__ import annotations
@@ -80,6 +81,7 @@ def _normalize(entry: dict[str, Any]) -> dict[str, Any]:
         "sender": sender,
         "sender_is_staff": staff,
         "chat_id": text(get_ci(entry, "threadId", "chatId")),
+        "institution_id": text(get_ci(entry, "siteId", "InstitutionId")),
         "object_id": _int(get_ci(entry, "objectId")),
     }
 
@@ -136,11 +138,86 @@ def _public(thread: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _thread_key(thread: dict[str, Any]) -> str:
+    """Cache key of a thread's newest message: chat id + message timestamp."""
+    date = thread["date"]
+    return f"{thread['chat_id'] or ''}|{date.isoformat() if date else ''}"
+
+
+def _ordered_for_child(
+    raw_threads: Any, child_id: int | None, known_child_ids: list[int] | tuple[int, ...]
+) -> tuple[list[Any] | None, list[dict[str, Any]], list[dict[str, Any]]]:
+    entries = _as_list(raw_threads)
+    threads = [_normalize(e) for e in entries if isinstance(e, dict)] if entries else []
+    threads = _for_child(threads, child_id, list(known_child_ids))
+    ordered = [t for _, t in sorted(enumerate(threads), key=_sort_key)]
+    return entries, threads, ordered
+
+
+def latest_thread_ref(
+    raw_threads: Any, child_id: int | None = None, known_child_ids: list[int] | tuple[int, ...] = ()
+) -> dict[str, Any] | None:
+    """Ids of the thread behind "Messenger letzte Nachricht" (internal use only).
+
+    ``{"chat_id", "institution_id", "key"}`` of the newest thread with text
+    for this child (same choice as :func:`summarize_messenger`), else ``None``.
+    Never put into attributes or logs.
+    """
+    _entries, _threads, ordered = _ordered_for_child(raw_threads, child_id, known_child_ids)
+    first = next((t for t in ordered if t["text"] is not None), None)
+    if first is None:
+        return None
+    return {
+        "chat_id": first["chat_id"],
+        "institution_id": first["institution_id"],
+        "key": _thread_key(first),
+    }
+
+
+_POST_LIST_KEYS = ("Posts", "ContactBookMessagePosts", "MessagePosts", "Messages")
+
+
+def extract_latest_sender(raw: Any) -> dict[str, Any] | None:
+    """Sender of the newest post of a thread history (``GetContactBookByChatId``).
+
+    Posts from ``Posts``/``ContactBookMessagePosts`` (case-insensitive); the
+    post flagged ``IsLastMessage`` wins, else the newest ``PublishDate``/
+    ``PublishDateTime``, else the last entry. Returns ``{"sender",
+    "sender_is_staff"}`` or ``None`` without usable data. Never raises.
+    """
+    if not isinstance(raw, dict):
+        return None
+    posts = None
+    for key in _POST_LIST_KEYS:
+        value = get_ci(raw, key)
+        if isinstance(value, list):
+            posts = [p for p in value if isinstance(p, dict)]
+            break
+    if not posts:
+        return None
+    post = next((p for p in posts if get_ci(p, "IsLastMessage") is True), None)
+    if post is None:
+        dated = [
+            (parse_dt(get_ci(p, "PublishDate", "PublishDateTime")), i, p) for i, p in enumerate(posts)
+        ]
+        dated = [d for d in dated if d[0] is not None]
+        if dated:
+            post = max(dated, key=lambda d: (d[0].astimezone(timezone.utc).timestamp(), d[1]))[2]
+        else:
+            post = posts[-1]
+    sender = text(get_ci(post, "PublisherName"))
+    staff = _flag(get_ci(post, "PublisherIsEmployee"))
+    if sender is None and staff is None:
+        return None
+    return {"sender": sender, "sender_is_staff": staff}
+
+
 def summarize_messenger(
     raw_threads: Any,
     raw_badges: Any,
     child_id: int | None = None,
     known_child_ids: list[int] | tuple[int, ...] = (),
+    senders: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Condense thread list and badge counts for one child. Never raises.
 
@@ -149,11 +226,11 @@ def summarize_messenger(
     (``badge``/``threads``/``none``), ``latest`` (newest thread: ``message``
     cut to 255, ``full_text``, ``date``, ``sender``, ``sender_is_staff``,
     ``unread``; ``None`` without data) and ``threads`` (newest 10).
+    ``senders`` (0.49.0, from the optional thread history) maps a thread key
+    to ``{"sender", "sender_is_staff"}``; it fills ``latest`` only when the
+    key matches the newest message.
     """
-    entries = _as_list(raw_threads)
-    threads = [_normalize(e) for e in entries if isinstance(e, dict)] if entries else []
-    threads = _for_child(threads, child_id, list(known_child_ids))
-    ordered = [t for _, t in sorted(enumerate(threads), key=_sort_key)]
+    entries, threads, ordered = _ordered_for_child(raw_threads, child_id, known_child_ids)
 
     chat_ids = {t["chat_id"] for t in threads if t["chat_id"]} if entries is not None else None
     badge = _badge_sum(raw_badges, chat_ids)
@@ -176,6 +253,12 @@ def summarize_messenger(
             "sender_is_staff": first["sender_is_staff"],
             "unread": first["unread"],
         }
+        detail = (senders or {}).get(_thread_key(first)) if first["chat_id"] else None
+        if isinstance(detail, dict):
+            if detail.get("sender") is not None:
+                latest["sender"] = detail["sender"]
+            if detail.get("sender_is_staff") is not None:
+                latest["sender_is_staff"] = detail["sender_is_staff"]
     return {
         "unread": unread,
         "unread_source": source,

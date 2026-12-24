@@ -193,6 +193,7 @@ Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
 | `get_daily_messages(child_id: int)` | **Kind**-Id (Eltern-Id → 403) | Liste | `_fetch_daily_messages` |
 | `get_messenger_threads()` | – | Thread-Liste (roh) | `_fetch_messenger` |
 | `get_messenger_badges(parent_id: int, child_ids: list[int])` | Eltern-Id, Kind-Ids (wiederholter Parameter `childIds`) | Zähler-Objekt (roh) | `_fetch_messenger` |
+| `get_messenger_thread(institution_id, chat_id)` | `siteId`/`InstitutionId` und `ChatId` aus der Thread-Liste | `ContactBookModel` (roh), Fehler werden geworfen | seit 0.49.0, `GET /ContactBook/GetContactBookByChatId`; nur `_fetch_messenger_senders` bei Option an; Log-Pfad `?<redacted>` (Parameter `log_path` von `_request`) |
 | `get_absence_list()` | – | roh (Objekt/Liste) oder `None` | `GET /AbsenceList`, komplett fail-open: bei 403/404/Timeout/sonstigem Fehler `None` und eine DEBUG-Zeile `AbsenceList fetch failed (status)`; `_fetch_absence_list` |
 | `get_bulletin(user_id: int, child_id: int \| None = None, skip: int = 0, take: int = 10)` | Eltern-Id, optional Kind-Id für `limitToUser`, Paging | Liste von Feed-Items | `_fetch_bulletin` |
 | `get_attendance_weeks(child_id: int, institution_id: int)` | | unbekannte Struktur | `_fetch_attendance_detail` |
@@ -265,7 +266,8 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
 | `_fetch_care_schedule(child_id)` | Betreuungsplan je Kind (seit 0.48.0): Cache 6 h (`CARE_SCHEDULE_TTL_SECONDS`), nach Fehlschlag alter Wert und Negativ-Cache 10 min, verdoppelnd bis 6 h; nur beim ersten Erfolg je Kind eine DEBUG-Zeile `CareSchedule structure: …` (`careschedule.describe_care_schedule_structure`, nur Schlüssel und Anzahlen); Ergebnis unter `children[id]["care_schedule"]` |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
-| `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`), je echtem Abruf genau eine Zeile `Messenger threads structure: …` bzw. `Messenger badges structure: …` (seit 0.42.2 auch bei Fehlern: `fetch failed (…)`, über `_log_structure`); Ergebnis `{"threads", "badges", "child_ids"}` |
+| `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`), je echtem Abruf genau eine Zeile `Messenger threads structure: …` bzw. `Messenger badges structure: …` (seit 0.42.2 auch bei Fehlern: `fetch failed (…)`, über `_log_structure`); Ergebnis `{"threads", "badges", "child_ids", "senders"}` |
+| `_fetch_messenger_senders(threads, child_ids)` | seit 0.49.0, nur mit Option `messenger_fetch_sender`: je Kind `latest_thread_ref`, höchstens ein `get_messenger_thread` je neuer Nachricht (Cache `_messenger_sender_cache`: Chat-Id → (Schlüssel, Ergebnis); Gruppen-Threads mehrerer Kinder nur einmal), fail-open ohne erneuten Versuch für dieselbe Nachricht; DEBUG nur `Messenger thread structure: …` bzw. `fetch failed (Status/Typ)` |
 | `_fetch_absence_list()` | Struktur-Probe `GET /AbsenceList` (nur lesend, keine Entity): Cache 6 h (`ABSENCE_LIST_TTL_SECONDS`), nach Fehlschlag Negativ-Cache 10 min, verdoppelnd bis 6 h; je echtem Erfolg genau eine DEBUG-Zeile `AbsenceList structure: …` (`absences.describe_absence_list_structure`: Typ, Länge, Schlüsselnamen, nie Werte); Aufruf in jedem Update-Lauf, Ergebnis wird nicht in `data` abgelegt |
 | `_fetch_pickup_persons()` | `None` ohne Eltern-Id, sonst 1 h Cache (Schlüssel `pickup_persons`) |
 | `cached_pickup_persons()` | zuletzt guter Rohwert ohne Netzwerk, sonst `None`. Aufrufer: `LkosKitaAbholungPersonSelect`, `services._async_perform_abholung_dry_run` |
@@ -282,10 +284,12 @@ es als `fetched_date` in die Daten.
 
 ## `config_flow.py`
 
-### `_options_schema(current_interval: int) -> vol.Schema`
+### `_options_schema(current_interval: int, fetch_sender: bool = False) -> vol.Schema`
 
 Schema mit `update_interval_minutes` (`vol.Required`, Default
-`current_interval`, `vol.Coerce(int)`, `vol.Range(min=5, max=240)`).
+`current_interval`, `vol.Coerce(int)`, `vol.Range(min=5, max=240)`) und seit
+0.49.0 `messenger_fetch_sender` (`vol.Optional`, `bool`, Default `fetch_sender`
+= gespeicherter Wert, sonst `False`).
 
 ### `class LkosKitaOptionsFlowHandler(OptionsFlow)`
 
@@ -463,7 +467,9 @@ Abwesenheits-Historie.
 
 ### `messenger.py`
 
-- `summarize_messenger(raw_threads, raw_badges, child_id=None, known_child_ids=()) -> dict`: nie `None`, nie Ausnahme. `{"unread", "unread_source" (badge/threads/none), "latest" ({"message" ≤ 255, "full_text", "date", "sender", "sender_is_staff", "unread"} oder None), "threads" (neueste 10)}`. Felder case-insensitiv (`common.get_ci`); `lastMessage` als Text oder Objekt; Datum ohne Zeitzone → `dt_util.DEFAULT_TIME_ZONE`; neueste zuerst, undatierte am Ende. Kind-Zuordnung über `objectId`. Aufrufer: `LkosKitaMessengerUnreadSensor`, `LkosKitaMessengerLastSensor`.
+- `latest_thread_ref(raw_threads, child_id=None, known_child_ids=()) -> dict | None` (seit 0.49.0): `chat_id`, `institution_id`, `key` (Chat-Id + Zeitstempel) des Threads hinter „Messenger letzte Nachricht“; nur intern, nie in Attribute oder Log.
+- `extract_latest_sender(raw) -> dict | None` (seit 0.49.0): `{"sender", "sender_is_staff"}` des neuesten Posts aus `Posts`/`ContactBookMessagePosts` (`IsLastMessage`, sonst neuestes `PublishDate`/`PublishDateTime`, sonst letzter Eintrag); fehlertolerant.
+- `summarize_messenger(raw_threads, raw_badges, child_id=None, known_child_ids=(), senders=None) -> dict` (`senders` seit 0.49.0: Schlüssel → Absender, wirkt nur, wenn der Schlüssel zur neuesten Nachricht passt): nie `None`, nie Ausnahme. `{"unread", "unread_source" (badge/threads/none), "latest" ({"message" ≤ 255, "full_text", "date", "sender", "sender_is_staff", "unread"} oder None), "threads" (neueste 10)}`. Felder case-insensitiv (`common.get_ci`); `lastMessage` als Text oder Objekt; Datum ohne Zeitzone → `dt_util.DEFAULT_TIME_ZONE`; neueste zuerst, undatierte am Ende. Kind-Zuordnung über `objectId`. Aufrufer: `LkosKitaMessengerUnreadSensor`, `LkosKitaMessengerLastSensor`.
 - `describe_structure(raw)`: Typ, Länge, Schlüsselnamen (nie Werte) für das DEBUG-Log.
 - `absences.describe_absence_list_structure(raw)`: wie oben für `GET /AbsenceList` (Typ, Länge, Schlüsselnamen bis zwei Ebenen, nie Werte).
 

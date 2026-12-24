@@ -1,7 +1,7 @@
 """Messenger (Kontaktbuch) lesend: API, reine Logik, Coordinator, Sensoren.
 
 Erfundene Daten. Endpunkte nur aus der App-Analyse (docs/recon/lkos-kita-messages-recon.md),
-NICHT live bestätigt. GetContactBookByChatId wird bewusst nie aufgerufen.
+NICHT live bestätigt. GetContactBookByChatId nur mit Option (seit 0.49.0, Standard aus).
 """
 import json
 import logging
@@ -81,10 +81,14 @@ async def test_get_messenger_badges_without_children_omits_query():
 
 @pytest.mark.asyncio
 async def test_never_calls_thread_history_endpoint():
-    # Der Thread-Verlauf könnte serverseitig "gelesen" setzen: nicht im Client.
-    assert not hasattr(LkosKitaApiClient, "get_contact_book_by_chat_id")
+    # Der Thread-Verlauf könnte serverseitig "gelesen" setzen: seit 0.49.0 nur
+    # mit Option (tests/test_messenger_sender.py), Standard aus.
+    client = _Client([_thread()], None)
+    client.get_messenger_thread = None  # Aufruf wuerde TypeError werfen
+    c = _coord(client)
+    out = await c._fetch_messenger()
+    assert out["senders"] == {}
     src = (Path(sensor.__file__).parent / "api.py").read_text(encoding="utf-8")
-    assert "GetContactBookByChatId" not in src
     assert "MultiPartFormContactBookMessage" not in src
 
 
@@ -103,7 +107,7 @@ def test_redaction_covers_message_fields():
     }
     out = _redact([body])[0]
     assert "Geheim" not in repr(out) and "Muster" not in repr(out)
-    assert out["threadId"] == "T1"
+    assert "T1" not in repr(out)  # 0.49.0: Chat-Ids geschwaerzt
     assert out["UnreadMessagesCount"] == 3
     assert out["hasUnreadMessage"] is True
 

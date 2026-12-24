@@ -83,7 +83,7 @@ unten):
 | `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
 | `bulletin` ("Bulletin ungelesen") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (alle abgerufenen Beiträge, bis zu 10, gelesen und ungelesen, mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 (`items` mit allen 10 seit 0.42.1) |
 | `messenger_unread` ("Messenger ungelesen") | State = ungelesene Messenger-Nachrichten des Kindes (Summe der Zähler der Threads, sonst Anzahl Threads mit ungelesener Nachricht; ohne Daten `0`). Attribut `unread_source`. Nur lesend; der Thread-Verlauf wird nicht abgerufen, damit keine Lesebestätigung an die Erzieherinnen geht. Endpunkte nur aus der App-Analyse, nicht live bestätigt; hat die Kita den Messenger nicht aktiviert, bleibt der Sensor bei `0`. | 0.42.0 |
-| `messenger_last_message` ("Messenger letzte Nachricht") | State = Text der neuesten Messenger-Nachricht (auf 255 Zeichen gekürzt), `unknown` ohne Daten. Attribute: `message_date`, `sender`, `sender_is_staff`, `unread`, `full_text` und `threads` (neueste 10, Text auf 200 Zeichen gekürzt, ohne Ids). Threads ohne Kind-Zuordnung (Gruppen) erscheinen bei jedem Kind. Nicht live bestätigt. | 0.42.0 |
+| `messenger_last_message` ("Messenger letzte Nachricht") | State = Text der neuesten Messenger-Nachricht (auf 255 Zeichen gekürzt), `unknown` ohne Daten. Attribute: `message_date`, `sender`, `sender_is_staff`, `unread`, `full_text` und `threads` (neueste 10, Text auf 200 Zeichen gekürzt, ohne Ids). Threads ohne Kind-Zuordnung (Gruppen) erscheinen bei jedem Kind. `sender`/`sender_is_staff` bleiben leer, solange die Option „Messenger-Absender abrufen“ aus ist (seit 0.49.0). Nicht live bestätigt. | 0.42.0 |
 | `holidays` ("Ferien und Urlaubszeiten") | State = Anzahl kommender (noch nicht beendeter) Ferien- und Urlaubszeiträume. Attribute: `next_title`, `next_from`, `next_to` (nächster Zeitraum) sowie `items` (die nächsten 5 mit Titel, von, bis, Art `holiday`/`vacation`). Abruf höchstens einmal pro Stunde; schlägt er fehl, zeigt der Sensor `unknown`. Endpunkte (`/users/{id}/holidayperiods`, `/vacationperiods`) nur aus der App-Analyse abgeleitet. Liefern sie live eine leere Liste, nutzt der Sensor seit 0.39.0 stattdessen Kalender-Items `InstitutionHoliday` (Titel aus `AdditionalInformation`) und zusammengefasste `Attendance_Vacation`-Tage der Anwesenheitswochen (Titel „Urlaub“) – ohne zusätzlichen Abruf. | 0.28.0 |
 | `opening_hours` ("Öffnungszeiten") | State = heutige Öffnungszeit der Einrichtung als Kurztext (z. B. `07:00-16:00`, sonst `geschlossen`). Attribut `week` = Wochenübersicht (Montag bis Sonntag). Abruf höchstens einmal pro Stunde; bei Fehler `unknown`. Endpunkt `/institutions/{id}/openinghours` nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.29.0 |
 | `care_schedule` ("Betreuungsplan", Gerät „Kita“) | State = heutige Betreuungszeit laut Wochenplan als `HH:MM-HH:MM` (eine Zeit: `ab HH:MM`/`bis HH:MM`; Tag ohne Zeiten: der Wochentag), ohne Eintrag `keine`. Attribut `week` = Liste mit `wochentag`, `beginn`, `ende` (Montag zuerst), bei mehreren Wochen `rotation_weeks`. Nur lesend `GET /users/{id}/schedule`, Abruf höchstens alle 6 h, bei Fehler Wiederholung nach 10 min (verdoppelnd bis 6 h), sonst `unknown`. Endpunkt und Felder nur aus der App-Analyse, **nicht live bestätigt**; Annahmen: `DayOfWeek` ist ein englischer oder deutscher Wochentagsname, mehrere Wochen wechseln wöchentlich ab `FromDate`. Abholpersonen, Freitext und Kommentare aus dem Plan werden nie angezeigt. | 0.48.0 |
@@ -219,6 +219,17 @@ Das Abfrageintervall (Standard: 15 Minuten) lässt sich anschließend unter
 **Einstellungen → Geräte & Dienste → LK Osnabrück Kita → Konfigurieren**
 zwischen 5 und 240 Minuten anpassen; bestehende Installationen bleiben ohne
 weiteres Zutun beim bisherigen 15-Minuten-Standard.
+
+Im selben Formular gibt es seit 0.49.0 den Schalter **„Messenger-Absender
+abrufen (kann Nachrichten in der App als gelesen markieren)“** (Standard
+**aus**). Ist er an, ruft die Integration je neuer Messenger-Nachricht genau
+einmal lesend den Verlauf des Threads ab (`GET /ContactBook/GetContactBookByChatId`)
+und füllt bei „Messenger letzte Nachricht“ die Attribute `sender` und
+`sender_is_staff`. Dieser Abruf kann die Nachricht in der App als gelesen
+markieren (Lesebestätigung für die Kita); Endpunkt und Felder sind nur aus der
+App-Analyse bekannt, nicht live bestätigt. Ist er aus, wird der Verlauf nie
+abgerufen. Nach einem Neustart wird die jeweils letzte Nachricht einmal neu
+abgerufen.
 
 ## Was beim ersten echten Setup noch zu verifizieren ist
 

@@ -2,6 +2,30 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.49.0] - 2026-12-24
+### Hinzugefügt
+- **Option „Messenger-Absender abrufen (kann Nachrichten in der App als
+  gelesen markieren)“** im Options-Flow (Konfigurieren), Standard **aus**.
+  Ist sie an, ruft die Integration für den Thread der letzten Nachricht je
+  Kind lesend den Verlauf ab (`GET /ContactBook/GetContactBookByChatId`),
+  höchstens einmal je neuer Nachricht (Cache je Thread und Zeitstempel der
+  letzten Nachricht; ein Gruppen-Thread mehrerer Kinder nur einmal), und
+  füllt bei „Messenger letzte Nachricht“ `sender` und `sender_is_staff`.
+  Ist sie aus, wird der Verlauf nie abgerufen.
+- **Nicht live bestätigt:** Endpunkt und Felder (`Posts[]`, `PublisherName`,
+  `PublisherIsEmployee`, `PublishDate`) stammen aus der App-Analyse. Der
+  Abruf kann die Nachricht in der App als gelesen markieren
+  (Lesebestätigung für die Kita).
+- Fehler beim Verlauf sind fail-open (Sensor bleibt wie bisher) und werden
+  für dieselbe Nachricht nicht erneut versucht. Nach einem Neustart wird die
+  jeweils letzte Nachricht einmal neu abgerufen.
+
+### Sicherheit
+- Chat-Ids (`ChatId`, `threadId`) werden im Debug-Log jetzt geschwärzt; der
+  Verlaufs-Abruf erscheint im Log nur als
+  `GetContactBookByChatId?<redacted>`, Absendernamen und Texte nie
+  (nur `Messenger thread structure: …` mit Schlüsselnamen).
+
 ## [0.48.0] - 2026-12-24
 ### Hinzugefügt
 - **Sensor „Betreuungsplan“** (`care_schedule`) je Kind im Untergerät „Kita“:

@@ -20,9 +20,12 @@ from .common import get_ci
 from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
 from .messenger import describe_structure as describe_messenger_structure
+from .messenger import extract_latest_sender, latest_thread_ref
 from .checkin import earliest_checkin_time, latest_checkout_time
 from .const import (
+    CONF_MESSENGER_FETCH_SENDER,
     CONF_SESSION_TOKEN,
+    DEFAULT_MESSENGER_FETCH_SENDER,
     CONF_UPDATE_INTERVAL_MINUTES,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -439,7 +442,8 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         mailbox); after a failure (403/404/timeout/anything) the next try
         happens after ``SLOW_RETRY_SECONDS`` (negative cache). Only the
         response structure is logged at DEBUG, never contents. The thread
-        history endpoint is never called. Structure NOT live-confirmed.
+        history is only read via ``_fetch_messenger_senders`` when the option
+        ``messenger_fetch_sender`` is on (0.49.0). Structure NOT live-confirmed.
         """
         ttl = getattr(self, "_mail_ttl", None)
         if not isinstance(ttl, (int, float)) or ttl <= 0:
@@ -462,7 +466,56 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         badges = None
         if self._user_id is not None:
             badges = await self._cached_slow("messenger_badges", _badges, ttl=ttl)
-        return {"threads": threads, "badges": badges, "child_ids": child_ids}
+        senders = await self._fetch_messenger_senders(threads, child_ids)
+        return {"threads": threads, "badges": badges, "child_ids": child_ids, "senders": senders}
+
+    async def _fetch_messenger_senders(self, threads: Any, child_ids: list[int]) -> dict[str, Any]:
+        """Optional (0.49.0): sender of each child's newest message, read-only.
+
+        Only with the option ``messenger_fetch_sender`` ON (default OFF);
+        otherwise ``GetContactBookByChatId`` is never called (it might mark
+        the thread as read for the staff). At most one call per new message:
+        cached per chat id with the timestamp of its newest message; a thread
+        shared by several children (group) is fetched once. Errors are
+        fail-open and NOT retried for the same message. Logs only the
+        structure (``Messenger thread structure: ...``) or the error type,
+        never names, texts or chat ids. Returns ``{thread key: {"sender",
+        "sender_is_staff"}}`` for ``summarize_messenger``.
+        """
+        entry = getattr(self, "config_entry", None)
+        options = getattr(entry, "options", None) or {}
+        if not options.get(CONF_MESSENGER_FETCH_SENDER, DEFAULT_MESSENGER_FETCH_SENDER):
+            return {}
+        cache = self.__dict__.setdefault("_messenger_sender_cache", {})
+        result: dict[str, Any] = {}
+        for child_id in child_ids or [None]:
+            try:
+                ref = latest_thread_ref(threads, child_id, child_ids)
+            except Exception:  # noqa: BLE001 - fail-open
+                ref = None
+            if not ref or not ref["chat_id"] or not ref["institution_id"]:
+                continue
+            cached = cache.get(ref["chat_id"])
+            if cached is None or cached[0] != ref["key"]:
+                details = None
+                try:
+                    raw = await self.client.get_messenger_thread(
+                        ref["institution_id"], ref["chat_id"]
+                    )
+                    _LOGGER.debug(
+                        "Messenger thread structure: %s", describe_messenger_structure(raw)
+                    )
+                    details = extract_latest_sender(raw)
+                except Exception as err:  # noqa: BLE001 - deliberate fail-open
+                    _LOGGER.debug(
+                        "Messenger thread structure: fetch failed (%s)",
+                        getattr(err, "status_code", None) or type(err).__name__,
+                    )
+                cached = (ref["key"], details)
+                cache[ref["chat_id"]] = cached
+            if cached[1]:
+                result[ref["key"]] = cached[1]
+        return result
 
     async def _fetch_holidays(self, child_id: int) -> dict[str, Any]:
         """Holiday + vacation periods of one child, fail-open, cached 1 h."""

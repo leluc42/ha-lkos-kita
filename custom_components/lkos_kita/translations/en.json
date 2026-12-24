@@ -33,7 +33,11 @@
         "title": "Poll interval",
         "description": "How often (in minutes) should the integration fetch new data from the LK Osnabrück Kita API? Takes effect once saved - existing installations keep the previous default of 15 minutes unchanged.",
         "data": {
-          "update_interval_minutes": "Poll interval (minutes)"
+          "update_interval_minutes": "Poll interval (minutes)",
+          "messenger_fetch_sender": "Fetch Messenger senders (may mark messages as read in the app)"
+        },
+        "data_description": {
+          "messenger_fetch_sender": "Fetches the history once per new Messenger message to show sender and staff flag on \"Messenger letzte Nachricht\". This may mark the message as read in the app (read receipt for the Kita). Default: off."
         }
       }
     }
