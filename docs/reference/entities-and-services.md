@@ -279,6 +279,8 @@ Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `ent
 
 `entity.async_fix_doubled_entity_ids` benennt beim Setup einmalig nur Entities dieses Config-Entries um, deren Entity-ID das Muster `DOMAIN.X_X_REST` hat (X = slug des Kindnamens, entstanden unter 0.46.1–0.46.3), auf `DOMAIN.X_REST`, wenn das Ziel frei ist; sonst Warnung im Log. unique_ids bleiben.
 
+`entity.async_migrate_daily_messages_entity_ids` (seit 0.49.3) benennt je Kind nur den Verlauf-Sensor (`daily_messages`) um, wenn seine Entity-ID nicht mit `sensor.<kindslug>_` beginnt: Ziel `sensor.<kindslug>_tagesmitteilung_verlauf`, nur wenn frei (sonst Warnung). Neuinstallationen erhalten diese ID direkt.
+
 | Untergerät (Name) | Identifier | Entities (Schlüssel) |
 |---|---|---|
 | `Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |

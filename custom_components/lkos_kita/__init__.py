@@ -21,6 +21,7 @@ from .entity import (
     async_clear_entry_data,
     async_ensure_devices,
     async_fix_doubled_entity_ids,
+    async_migrate_daily_messages_entity_ids,
     async_remove_last_message_sensors,
     async_remove_legacy_time_texts,
 )
@@ -72,6 +73,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
 
     # 0.46.4: Entity-IDs mit doppeltem Kindnamen (X_X_...) einmalig korrigieren.
     async_fix_doubled_entity_ids(hass, entry)
+
+    # 0.49.3: Verlauf-Sensor mit Alt-ID auf sensor.<kind>_tagesmitteilung_verlauf.
+    async_migrate_daily_messages_entity_ids(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

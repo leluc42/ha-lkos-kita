@@ -522,3 +522,52 @@ def async_fix_doubled_entity_ids(hass: "HomeAssistant", entry: Any) -> list[tupl
         renamed.append((reg_entry.entity_id, target))
         _LOGGER.info("Entity-ID %s -> %s (doppelter Kindname entfernt)", reg_entry.entity_id, target)
     return renamed
+
+
+# 0.49.3: Verlauf-Sensor (unique_id "<geraet>_daily_messages") mit Alt-ID
+# (z. B. "sensor.lkos_kita_<konto>_tagesmitteilungen") einheitlich benennen.
+DAILY_MESSAGES_KEY = "daily_messages"
+DAILY_MESSAGES_OBJECT_SUFFIX = "tagesmitteilung_verlauf"
+
+
+def async_migrate_daily_messages_entity_ids(hass: "HomeAssistant", entry: Any) -> list[tuple[str, str]]:
+    """Einmalige, idempotente Umbenennung des Verlauf-Sensors je Kind (0.49.3).
+
+    Sucht per (``sensor``, ``lkos_kita``, unique_id) - nie per
+    entity_id-Muster. Beginnt die entity_id nicht mit ``sensor.<kindslug>_``,
+    wird sie auf ``sensor.<kindslug>_tagesmitteilung_verlauf`` umbenannt,
+    sofern frei; sonst nur eine Warnung. Neuinstallationen erhalten diese ID
+    bereits von HA (Kind + Untergeraet "Tagesmitteilung" + Name "Verlauf").
+    Gibt die Paare (alt, neu) zurueck.
+    """
+    children = entry.runtime_data.children if entry.runtime_data else []
+    if not children:
+        return []
+    registry = async_get_entity_registry(hass)
+    renamed: list[tuple[str, str]] = []
+    for idx, child in enumerate(children):
+        slug = slugify(child.get("name") or "")
+        if not slug:
+            continue
+        device_identifier = entry.entry_id if idx == 0 else f"{entry.entry_id}_{child['id']}"
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{device_identifier}_{DAILY_MESSAGES_KEY}"
+        )
+        if entity_id is None or entity_id.startswith(f"sensor.{slug}_"):
+            continue
+        target = f"sensor.{slug}_{DAILY_MESSAGES_OBJECT_SUFFIX}"
+        if registry.async_get(target) is not None:
+            _LOGGER.warning(
+                "Entity-ID %s nicht umbenannt: Ziel %s ist schon vergeben", entity_id, target
+            )
+            continue
+        try:
+            registry.async_update_entity(entity_id, new_entity_id=target)
+        except ValueError as err:
+            _LOGGER.warning(
+                "Entity-ID %s konnte nicht auf %s umbenannt werden: %s", entity_id, target, err
+            )
+            continue
+        renamed.append((entity_id, target))
+        _LOGGER.info("Entity-ID %s -> %s (Verlauf einheitlich benannt)", entity_id, target)
+    return renamed

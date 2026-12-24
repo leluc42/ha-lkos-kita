@@ -2,6 +2,18 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.49.3] - 2026-12-24
+### Geändert
+- Verlauf-Sensor (unique_id `…_daily_messages`) einheitlich benannt: Trägt
+  er noch eine Alt-ID, die nicht mit dem Kindnamen beginnt (Muster
+  `sensor.lkos_kita_<konto>_tagesmitteilungen`), benennt die Integration ihn
+  beim Setup einmalig auf **`sensor.<kind>_tagesmitteilung_verlauf`** um,
+  sofern diese ID frei ist; sonst bleibt die alte ID und eine Warnung steht
+  im Log. Idempotent, je Kind; Suche über die unique_id. Neuinstallationen
+  erhalten diese ID bereits direkt. Andere Entity-IDs (Gesamt-Sensor,
+  `calendar.*`) bleiben unverändert. Automationen/Dashboards mit der alten
+  ID müssen angepasst werden.
+
 ## [0.49.2] - 2026-12-24
 ### Behoben
 - Warnung von Home Assistant „accesses ChildDeviceEntry.via_device_id“

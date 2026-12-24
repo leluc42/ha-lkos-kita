@@ -389,6 +389,18 @@ Config-Entries mit Plattform `lkos_kita` und Muster `DOMAIN.X_X_REST`
 frei ist; sonst (Ziel registriert oder `ValueError` der Registry) nur eine
 Warnung. Idempotent; gibt die Paare (alt, neu) zurück, INFO-Log je Umbenennung.
 
+### `async_migrate_daily_messages_entity_ids(hass, entry) -> list[tuple[str, str]]` (seit 0.49.3)
+
+Benennt beim Setup (nach `async_fix_doubled_entity_ids`) je Kind nur den
+Verlauf-Sensor um, gesucht per (`sensor`, `lkos_kita`, unique_id
+`<geraet>_daily_messages`). Beginnt seine Entity-ID nicht mit
+`sensor.<kindslug>_` (Alt-ID wie `sensor.lkos_kita_<konto>_tagesmitteilungen`),
+wird sie auf `sensor.<kindslug>_tagesmitteilung_verlauf` umbenannt, wenn das
+Ziel frei ist; sonst Warnung. Kinder ohne Namen werden übersprungen.
+Idempotent; andere Entities (Gesamt-Sensor, `calendar.*`) bleiben unberührt.
+Neuinstallationen bekommen die Ziel-ID bereits von HA (Kind + Untergerät
+„Tagesmitteilung“ + Name „Verlauf“), deshalb kein `suggested_object_id`.
+
 ### `add_helper_listener(hass, entry_id, device_identifier, listener)` / `notify_helper_change(...)` / `HelperChangeNotifier` (seit 0.46.2)
 
 Kleine Listener-Liste je Kind-Gerät in `hass.data[DOMAIN]["helper_listeners"]`.

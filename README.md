@@ -592,6 +592,12 @@ State-Werte dieser Integration prüfen (Details jeweils im `CHANGELOG.md`):
   „Tagesmitteilung“; der State ist Text statt Anzahl. Automationen, die die
   Zahl nutzen, lesen jetzt das Attribut `count`. Die Attribute `messages`
   (mit `sender`/`source`) entfallen, Ersatz `items`. Die Entity-ID bleibt.
+- **Verlauf-Entity-ID (0.49.3)**: Trägt der Verlauf-Sensor noch eine Alt-ID
+  ohne Kindnamen vorne (z. B. `sensor.lkos_kita_<konto>_tagesmitteilungen`),
+  wird er beim Start einmalig auf `sensor.<kind>_tagesmitteilung_verlauf`
+  umbenannt, sofern die ID frei ist (sonst Warnung im Log). Automationen und
+  Dashboards mit der alten ID bitte anpassen. Andere Entity-IDs
+  (auch `calendar.*`) bleiben unverändert.
 
 ## Entwicklung / Tests
 
