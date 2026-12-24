@@ -400,6 +400,7 @@ class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
                 child=child,
                 legacy_child_name=legacy_child_name,
                 legacy_child_id=legacy_child_id,
+                hass=getattr(coordinator, "hass", None),
             )
         else:
             self._attr_device_info = DeviceInfo(
@@ -1118,6 +1119,7 @@ class LkosKitaMailboxSensor(LkosKitaAggregateSensor):
             ENTITY_GROUPS[description.key],
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
+            hass=getattr(coordinator, "hass", None),
         )
 
     def _summary(self) -> dict[str, Any] | None:

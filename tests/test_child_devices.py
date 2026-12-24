@@ -59,7 +59,7 @@ def _by_ident(registry, ident):
 
 def test_child_device_info_has_parent_and_no_forbidden_fields():
     _hass, _entry, _reg = _setup([{"id": 7, "institution_id": None, "name": "Zoe"}])
-    info = entity_mod.group_device_info("entryA", "u", "kita", legacy_child_name="Zoe", legacy_child_id=7)
+    info = entity_mod.group_device_info("entryA", "u", "kita", legacy_child_name="Zoe", legacy_child_id=7, hass=_hass)
     assert isinstance(info, dr_mod.ChildDeviceInfo)
     assert info.parent_device_id == _by_ident(_reg, "entryA").id
     assert info.identifiers == {(DOMAIN, "7_kita")}
@@ -146,8 +146,8 @@ def test_migration_failure_does_not_break_setup(caplog):
 
 def test_multichild_separate_parents():
     hass, _e, reg = _setup()
-    a = entity_mod.group_device_info("entryA", "u", "abwesenheit", legacy_child_name="Max Muster", legacy_child_id=99)
-    b = entity_mod.group_device_info("entryA", "u", "abwesenheit", child=TWO[1])
+    a = entity_mod.group_device_info("entryA", "u", "abwesenheit", legacy_child_name="Max Muster", legacy_child_id=99, hass=hass)
+    b = entity_mod.group_device_info("entryA", "u", "abwesenheit", child=TWO[1], hass=hass)
     assert a.parent_device_id == _by_ident(reg, "entryA").id
     assert b.parent_device_id == _by_ident(reg, "entryA_100").id
     assert a.parent_device_id != b.parent_device_id

@@ -321,19 +321,31 @@ Abholungs-Entities.
 Felder `device_identifier: str`, `device_info: DeviceInfo`,
 `child_id: int | None` (`None` für das Legacy-Kind).
 
-### `resolve_child_device_context(entry_id, username, child=None, legacy_child_name=None) -> ChildDeviceContext`
+### `resolve_child_device_context(entry_id, username, child=None, legacy_child_name=None, legacy_child_id=None, group=None, hass=None) -> ChildDeviceContext`
 
 Berechnet Device-Identifier und `DeviceInfo` wie `sensor.py`/`calendar.py`.
 `child=None` = Legacy-Kind (Identifier `entry_id`, Name `legacy_child_name`
 oder Benutzername); sonst Identifier `entry_id_{child["id"]}` und Name
 `child["name"]` oder die Id als String. Aufrufer: alle Helfer-Entities und
-Buttons.
+Buttons; seit 0.49.1 reichen sie `hass` durch (Buttons über den neuen
+optionalen Konstruktor-Parameter `hass`), damit `group_device_info` die
+Eltern-Id des eigenen Config-Entries findet.
 
-### `group_device_info(entry_id, username, group, child=None, legacy_child_name=None, legacy_child_id=None)` (seit 0.45.1 Child Device)
+### `parent_device_ids(hass, entry_id) -> dict[str, str]` / `async_clear_entry_data(hass, entry_id)` (seit 0.49.1)
+
+Eltern-Geräte-Ids (Kind-Geräte-Identifier → `DeviceEntry.id`) je Config-Entry
+in `hass.data["lkos_kita"][entry_id]["parent_device_ids"]` statt im früheren
+Modul-Cache `_PARENT_IDS`. `parent_device_ids` liest nur (ohne `hass` oder
+Eintrag: `{}`); `async_clear_entry_data` entfernt den Eintrag und wird von
+`async_unload_entry` nach erfolgreichem Entladen aufgerufen. Zwei
+Config-Entries beeinflussen sich nicht; ein Reload füllt die Ids über
+`async_ensure_devices` neu.
+
+### `group_device_info(entry_id, username, group, child=None, legacy_child_name=None, legacy_child_id=None, hass=None)` (seit 0.45.1 Child Device)
 
 Gerät einer Funktionsgruppe je Kind. Identifier `(lkos_kita, "{kind_id}_{gruppe}")`.
 Rückgabe `ChildDeviceInfo(identifiers, name, parent_device_id)` mit der
-Registry-Id des Kind-Geräts aus `_PARENT_IDS` und seit 0.46.4 Name nur
+Registry-Id des Kind-Geräts aus `parent_device_ids(hass, entry_id)` (seit 0.49.1; ohne `hass` keine Eltern-Id → Fallback) und seit 0.46.4 Name nur
 `"<Gruppe>"` (HA stellt bei Child Devices den Elternnamen selbst voran);
 Fallback `DeviceInfo` mit `via_device` (Hersteller/Modell wie 0.45.0) und
 Name `"<Kind> <Gruppe>"`, wenn `ChildDeviceInfo` nicht importierbar oder die
@@ -343,7 +355,7 @@ Eltern-Id unbekannt ist. Vorhandene Geräte bekommen den neuen Namen über
 ### `async_ensure_devices(hass, entry) -> None`
 
 Legt vor dem Plattform-Setup je Kind das Kind-Gerät an (merkt dessen
-`DeviceEntry.id` in `_PARENT_IDS`) und danach die sechs Gruppen-Geräte per
+`DeviceEntry.id` seit 0.49.1 in `hass.data["lkos_kita"][entry_id]["parent_device_ids"]`) und danach die sechs Gruppen-Geräte per
 `async_get_or_create_child`. Vorhandene Geräte aus 0.45.0 (gleiche Identifier)
 werden von HA umgewandelt. Danach entfernt `_drop_via_link()` ein evtl.
 verbliebenes `via_device_id` (idempotent, Fehler nur als Warnung). Ohne

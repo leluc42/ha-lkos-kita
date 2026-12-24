@@ -18,6 +18,7 @@ from .const import (
 )
 from .entity import (
     all_group_identifiers,
+    async_clear_entry_data,
     async_ensure_devices,
     async_fix_doubled_entity_ids,
     async_remove_last_message_sensors,
@@ -91,8 +92,11 @@ async def async_reload_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) ->
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry; on success drop its per-entry data (0.49.1)."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        async_clear_entry_data(hass, entry.entry_id)
+    return unloaded
 
 
 def _current_device_identifiers(entry: LkosKitaConfigEntry) -> set[str] | None:

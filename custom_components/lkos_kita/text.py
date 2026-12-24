@@ -102,6 +102,7 @@ class LkosKitaKrankmeldungKommentarText(RestoreEntity, TextEntity):
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
             group=ENTITY_GROUPS.get(self.entity_description.key),
+            hass=hass,
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -154,6 +155,7 @@ class _LkosKitaAbholungText(TextEntity):
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
             group=ENTITY_GROUPS.get(self.entity_description.key),
+            hass=hass,
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info

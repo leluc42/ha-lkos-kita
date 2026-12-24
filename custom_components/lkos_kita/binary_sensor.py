@@ -58,6 +58,7 @@ class LkosKitaOpenNowBinarySensor(CoordinatorEntity[LkosKitaCoordinator], Binary
             legacy_child_name,
             legacy_child_id=legacy_child_id,
             group=ENTITY_GROUPS.get(description.key),
+            hass=getattr(coordinator, "hass", None),
         )
         self._attr_device_info = ctx.device_info
         if child is None:

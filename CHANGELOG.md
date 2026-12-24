@@ -2,6 +2,22 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.49.1] - 2026-12-24
+### Geändert
+- Technische Schulden: Die Registry-Ids der Kind-Geräte (Eltern der
+  Untergeräte) liegen nicht mehr in einem modulweiten Cache, sondern je
+  Config-Entry in `hass.data["lkos_kita"][entry_id]` und werden beim
+  Entladen entfernt. Zwei Konten (Config-Entries) beeinflussen sich nicht,
+  ein Reload legt die Ids neu an. Buttons, Selects, Texte, Datum, Zeit und
+  Sensoren reichen dafür `hass` an die Geräte-Zuordnung durch. Keine
+  Änderung an Entity-IDs, unique_ids oder Geräten.
+
+### Dokumentation
+- Mehrere Kinder: Laut HA-Entwicklerdoku zu Child Devices setzt das
+  Frontend den Namen des Kind-Geräts bei Bedarf selbst vor den Anzeigenamen;
+  die Namen bleiben deshalb unverändert. Das Attribut `friendly_name`
+  enthält den Kindnamen weiterhin nicht (README).
+
 ## [0.49.0] - 2026-12-24
 ### Hinzugefügt
 - **Option „Messenger-Absender abrufen (kann Nachrichten in der App als

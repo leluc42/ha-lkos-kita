@@ -275,7 +275,7 @@ Titel `LKOS Kita – Check-in Nachricht (DRY RUN, nichts gesendet)`.
 
 ## Untergeräte je Funktionsgruppe (seit 0.45.0)
 
-Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `entity.group_device_info()`, `entity.async_ensure_devices()`. Seit 0.46.4 heißen die Untergeräte (Child Devices) nur wie die Gruppe; HA setzt den Namen des Kind-Geräts selbst davor (voller Name „<Kind> Abwesenheit Typ“, Entity-ID-Vorschlag `<kind>_abwesenheit_typ`; das Zustandsattribut `friendly_name` ist Gerät + Entity, also „Abwesenheit Typ“). Im Fallback `via_device` bleibt der Gerätename „<Kind> <Gruppe>“. Die Namensspalten oben sind die Entity-Namen.
+Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `entity.group_device_info()`, `entity.async_ensure_devices()`. Seit 0.46.4 heißen die Untergeräte (Child Devices) nur wie die Gruppe; HA setzt den Namen des Kind-Geräts selbst davor (voller Name „<Kind> Abwesenheit Typ“, Entity-ID-Vorschlag `<kind>_abwesenheit_typ`; das Zustandsattribut `friendly_name` ist Gerät + Entity, also „Abwesenheit Typ“). Im Fallback `via_device` bleibt der Gerätename „<Kind> <Gruppe>“. Die Namensspalten oben sind die Entity-Namen. Mehrere Kinder (geprüft 0.49.1): laut HA-Entwicklerdoku „Introducing child devices“ setzt das Frontend den Elternnamen bei Bedarf in den Anzeigenamen; daher keine Namensänderung. Nur `friendly_name` bleibt ohne Kindnamen (Entity-ID nutzen).
 
 `entity.async_fix_doubled_entity_ids` benennt beim Setup einmalig nur Entities dieses Config-Entries um, deren Entity-ID das Muster `DOMAIN.X_X_REST` hat (X = slug des Kindnamens, entstanden unter 0.46.1–0.46.3), auf `DOMAIN.X_REST`, wenn das Ziel frei ist; sonst Warnung im Log. unique_ids bleiben.
 

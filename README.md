@@ -97,6 +97,16 @@ unten):
 
 Die Geräteseite zeigt je Kind Kacheln pro Funktionsgruppe. Seit 0.46.4 heißen die Untergeräte nur noch wie die Gruppe (z. B. „Abwesenheit“): Home Assistant stellt bei Child Devices den Namen des Kind-Geräts selbst voran, der volle Name lautet also z. B. „Max Abwesenheit Zeitraum Beginn“, neu angelegte Entities bekommen Entity-IDs wie `sensor.max_abholung_vorschau` (bestehende Entity-IDs bleiben). Im Fallback ohne Child Devices (ältere HA-Version, `via_device`) bleibt der Name „<Kind> <Gruppe>“.
 
+**Mehrere Kinder (geprüft 0.49.1):** Laut HA-Entwicklerdoku zu Child Devices
+setzt das Frontend den Namen des Elterngeräts bei Bedarf selbst vor den
+Anzeigenamen („the frontend can compose the parent name into the display
+name“); die Doku verlangt deshalb, kein Elternpräfix in den Namen des
+Untergeräts zu schreiben. In der Oberfläche sind gleichnamige Entities zweier
+Kinder (z. B. „Abholung Datum“) damit unterscheidbar; es bleibt bei den
+Namen. Das ältere Zustandsattribut `friendly_name` (z. B. in Templates)
+enthält nur Untergerät + Entity, nicht den Kindnamen; dort hilft die
+Entity-ID, die den Kindnamen trägt.
+
 Entity-IDs mit doppeltem Kindnamen (z. B. `time.max_max_abholung_bringzeit`, angelegt unter 0.46.1 bis 0.46.3) korrigiert die Integration beim Setup einmalig auf `time.max_abholung_bringzeit`, wenn diese ID frei ist; sonst bleibt die alte ID und es gibt eine Warnung im Log. Andere Entity-IDs ändern sich nicht.
 
 | Untergerät (Name) | Identifier | Entities (Schlüssel) |

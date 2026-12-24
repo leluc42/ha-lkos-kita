@@ -8,6 +8,8 @@ import json
 import logging
 import pathlib
 import sys
+
+from tests.conftest import set_parent_id
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -190,8 +192,8 @@ class TestGroup:
         assert "last_message" not in const_mod.ENTITY_GROUPS
 
     def test_child_device_info_name(self):
-        entity_mod._PARENT_IDS[("entryA", "entryA_7")] = "parent7"
-        info = entity_mod.group_device_info("entryA", "user", "checkin_nachricht", child={"id": 7, "name": "Zoe Test"})
+        hass = set_parent_id("entryA", "entryA_7", "parent7")
+        info = entity_mod.group_device_info("entryA", "user", "checkin_nachricht", child={"id": 7, "name": "Zoe Test"}, hass=hass)
         assert info.identifiers == {(DOMAIN, "7_checkin_nachricht")}
         assert info.name == "Tagesmitteilung"
 
@@ -202,9 +204,10 @@ class TestGroup:
         assert info["identifiers"] == {(DOMAIN, "8_checkin_nachricht")}
 
     def test_verlauf_on_tagesmitteilung_device(self):
-        entity_mod._PARENT_IDS[("entryA", "entryA")] = "parentL"
+        coord = _Coord({})
+        coord.hass = set_parent_id("entryA", "entryA", "parentL")
         s = sensor_mod.LkosKitaSensor(
-            _Coord({}), _desc(), "user", "entryA", legacy_child_name="Max Muster", legacy_child_id=99
+            coord, _desc(), "user", "entryA", legacy_child_name="Max Muster", legacy_child_id=99
         )
         assert s._attr_device_info.identifiers == {(DOMAIN, "99_checkin_nachricht")}
         assert s._attr_device_info.name == "Tagesmitteilung"

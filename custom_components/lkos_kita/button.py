@@ -82,21 +82,21 @@ async def async_setup_entry(
         legacy_child_name = children[0].get("name")
         legacy_child_id = children[0].get("id")
         entities.append(
-            LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
+            LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id, hass=hass)
         )
         for child in children[1:]:
-            entities.append(LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, child=child))
+            entities.append(LkosKitaKrankmeldungDryRunButton(entry.entry_id, username, child=child, hass=hass))
         entities.append(
-            LkosKitaAbholungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
+            LkosKitaAbholungDryRunButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id, hass=hass)
         )
         for child in children[1:]:
-            entities.append(LkosKitaAbholungDryRunButton(entry.entry_id, username, child=child))
+            entities.append(LkosKitaAbholungDryRunButton(entry.entry_id, username, child=child, hass=hass))
 
         entities.append(
-            LkosKitaCheckinMessageButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id)
+            LkosKitaCheckinMessageButton(entry.entry_id, username, legacy_child_name=legacy_child_name, legacy_child_id=legacy_child_id, hass=hass)
         )
         for child in children[1:]:
-            entities.append(LkosKitaCheckinMessageButton(entry.entry_id, username, child=child))
+            entities.append(LkosKitaCheckinMessageButton(entry.entry_id, username, child=child, hass=hass))
 
     async_add_entities(entities)
 
@@ -120,6 +120,7 @@ class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity):
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
         legacy_child_id: int | str | None = None,
+        hass: HomeAssistant | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
             entry_id,
@@ -128,6 +129,7 @@ class LkosKitaKrankmeldungDryRunButton(ButtonEntity, RestoreEntity):
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
             group=ENTITY_GROUPS.get(self.entity_description.key),
+            hass=hass,
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -196,6 +198,7 @@ class LkosKitaAbholungDryRunButton(ButtonEntity):
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
         legacy_child_id: int | str | None = None,
+        hass: HomeAssistant | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
             entry_id,
@@ -204,6 +207,7 @@ class LkosKitaAbholungDryRunButton(ButtonEntity):
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
             group=ENTITY_GROUPS.get(self.entity_description.key),
+            hass=hass,
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info
@@ -258,6 +262,7 @@ class LkosKitaCheckinMessageButton(ButtonEntity):
         child: dict[str, Any] | None = None,
         legacy_child_name: str | None = None,
         legacy_child_id: int | str | None = None,
+        hass: HomeAssistant | None = None,
     ) -> None:
         device_identifier, device_info, _child_id = resolve_child_device_context(
             entry_id,
@@ -266,6 +271,7 @@ class LkosKitaCheckinMessageButton(ButtonEntity):
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
             group=ENTITY_GROUPS.get(self.entity_description.key),
+            hass=hass,
         )
         self._attr_unique_id = f"{device_identifier}_{self.entity_description.key}"
         self._attr_device_info = device_info

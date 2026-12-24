@@ -54,11 +54,38 @@ MANUFACTURER = "Assemble/Nemborn (inoffiziell)"
 MODEL = "LK Osnabrück Kita"
 
 
-# (entry_id, Kind-Geraete-Identifier) -> Registry-Id des Kind-Geraets. Wird in
-# async_ensure_devices vor dem Plattform-Setup gefuellt; ChildDeviceInfo
-# verlangt die Registry-Id (DeviceEntry.id) des Elterngeraets, nicht dessen
-# Identifier.
-_PARENT_IDS: dict[tuple[str, str], str] = {}
+# Kind-Geraete-Identifier -> Registry-Id des Kind-Geraets, je Config-Entry in
+# hass.data[DOMAIN][entry_id]["parent_device_ids"] (0.49.1, vorher ein
+# Modul-Cache). Wird in async_ensure_devices vor dem Plattform-Setup gefuellt
+# und in async_unload_entry entfernt; ChildDeviceInfo verlangt die Registry-Id
+# (DeviceEntry.id) des Elterngeraets, nicht dessen Identifier.
+_PARENT_IDS_KEY = "parent_device_ids"
+
+
+def parent_device_ids(hass: Any, entry_id: str) -> dict[str, str]:
+    """Eltern-Geraete-Ids eines Config-Entries (leer ohne hass/ohne Eintrag).
+
+    Liest nur; legt nichts an (siehe :func:`_parent_ids_for_write`).
+    """
+    data = getattr(hass, "data", None)
+    if not isinstance(data, dict):
+        return {}
+    entry_data = data.get(DOMAIN, {}).get(entry_id)
+    if not isinstance(entry_data, dict):
+        return {}
+    return entry_data.get(_PARENT_IDS_KEY, {})
+
+
+def _parent_ids_for_write(hass: Any, entry_id: str) -> dict[str, str]:
+    entry_data = hass.data.setdefault(DOMAIN, {}).setdefault(entry_id, {})
+    return entry_data.setdefault(_PARENT_IDS_KEY, {})
+
+
+def async_clear_entry_data(hass: Any, entry_id: str) -> None:
+    """Per-Entry-Daten (Eltern-Geraete-Ids) beim Entladen entfernen (0.49.1)."""
+    data = getattr(hass, "data", None)
+    if isinstance(data, dict):
+        data.get(DOMAIN, {}).pop(entry_id, None)
 
 
 class ChildDeviceContext(NamedTuple):
@@ -76,6 +103,7 @@ def resolve_child_device_context(
     legacy_child_name: str | None = None,
     legacy_child_id: int | str | None = None,
     group: str | None = None,
+    hass: Any = None,
 ) -> ChildDeviceContext:
     """Compute (device_identifier, DeviceInfo) exactly like sensor.py/calendar.py.
 
@@ -100,6 +128,7 @@ def resolve_child_device_context(
             child=child,
             legacy_child_name=legacy_child_name,
             legacy_child_id=legacy_child_id,
+            hass=hass,
         )
     else:
         device_info = DeviceInfo(
@@ -118,6 +147,7 @@ def group_device_info(
     child: dict[str, Any] | None = None,
     legacy_child_name: str | None = None,
     legacy_child_id: int | str | None = None,
+    hass: Any = None,
 ) -> DeviceInfo:
     """Untergeraet einer Funktionsgruppe je Kind (Child Device, 0.45.1).
 
@@ -131,7 +161,9 @@ def group_device_info(
     doppelt. Fallback (``ChildDeviceInfo`` nicht importierbar oder Eltern-Id
     unbekannt): ``DeviceInfo`` mit ``via_device`` und Name
     ``"<Kind> <Gruppe>"`` wie in 0.45.0. Ist die Id des Legacy-Kindes unbekannt (nur
-    Alt-Aufrufer/Tests), dient die Entry-Id als Ersatz.
+    Alt-Aufrufer/Tests), dient die Entry-Id als Ersatz. Die Eltern-Id kommt
+    seit 0.49.1 aus ``hass.data`` dieses Config-Entries (``hass`` None ->
+    keine Eltern-Id -> Fallback).
     """
     if child is None:
         parent_identifier = entry_id
@@ -143,7 +175,7 @@ def group_device_info(
         child_key = child["id"]
     identifiers = {(DOMAIN, f"{child_key}_{group}")}
     group_name = DEVICE_GROUP_NAMES[group]
-    parent_id = _PARENT_IDS.get((entry_id, parent_identifier))
+    parent_id = parent_device_ids(hass, entry_id).get(parent_identifier)
     if ChildDeviceInfo is not None and parent_id:
         return ChildDeviceInfo(identifiers=identifiers, name=group_name, parent_device_id=parent_id)
     return DeviceInfo(
@@ -200,8 +232,8 @@ def async_ensure_devices(hass: "HomeAssistant", entry: Any) -> None:
         return
     registry = async_get_device_registry(hass)
     username = entry.data.get("username", "")
-    for key in [k for k in _PARENT_IDS if k[0] == entry.entry_id]:
-        del _PARENT_IDS[key]
+    parent_ids = _parent_ids_for_write(hass, entry.entry_id)
+    parent_ids.clear()
     use_child = ChildDeviceInfo is not None and callable(
         getattr(registry, "async_get_or_create_child", None)
     )
@@ -222,9 +254,9 @@ def async_ensure_devices(hass: "HomeAssistant", entry: Any) -> None:
             config_entry_id=entry.entry_id, **_info_kwargs(ctx.device_info)
         )
         if use_child:
-            _PARENT_IDS[(entry.entry_id, ctx.device_identifier)] = parent.id
+            parent_ids[ctx.device_identifier] = parent.id
         for group in DEVICE_GROUP_NAMES:
-            info = group_device_info(entry.entry_id, username, group, child=sub, **kwargs)
+            info = group_device_info(entry.entry_id, username, group, child=sub, hass=hass, **kwargs)
             if use_child and ChildDeviceInfo is not None and isinstance(info, ChildDeviceInfo):
                 device = registry.async_get_or_create_child(
                     config_entry_id=entry.entry_id,

@@ -859,10 +859,10 @@ _binary_sensor = _load("custom_components.lkos_kita.binary_sensor", "binary_sens
 import pytest  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _reset_parent_ids():
-    """Eltern-Id-Cache (entity._PARENT_IDS) darf nicht zwischen Tests lecken."""
-    entity = sys.modules["custom_components.lkos_kita.entity"]
-    entity._PARENT_IDS.clear()
-    yield
-    entity._PARENT_IDS.clear()
+def set_parent_id(entry_id, identifier, parent_id):
+    """Test-Helfer (0.49.1): Eltern-Id in einem eigenen hass-Mock ablegen; gibt hass zurueck."""
+    hass = HomeAssistant()
+    hass.data.setdefault("lkos_kita", {}).setdefault(entry_id, {}).setdefault(
+        "parent_device_ids", {}
+    )[identifier] = parent_id
+    return hass

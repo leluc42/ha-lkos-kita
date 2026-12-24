@@ -5,6 +5,8 @@ Erfundene Fixtures (Kinder Max/Mia). unique_ids bleiben exakt wie vor 0.45.0.
 import json
 import re
 import sys
+
+from tests.conftest import set_parent_id
 from pathlib import Path
 
 import pytest
@@ -216,14 +218,14 @@ async def test_identifiers_unique_per_child_and_group():
 
 
 def test_group_device_info_function():
-    entity_mod._PARENT_IDS[("entryA", "entryA_7")] = "parent7"
-    entity_mod._PARENT_IDS[("entryA", "entryA")] = "parentL"
-    info = entity_mod.group_device_info("entryA", "user", "abwesenheit", child={"id": 7, "name": "Zoe"})
+    hass = set_parent_id("entryA", "entryA_7", "parent7")
+    hass.data["lkos_kita"]["entryA"]["parent_device_ids"]["entryA"] = "parentL"
+    info = entity_mod.group_device_info("entryA", "user", "abwesenheit", child={"id": 7, "name": "Zoe"}, hass=hass)
     assert info.identifiers == {(DOMAIN, "7_abwesenheit")}
     assert info.name == "Abwesenheit"
     assert info.parent_device_id == "parent7"
     legacy = entity_mod.group_device_info(
-        "entryA", "user", "kita", legacy_child_name="Zoe", legacy_child_id=7
+        "entryA", "user", "kita", legacy_child_name="Zoe", legacy_child_id=7, hass=hass
     )
     assert legacy.identifiers == {(DOMAIN, "7_kita")}
     assert legacy.parent_device_id == "parentL"

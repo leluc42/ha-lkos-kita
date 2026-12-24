@@ -9,6 +9,8 @@ import json
 import pathlib
 import sys
 
+from tests.conftest import set_parent_id
+
 import pytest
 
 entity_mod = sys.modules["custom_components.lkos_kita.entity"]
@@ -86,8 +88,8 @@ def test_group_names_constant_unchanged():
 
 @pytest.mark.parametrize("group", sorted(GROUP_NAMES))
 def test_child_branch_name_is_group_name_only(group):
-    entity_mod._PARENT_IDS[("entryA", "entryA_100")] = "parentJ"
-    info = entity_mod.group_device_info("entryA", "u", group, child=JOERAN)
+    hass = set_parent_id("entryA", "entryA_100", "parentJ")
+    info = entity_mod.group_device_info("entryA", "u", group, child=JOERAN, hass=hass)
     assert isinstance(info, dr_mod.ChildDeviceInfo)
     assert info.name == GROUP_NAMES[group]
 
@@ -102,9 +104,9 @@ def test_fallback_via_branch_keeps_child_prefix():
 
 def test_fallback_when_child_device_info_missing(monkeypatch):
     monkeypatch.setattr(entity_mod, "ChildDeviceInfo", None)
-    entity_mod._PARENT_IDS[("entryA", "entryA")] = "parentM"
+    hass = set_parent_id("entryA", "entryA", "parentM")
     info = entity_mod.group_device_info(
-        "entryA", "u", "kita", legacy_child_name="Max Muster", legacy_child_id=99
+        "entryA", "u", "kita", legacy_child_name="Max Muster", legacy_child_id=99, hass=hass
     )
     assert info["name"] == "Max Muster Kita"
 
