@@ -38,11 +38,10 @@ Device Class.
 | Essensplan heute | `mealplan_today` | Platzhalter (`verfügbar`) bzw. Kurztext | `title`, `text`, `meals`, …, `raw` | `unknown` ohne Mealplan |
 | Tagesbericht heute | `diary_today` | wie oben | wie oben; seit 0.41.2 ist `text` bereinigter Klartext aus `Content` (HTML), `raw` enthält `Content` nicht mehr | `unknown` |
 | Tagesjournal | `daily_journal` | Anzahl Ereignisse (Einheit `Ereignisse`) | `events` | `0` ohne Ereignisse (die Liste ist immer vorhanden); `unknown` nur, wenn `journal` keine Liste ist |
-| Tagesmitteilungen | `daily_messages` | Anzahl | `messages` | `unknown` bei Abruffehler |
 | Ungelesene Nachrichten | `unread_mail` | Anzahl (nur Legacy-Gerät) | `raw` | `unknown` |
 | Anwesenheitsstatus | `attendance_status` | `Child.State` roh, übersetzt über `translation_key` | `raw` (Anwesenheitstag) | `unknown` |
-| Tagesmitteilung zuletzt | `last_message` | Text der neuesten Nachricht (auch älter als heute) | `timestamp`, `sender`, `source`, `read`, `message_date`, `is_today`, `full_text`, `truncated` | `unknown`, `{}` |
-| Heute | `checkin_message_today` | Text der heutigen Tagesmitteilung (HA-Zeit, ≤ 255 Zeichen), sonst `keine` | `message_date`, `full_text` (nur mit Nachricht) |
+| Heute (Untergerät Tagesmitteilung) | `checkin_message_today` | Text der heutigen Tagesmitteilung (HA-Zeit, ≤ 255 Zeichen), sonst `keine` | `message_date`, `full_text` (nur mit Nachricht) |
+| Verlauf (Untergerät Tagesmitteilung, seit 0.47.0; bis 0.46.x Zähler „Tagesmitteilungen“) | `daily_messages` | letzte 5 als `TT.MM. Text · TT.MM. Text …`, neueste zuerst, Zeilenumbrüche → Leerzeichen, ≤ 255 Zeichen (254 + `…`) | `items` (letzte 5: `date` YYYY-MM-DD, `text` voll), `count` (Gesamtzahl); keine `sender`/`source` | `keine`, `{"items": [], "count": 0}` |
 | Letztes Tagesjournal-Ereignis | `last_journal_event` | Kurztext | Eventfelder, `summary`, `truncated` | `unknown`, `{}` |
 | Essensplan Text | `essensplan_text` | Essen von heute | `full_text`, `truncated` | `unknown`, `{}` |
 | Text | `tagesbericht_text` | Titel des Berichts | `full_text` (seit 0.41.2: bereinigter Text aus `Content`, sonst `Teaser`, sonst Titel; auf 8000 Zeichen gekürzt), `truncated` (Text länger als 255 Zeichen) | `unknown`, `{}` |
@@ -142,7 +141,12 @@ Registry-Einträge der alten text-Entities Bringzeit/Abholzeit (gezielt per
 `("text", "lkos_kita", "<geraet>_abholung_ankunft"/"_abholung_abholzeit")`,
 nur diese zwei je Kind, idempotent, INFO-Log).
 
-## Helfer und Buttons (Check-in Nachricht)
+Seit 0.47.0 entfällt der Sensor „Tagesmitteilung zuletzt“ (`last_message`);
+`entity.async_remove_last_message_sensors` entfernt beim Setup je Kind nur den
+Registry-Eintrag `("sensor", "lkos_kita", "<geraet>_last_message")`
+(idempotent, INFO-Log). `messenger_last_message` bleibt.
+
+## Helfer und Buttons (Tagesmitteilung, bis 0.46.x „Check-in Nachricht“)
 
 Dry-Run der Tagesmitteilung an die Kita (nicht live bestätigt, es wird nichts gesendet). Helfer werden nie wiederhergestellt.
 
@@ -278,8 +282,8 @@ Konstanten: `const.py` (`DEVICE_GROUP_NAMES`, `ENTITY_GROUPS`); Funktionen: `ent
 |---|---|---|
 | `Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
 | `Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
-| `Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
-| `Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
+| `Tagesmitteilung` (bis 0.46.x „Check-in Nachricht“, Identifier unverändert) | `<kind_id>_checkin_nachricht` | `checkin_message_today` (Heute), `daily_messages` (Verlauf), `checkin_message_text` (Text), `checkin_message_datum` (Datum), `checkin_message_dry_run_senden` (Melden) |
+| `Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
 | `Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
 | `Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
 
@@ -291,7 +295,7 @@ Gruppe `async_get_or_create_child`); die Identifier bleiben wie in 0.45.0,
 HA wandelt die vorhandenen Geräte dadurch unter gleicher Geräte-Id um.
 Fehlt `ChildDeviceInfo` (ältere HA-Version), legt die Integration sie wie in
 0.45.0 per `via_device` an und schreibt eine Warnung ins Log. Am
-Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`, `daily_messages`,
+Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`,
 `attendance_status` und (nur erstes Kind) `unread_mail`; die Aggregat-Sensoren
 bleiben am Gerät „Alle Kinder (Übersicht)“. Einen „Betreuungsplan“-Sensor gibt
 es derzeit nicht (die Wochenanwesenheit enthält keine Zeiten). Entity-IDs und

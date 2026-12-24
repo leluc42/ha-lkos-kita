@@ -23,7 +23,7 @@ BASE = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "lkos
 GROUP_NAMES = {
     "abholung": "Abholung",
     "abwesenheit": "Abwesenheit",
-    "checkin_nachricht": "Check-in Nachricht",
+    "checkin_nachricht": "Tagesmitteilung",  # 0.47.0, Identifier unveraendert
     "nachrichten": "Nachrichten",
     "tagesbericht": "Tagesbericht",
     "kita": "Kita",

@@ -84,7 +84,7 @@ def test_python_fallback_names_match_de():
     assert date_mod.VON_DESCRIPTION.name == "Zeitraum Beginn"
     assert date_mod.BIS_DESCRIPTION.name == "Zeitraum Ende"
     assert text_mod.KOMMENTAR_DESCRIPTION.name == "Kommentar"
-    assert sensor_mod.LAST_MESSAGE_DESCRIPTION.name == "Tagesmitteilung zuletzt"
+    assert not hasattr(sensor_mod, "LAST_MESSAGE_DESCRIPTION")  # 0.47.0 entfallen
 
 
 def test_keys_and_translation_keys_unchanged():
@@ -93,7 +93,7 @@ def test_keys_and_translation_keys_unchanged():
     assert date_mod.VON_DESCRIPTION.key == "krankmeldung_von"
     assert date_mod.BIS_DESCRIPTION.key == "krankmeldung_bis"
     assert text_mod.KOMMENTAR_DESCRIPTION.key == "krankmeldung_kommentar"
-    assert sensor_mod.LAST_MESSAGE_DESCRIPTION.key == "last_message"
+    assert sensor_mod.CHECKIN_MESSAGE_DESCRIPTION.key == "checkin_message_today"
     assert sensor_mod.BULLETIN_DESCRIPTION.key == "bulletin"
     assert sensor_mod.BULLETIN_DESCRIPTION.translation_key == "bulletin"
     assert select_mod.LkosKitaKrankmeldungTypSelect._attr_translation_key == "krankmeldung_typ"

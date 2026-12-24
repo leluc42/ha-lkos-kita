@@ -77,9 +77,8 @@ unten):
 | `tagesbericht_text` ("Text") | Dasselbe Muster für den Tagesbericht-Inhalt. Zustand: Titel; `full_text`: bereinigter Text aus dem HTML-`Content` (seit 0.41.2). | 0.14.0 |
 | `daily_journal` ("Tagesjournal") | State = Anzahl der Tagesjournal-Ereignisse (Wickeln/Essen/Schlafen/Temperatur/Kommentar via `HealthStatus`/`SleepRegistration`), volle Liste im Attribut `events`. Eigenständiges Feature, überschneidet sich nicht mit `diary_today`. | 0.8.0 |
 | `last_journal_event` ("Letztes Tagesjournal-Ereignis") | Kurze, lesbare Zusammenfassung des zeitlich neuesten Tagesjournal-Ereignisses (z.B. `Frühstück - gut`, `Wickeln (Stuhlgang) - gut`). | 0.11.0 |
-| `daily_messages` ("Tagesmitteilungen") | State = Anzahl der Tagesmitteilungen der Erzieher:innen; seit 0.8.1 zusätzlich das Attribut `messages` mit der vollständigen Liste der einzelnen Mitteilungen (`text`, `timestamp`, `sender`, `source`). | – (Attribut `messages` seit 0.8.1) |
-| `last_message` ("Tagesmitteilung zuletzt", bis 0.44.0 "Letzte Nachricht") | State ist der Text der zeitlich neuesten Tagesmitteilung (statt nur ihrer Anzahl), voller Text im Attribut `full_text`. Seit 0.37.3 wird die neueste Mitteilung auch dann gezeigt, wenn sie nicht von heute ist; die Attribute `message_date` (Datum der Nachricht) und `is_today` (Wahrheitswert) unterscheiden das. `unknown` nur, wenn gar keine Mitteilung vorliegt. `daily_messages` zählt unverändert weiter alle Nachrichten über alle Tage. | 0.10.0 (`message_date`/`is_today` seit 0.37.3) |
-| `checkin_message_today` ("Heute") | State = Text der heutigen Tagesmitteilung an die Kita (die „Check-in Nachricht“ der App, HA-Zeit, auf 255 Zeichen gekürzt), sonst `keine`. Attribute `message_date`, `full_text` (nur mit Nachricht). Quelle sind die ohnehin geholten `dailymessages`, kein zusätzlicher Abruf. | 0.43.0 |
+| `daily_messages` ("Verlauf", Untergerät „Tagesmitteilung“, bis 0.46.x "Tagesmitteilungen" am Kind-Gerät) | State = die letzten 5 Tagesmitteilungen als Text „TT.MM. Text · TT.MM. Text …“, neueste zuerst, Zeilenumbrüche als Leerzeichen, auf 255 Zeichen gekürzt (mit „…“); ohne Mitteilung `keine`. Attribute `items` (die letzten 5 mit `date` YYYY-MM-DD und vollem `text`) und `count` (Gesamtzahl). Keine Absender-/Einrichtungs-Ids. Bis 0.46.x war der State die Anzahl. | 0.47.0 (Zähler seit 0.6.0) |
+| `checkin_message_today` ("Heute", Untergerät „Tagesmitteilung“) | State = Text der heutigen Tagesmitteilung an die Kita (die „Check-in Nachricht“ der App, HA-Zeit, auf 255 Zeichen gekürzt), sonst `keine`. Attribute `message_date`, `full_text` (nur mit Nachricht). Quelle sind die ohnehin geholten `dailymessages`, kein zusätzlicher Abruf. | 0.43.0 |
 | `unread_mail` ("Ungelesene Nachrichten") | Anzahl ungelesener Nachrichten. | – |
 | `attendance_status` ("Anwesenheitsstatus") | Status des Kindes (`Child.State`). Der State bleibt der Rohwert (`CheckedIn`, `CheckedOut`, `CheckedOutTrip`, `Sleeping`, `Vacationing`, `Sick`, `Unknown`, ...) und wird in der Oberfläche auf Deutsch angezeigt (z.B. "Eingecheckt"); unbekannte Werte erscheinen unverändert. `CheckedIn` und `Sleeping` zählen als anwesend. | Übersetzung seit 0.25.0 |
 | `bulletin` ("Bulletin ungelesen") | State = Anzahl ungelesener Bulletin-Beiträge (Aushänge/News/Aktivitäten, ausgewertet werden die 10 neuesten). Attribute: `latest_title`, `latest_type`, `latest_published` sowie `items` (alle abgerufenen Beiträge, bis zu 10, gelesen und ungelesen, mit Typ, Titel, auf 200 Zeichen gekürztem Teaser, Veröffentlichungsdatum, gelesen-Flag). Schlägt der Abruf fehl, zeigt der Sensor `unknown`; der Rest der Integration ist nicht betroffen. Endpunkt bisher nur aus der App-Analyse abgeleitet, nicht live bestätigt. | 0.26.0 (`items` mit allen 10 seit 0.42.1) |
@@ -103,8 +102,8 @@ Entity-IDs mit doppeltem Kindnamen (z. B. `time.max_max_abholung_bringzeit`, ang
 |---|---|---|
 | `Abholung` | `<kind_id>_abholung` | `abholung_datum`, `abholung_person`, `abholung_freitext`, `abholung_kommentar`, `abholung_ankunft`, `abholung_abholzeit`, `abholung_dry_run_senden`, `pickup_persons`, `pickup_person_names`, `pickup_preview` |
 | `Abwesenheit` | `<kind_id>_abwesenheit` | `krankmeldung_typ`, `krankmeldung_grund`, `krankmeldung_von`, `krankmeldung_bis`, `krankmeldung_kommentar`, `krankmeldung_dry_run_senden` |
-| `Check-in Nachricht` | `<kind_id>_checkin_nachricht` | `checkin_message_today`, `checkin_message_text`, `checkin_message_datum`, `checkin_message_dry_run_senden` |
-| `Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `last_message`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
+| `Tagesmitteilung` (bis 0.46.x „Check-in Nachricht“) | `<kind_id>_checkin_nachricht` | `checkin_message_today` (Heute), `daily_messages` (Verlauf), `checkin_message_text` (Text), `checkin_message_datum` (Datum), `checkin_message_dry_run_senden` (Melden) |
+| `Nachrichten` | `<kind_id>_nachrichten` | `messenger_last_message`, `messenger_unread`, `bulletin`, `mailbox` (Postfach, Konto-Sensor; liegt beim ersten Kind) |
 | `Tagesbericht` | `<kind_id>_tagesbericht` | `daily_journal`, `last_journal_event`, `tagesbericht_text`, `essensplan_text` |
 | `Kita` | `<kind_id>_kita` | `open_now`, `opening_hours`, `holidays` |
 
@@ -116,7 +115,7 @@ Gruppe `async_get_or_create_child`); die Identifier bleiben wie in 0.45.0,
 HA wandelt die vorhandenen Geräte dadurch unter gleicher Geräte-Id um.
 Fehlt `ChildDeviceInfo` (ältere HA-Version), legt die Integration sie wie in
 0.45.0 per `via_device` an und schreibt eine Warnung ins Log. Am
-Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`, `daily_messages`,
+Kind-Gerät bleiben Kalender, `mealplan_today`, `diary_today`,
 `attendance_status` und (nur erstes Kind) `unread_mail`; die Aggregat-Sensoren
 bleiben am Gerät „Alle Kinder (Übersicht)“. Einen „Betreuungsplan“-Sensor gibt
 es derzeit nicht (die Wochenanwesenheit enthält keine Zeiten). Entity-IDs und
@@ -533,13 +532,13 @@ den Request `POST /users/{childId}/dailymessages` mit `{Message, UserId, Date}`
 und zeigen ihn nur in einer `persistent_notification` („DRY RUN, nichts
 gesendet“) an. Es gibt keinen Code-Pfad, der etwas sendet.
 
-**Bedienung (Geräteseite des Kindes):** `text` **Text** (Gerät „Check-in Nachricht“),
+**Bedienung (Geräteseite des Kindes):** `text` **Text** (Untergerät „Tagesmitteilung“, bis 0.46.x „Check-in Nachricht“),
 `date` **Datum** (Standard heute, um 00:00:05 und nach dem
 Absenden zurück auf heute) und der Button **Melden**.
 Geprüft wird: Text nicht leer, höchstens 500 Zeichen (Schutzgrenze der
 Integration, kein App-Limit), Datum nicht in der Vergangenheit. Nach Erfolg setzen sich beide Helfer zurück, bei einem Fehler
 bleiben die Eingaben erhalten. Der Sensor **Heute** zeigt
-die heutige Tagesmitteilung.
+die heutige Tagesmitteilung, der Sensor **Verlauf** die letzten fünf.
 
 **Aus dem App-Code abgeleitet, nicht live bestätigt:** Body-Schlüssel `Date`
 (nicht `date`), Format `yyyy-MM-ddT00:00:00` ohne Zeitzone, `UserId` = Kind-Id.
@@ -560,10 +559,14 @@ State-Werte dieser Integration prüfen (Details jeweils im `CHANGELOG.md`):
   State braucht, nutzt stattdessen die seit 0.14.0 neuen Sensoren
   `essensplan_text`/`tagesbericht_text` (siehe oben) – diese ändern sich
   nicht mehr rückwirkend.
-- **`last_message`**: Seit **0.15.0** zeigte der Sensor nur Nachrichten von
-  **heute**; seit **0.37.3** zeigt er wieder die zeitlich neueste Nachricht
-  über alle Tage. Automationen, die „nur heute“ brauchen, prüfen das Attribut
-  `is_today`.
+- **`last_message`** („Tagesmitteilung zuletzt“): entfällt seit **0.47.0**;
+  der Registry-Eintrag wird beim Setup entfernt. Ersatz: **Heute**
+  (`checkin_message_today`) bzw. **Verlauf** (`daily_messages`, Attribut
+  `items[0]`).
+- **`daily_messages`**: Seit **0.47.0** „Verlauf“ im Untergerät
+  „Tagesmitteilung“; der State ist Text statt Anzahl. Automationen, die die
+  Zahl nutzen, lesen jetzt das Attribut `count`. Die Attribute `messages`
+  (mit `sender`/`source`) entfallen, Ersatz `items`. Die Entity-ID bleibt.
 
 ## Entwicklung / Tests
 

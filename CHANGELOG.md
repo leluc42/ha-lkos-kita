@@ -2,6 +2,41 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.47.0] - 2026-12-24
+### Geändert
+- **Untergerät „Check-in Nachricht“ heißt jetzt „Tagesmitteilung“.** Beides
+  war dasselbe (Nachricht der Eltern an die Kita für einen Tag,
+  `dailymessages`). Der Geräte-Identifier (`<kind_id>_checkin_nachricht`)
+  bleibt, Home Assistant benennt das vorhandene Untergerät deshalb nur um
+  (ein selbst vergebener Gerätename bleibt). Im Fallback ohne Child Devices
+  heißt es „<Kind> Tagesmitteilung“. Entities der Gruppe: „Heute“,
+  „Verlauf“, „Text“, „Datum“, „Melden“. Entity-IDs ändern sich nicht.
+- **„Verlauf“ ersetzt den Zähler „Tagesmitteilungen“ (`daily_messages`)**
+  und liegt jetzt im Untergerät „Tagesmitteilung“ statt am Kind-Gerät
+  (unique_id und Entity-ID bleiben). Der Zustand ist **keine Zahl mehr**,
+  sondern die letzten 5 Mitteilungen als Text „TT.MM. Text · TT.MM. Text …“,
+  neueste zuerst, Zeilenumbrüche als Leerzeichen, auf 255 Zeichen gekürzt
+  (mit „…“), ohne Mitteilung `keine`. Attribute: `items` (die letzten 5 mit
+  `date` und vollem `text`) und `count` (Gesamtzahl). **Breaking:**
+  Automationen, Bedingungen oder Karten, die die Zahl im Zustand nutzen,
+  brechen; die Anzahl steht jetzt im Attribut `count`. Das Attribut
+  `messages` entfällt, mit ihm `sender` und `source` (Ids, Datenschutz).
+  Icon `mdi:message-text-clock`.
+- „Heute“ (`checkin_message_today`) bleibt unverändert: nur die Mitteilung
+  für den heutigen Tag (HA-Zeitzone), sonst `keine`.
+- Der Konto-Sensor „Gesamt Tagesmitteilungen (alle Kinder)“ bleibt ein
+  Zähler.
+
+### Entfernt
+- **Sensor „Tagesmitteilung zuletzt“ (`last_message`, Gruppe Nachrichten)**
+  entfällt; „Heute“ und „Verlauf“ decken ihn ab. Beim Setup entfernt die
+  Integration je Kind gezielt nur diesen Registry-Eintrag (per unique_id,
+  idempotent, INFO-Log); andere Entities, auch „Messenger letzte
+  Nachricht“, bleiben. Automationen und Karten mit
+  `sensor.<kind>_..._tagesmitteilung_zuletzt` (bzw. der älteren
+  `..._letzte_nachricht`) müssen auf „Verlauf“ oder „Heute“ umgestellt
+  werden.
+
 ## [0.46.5] - 2026-12-24
 ### Geändert
 - Echte Namen aus Dokumentation und Fixtures entfernt.

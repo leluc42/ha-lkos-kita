@@ -270,6 +270,37 @@ def async_remove_legacy_time_texts(hass: "HomeAssistant", entry: Any) -> list[st
     return removed
 
 
+# 0.47.0: Sensor "Tagesmitteilung zuletzt" (unique_id "<geraet>_last_message") entfaellt.
+OBSOLETE_SENSOR_KEYS = ("last_message",)
+
+
+def async_remove_last_message_sensors(hass: "HomeAssistant", entry: Any) -> list[str]:
+    """Remove ONLY the old last_message sensor registry entry per child (idempotent).
+
+    Lookup by (``sensor``, ``lkos_kita``, unique_id), never by entity_id
+    pattern; ``messenger_last_message`` and other entities stay untouched.
+    Returns the removed entity_ids (logged on INFO).
+    """
+    children = entry.runtime_data.children if entry.runtime_data else []
+    if not children:
+        return []
+    registry = async_get_entity_registry(hass)
+    removed: list[str] = []
+    for idx, child in enumerate(children):
+        device_identifier = entry.entry_id if idx == 0 else f"{entry.entry_id}_{child['id']}"
+        for key in OBSOLETE_SENSOR_KEYS:
+            entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{device_identifier}_{key}")
+            if entity_id is None:
+                continue
+            registry.async_remove(entity_id)
+            removed.append(entity_id)
+            _LOGGER.info(
+                "Sensor %s entfernt (seit 0.47.0 ersetzt durch Tagesmitteilung Verlauf/Heute)",
+                entity_id,
+            )
+    return removed
+
+
 # --- Krankmeldung helper-entity registry (button.py reads this) ---
 
 _REGISTRY_KEY = "krankmeldung_helpers"

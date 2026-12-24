@@ -26,7 +26,11 @@ from .entity import (
 from .services import build_abholung_preview
 from .common import format_hhmm
 from .bulletin import summarize_bulletin
-from .checkin_message import todays_checkin_message
+from .checkin_message import (
+    daily_message_history,
+    format_message_history,
+    todays_checkin_message,
+)
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
 from .mails import summarize_mailbox, unread_count_from
@@ -54,10 +58,12 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         icon="mdi:clipboard-text-clock-outline",
         native_unit_of_measurement="Ereignisse",
     ),
+    # 0.47.0: "Verlauf" (Gruppe Tagesmitteilung), State = letzte 5 als Text.
     SensorEntityDescription(
         key="daily_messages",
-        name="Tagesmitteilungen",
-        icon="mdi:message-text-outline",
+        name="Verlauf",
+        icon="mdi:message-text-clock",
+        translation_key="daily_messages",
     ),
     SensorEntityDescription(
         key="unread_mail",
@@ -76,20 +82,11 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
     ),
 )
 
-# Per-child "last message" sensor: deliberately NOT part of
-# SENSOR_DESCRIPTIONS above, because it is served by its own entity class
-# (LkosKitaLastMessageSensor) rather than by LkosKitaSensor's key-switch.
-# It reuses the very same coordinator data as the existing
-# ``daily_messages`` counter sensor (no extra API call) - the counter
-# sensor itself stays completely unchanged (state = number of messages).
-LAST_MESSAGE_DESCRIPTION = SensorEntityDescription(
-    key="last_message",
-    name="Tagesmitteilung zuletzt",
-    icon="mdi:message-text",
-)
+# 0.47.0: der Sensor "Tagesmitteilung zuletzt" (key last_message) entfaellt;
+# "Verlauf" (daily_messages) und "Heute" decken ihn ab. Registry-Reste
+# entfernt entity.async_remove_last_message_sensors beim Setup.
 
-# Per-child "last journal event" sensor: like LAST_MESSAGE_DESCRIPTION
-# above, served by its own entity class (LkosKitaLastJournalEventSensor)
+# Per-child "last journal event" sensor: served by its own entity class (LkosKitaLastJournalEventSensor)
 # and reusing the very same coordinator payload as the existing
 # ``daily_journal`` counter sensor (no extra API call). That counter
 # sensor stays completely unchanged (state = number of events, attribute
@@ -210,7 +207,7 @@ _PRESENT_STATES = {"CheckedIn", "checkedin", "Sleeping"}
 # Home Assistant hard-limits an entity STATE to 255 characters (longer
 # values make the state machine reject/truncate the update), while
 # attributes have no such limit - hence the truncate-state/full-text-
-# attribute split in LkosKitaLastMessageSensor.
+# attribute split in the text sensors below.
 MAX_STATE_LENGTH = 255
 # Cap for the ``full_text`` attribute of the Tagesbericht Text sensor (HA's
 # recorder drops attribute sets above 16 KiB; the bare text stays well below).
@@ -255,11 +252,11 @@ async def async_setup_entry(
     set/unique_ids/device that existed before multi-child support (see
     coordinator.py's _ensure_children docstring). Any further active
     (non-archived) children get an additional per-child sensor set
-    (Essensplan/Tagesbericht/Nachrichten/Anwesenheit - NOT the
+    (Essensplan/Tagesbericht/Verlauf/Anwesenheit - NOT the
     account-level unread_mail sensor, which only ever exists once).
     Every child - legacy and additional - additionally gets the
     dedicated single-entity sensors from _EXTRA_PER_CHILD_ENTITIES
-    ("Letzte Nachricht", "Letztes Tagesjournal-Ereignis"), on that same
+    ("Heute", "Letztes Tagesjournal-Ereignis", ...), on that same
     child's device.
 
     If there is at least one active child, a separate set of
@@ -289,7 +286,7 @@ async def async_setup_entry(
             )
             for description in SENSOR_DESCRIPTIONS
         )
-        # One "Letzte Nachricht" sensor per child, on that child's own
+        # Dedicated per-child sensors, on that child's own
         # device - same per-child pattern as SENSOR_DESCRIPTIONS above,
         # including the legacy/first child (flat unique_id, bare entry_id
         # device).
@@ -343,7 +340,7 @@ class LkosKitaChildEntityBase(CoordinatorEntity[LkosKitaCoordinator], SensorEnti
 
     Both the per-child key-switch sensors (:class:`LkosKitaSensor`) and
     the dedicated per-child "Letzte Nachricht" sensor
-    (:class:`LkosKitaLastMessageSensor`) derive from this, so every
+    (e.g. :class:`LkosKitaCheckinMessageSensor`) derive from this, so every
     per-child entity ends up on the same HA device for that child and
     follows the same legacy-vs-additional-child unique_id scheme. It is
     intentionally a sibling base rather than LkosKitaSensor being
@@ -465,10 +462,10 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
             events = self._child_payload(data, "journal")
             return len(events) if isinstance(events, list) else None
         if key == "daily_messages":
-            messages = self._child_payload(data, "daily_messages")
-            if isinstance(messages, list):
-                return len(messages)
-            return None
+            # 0.47.0 "Verlauf": letzte 5 Tagesmitteilungen als Text.
+            return format_message_history(
+                daily_message_history(self._child_payload(data, "daily_messages"))
+            )
         if key == "unread_mail":
             unread = data.get("unread_mail")
             if isinstance(unread, dict):
@@ -511,11 +508,11 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
             # to its pre-0.13.0 shape.
             attrs.update(_extract_structured(raw))
         if key == "daily_messages":
-            # Per-message structured list, best-effort - see
-            # _extract_messages() docstring. Always a list (possibly
-            # empty), never raises; the state (native_value, the count)
-            # is unaffected either way.
-            attrs["messages"] = _extract_messages(raw)
+            # 0.47.0: nur Datum + Text (keine sender/source-Ids), count = alle.
+            return {
+                "items": daily_message_history(raw),
+                "count": len(raw) if isinstance(raw, list) else 0,
+            }
         if key == "diary_today":
             # Content is HTML: expose it only as cleaned text, not twice.
             attrs.pop("text", None)
@@ -527,73 +524,6 @@ class LkosKitaSensor(LkosKitaChildEntityBase):
         elif isinstance(raw, dict):
             attrs["raw"] = raw
         return attrs
-
-
-class LkosKitaLastMessageSensor(LkosKitaChildEntityBase):
-    """Per-child sensor whose state is the TEXT of the newest daily message.
-
-    Deliberately a separate entity class next to (not instead of) the
-    existing ``daily_messages`` counter sensor: that one keeps its state
-    = number of messages and its ``messages`` list attribute, unchanged.
-    This one reuses the very same coordinator payload
-    (``daily_messages``) - no additional API call - and exposes the
-    newest single message instead.
-
-    Since 0.37.3 the newest message is shown even when it is not from
-    today (live, ``dailymessages`` often holds only older days); the
-    attributes ``message_date`` (ISO date, only if the timestamp parses)
-    and ``is_today`` (compared against ``local_today()``, HA time zone,
-    re-evaluated on every access) tell the two cases apart. The daily
-    reset of 0.15.0 was dropped; ``_filter_messages_for_today`` remains
-    as a pure helper.
-
-    State is the message text, truncated to HA's 255-character state
-    limit; the untruncated text is always available as the ``full_text``
-    attribute, so nothing is ever lost. With no message from today at
-    all (empty list, missing key, malformed payload) the state is ``None`` -> HA shows
-    ``unknown`` - and the attributes are empty.
-    """
-
-    @property
-    def native_value(self) -> Any:
-        message = self._newest_message()
-        if message is None:
-            # No messages -> HA renders this as "unknown" (never "" or
-            # an exception).
-            return None
-        text = message.get("text")
-        if not text:
-            return None
-        return text[:MAX_STATE_LENGTH]
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        message = self._newest_message()
-        if message is None:
-            return {}
-        attrs: dict[str, Any] = {}
-        # Same field names as the existing "messages" attribute entries
-        # for consistency (see _extract_message_entry).
-        for field in ("timestamp", "sender", "source", "read"):
-            if field in message:
-                attrs[field] = message[field]
-        message_day = _message_date(message)
-        if message_day is not None:
-            attrs["message_date"] = message_day.isoformat()
-        attrs["is_today"] = message_day == local_today()
-        text = message.get("text")
-        if text:
-            # Always exposed, not only when truncated: consumers
-            # (templates, notifications) can then use full_text
-            # unconditionally without first checking "truncated".
-            attrs["full_text"] = text
-            attrs["truncated"] = len(text) > MAX_STATE_LENGTH
-        return attrs
-
-    def _newest_message(self) -> dict[str, Any] | None:
-        data = self.coordinator.data or {}
-        raw = self._child_payload(data, "daily_messages")
-        return _pick_newest_message(_extract_messages(raw))
 
 
 class LkosKitaCheckinMessageSensor(LkosKitaChildEntityBase):
@@ -1028,7 +958,6 @@ class LkosKitaPickupPreviewSensor(LkosKitaChildEntityBase):
 # class) - created for EVERY active child alongside SENSOR_DESCRIPTIONS,
 # on that child's own device.
 _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEntityDescription], ...] = (
-    (LkosKitaLastMessageSensor, LAST_MESSAGE_DESCRIPTION),
     (LkosKitaCheckinMessageSensor, CHECKIN_MESSAGE_DESCRIPTION),
     (LkosKitaLastJournalEventSensor, LAST_JOURNAL_EVENT_DESCRIPTION),
     (LkosKitaMealplanTextSensor, MEALPLAN_TEXT_DESCRIPTION),
@@ -1251,7 +1180,7 @@ def _pick_diary_full_text(payload: Any, include_title: bool = True) -> str | Non
 def _truncate_for_state(text: str | None) -> tuple[str | None, bool]:
     """Apply HA's 255-char state limit; report whether it truncated.
 
-    Same convention as LkosKitaLastMessageSensor (see MAX_STATE_LENGTH
+    Same convention as LkosKitaCheckinMessageSensor (see MAX_STATE_LENGTH
     comment above): returns ``(None, False)`` for ``None`` input, and
     otherwise ``(text[:255], True-if-longer-than-255)``.
     """
@@ -1431,97 +1360,6 @@ def _extract_structured(payload: Any) -> dict[str, Any]:
         return {}
 
 
-# Field-name candidates for a single daily_messages entry, reconstructed
-# from the decompiled APK model class dk.assemble.bnet.models.DailyMessage
-# (docs/recon/lkos-kita-api-recon-decompiled.md, confirmed via jadx-
-# decompiled DailyMessage.java/DailyMessageFragment.java - the endpoint
-# returns a plain JSON array of these, GET /users/{childId}/dailymessages
-# -> DailyMessage[]): Date (java.util.Date, serializes as an ISO-ish
-# string), Message (String, the text), UserId (int - the SENDER's user
-# id; note getId() on the model returns UserId, not a message id),
-# InstitutionId (int). There is NO explicit read/unread field on this
-# model (checked deliberately - DailyMessageFragment filters only on an
-# empty Message and a date cutoff, never on a read flag), so
-# "read"/"gelesen" is only ever populated here if an unexpected/future
-# API response actually includes one of the candidate field names below;
-# normally it will simply be absent from each message dict. This has
-# never been verified against a live dailymessages response with actual
-# entries (state=11 observed live, but the list itself was not inspected
-# yet) - stays defensive like _extract_structured() above: never raises,
-# unknown/missing fields are just omitted.
-_MESSAGE_TEXT_FIELDS = ("Message", "Text", "Content", "message", "text", "content")
-_MESSAGE_DATE_FIELDS = ("Date", "Timestamp", "date", "timestamp")
-_MESSAGE_SENDER_FIELDS = ("UserId", "SenderId", "AuthorId", "userId", "senderId", "authorId")
-_MESSAGE_SOURCE_FIELDS = ("InstitutionId", "Source", "institutionId", "source")
-_MESSAGE_READ_FIELDS = ("IsRead", "Read", "isRead", "read", "Gelesen", "gelesen")
-
-
-def _extract_message_entry(entry: Any) -> dict[str, Any] | None:
-    """Normalize a single daily_messages list entry, defensively.
-
-    Returns None for anything that isn't a dict or that yields no usable
-    field at all (e.g. an empty dict), so callers can filter those out.
-    """
-    if not isinstance(entry, dict):
-        return None
-
-    result: dict[str, Any] = {}
-
-    text = _first_str(entry, _MESSAGE_TEXT_FIELDS)
-    if text:
-        result["text"] = text
-
-    timestamp = _first_str(entry, _MESSAGE_DATE_FIELDS)
-    if timestamp:
-        result["timestamp"] = timestamp
-
-    sender = _first_str(entry, _MESSAGE_SENDER_FIELDS)
-    if sender:
-        result["sender"] = sender
-
-    source = _first_str(entry, _MESSAGE_SOURCE_FIELDS)
-    if source:
-        result["source"] = source
-
-    # Checked explicitly (not via _first_str) because a boolean False is
-    # a meaningful "unread" value and must not be treated as falsy/absent.
-    for field in _MESSAGE_READ_FIELDS:
-        try:
-            if field in entry and entry[field] is not None:
-                result["read"] = bool(entry[field])
-                break
-        except TypeError:
-            break
-
-    return result or None
-
-
-def _extract_messages(raw: Any) -> list[dict[str, Any]]:
-    """Best-effort structured list of individual daily_messages entries.
-
-    The dailymessages endpoint returns a plain JSON array of DailyMessage
-    objects (see field-candidate comment above) - this normalizes each
-    entry to {text, timestamp, sender, source, read} (only the keys that
-    were actually found), skipping anything that isn't a dict or yields
-    no usable field. Never raises: an unexpected payload shape (not a
-    list, or a list of non-dicts) just yields an empty list, exactly like
-    an empty/absent message list - the sensor's state (the count from
-    native_value) is entirely unaffected either way.
-    """
-    if not isinstance(raw, list):
-        return []
-    messages: list[dict[str, Any]] = []
-    for entry in raw:
-        try:
-            normalized = _extract_message_entry(entry)
-        except Exception:  # pragma: no cover - defensive catch-all, never crash
-            _LOGGER.debug("Could not extract a daily_messages entry", exc_info=True)
-            normalized = None
-        if normalized:
-            messages.append(normalized)
-    return messages
-
-
 def _parse_timestamp(value: Any) -> datetime | None:
     """Best-effort parse of a message/journal timestamp string.
 
@@ -1533,7 +1371,7 @@ def _parse_timestamp(value: Any) -> datetime | None:
     callers must treat None as "no usable timestamp", never as an error.
 
     Naive and timezone-aware values are never compared against each
-    other (see _pick_newest_message): any tz-aware result is normalized
+    other (see _pick_newest_journal_event): any tz-aware result is normalized
     to naive UTC so a mixed list stays sortable.
     """
     if not isinstance(value, str) or not value:
@@ -1555,70 +1393,6 @@ def _parse_timestamp(value: Any) -> datetime | None:
     if parsed.tzinfo is not None:
         parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
     return parsed
-
-
-def _message_date(message: dict[str, Any]) -> date | None:
-    """Calendar date (no time) of a message's parsed ``timestamp``.
-
-    Returns ``None`` when the timestamp is missing/unparseable - used
-    by :func:`_filter_messages_for_today` to decide whether a message
-    can be confirmed as "today's" at all (see that docstring).
-    """
-    parsed = _parse_timestamp(message.get("timestamp"))
-    return parsed.date() if parsed is not None else None
-
-
-def _filter_messages_for_today(
-    messages: list[dict[str, Any]], today: date | None = None
-) -> list[dict[str, Any]]:
-    """Keep only messages whose timestamp falls on ``today``.
-
-    Used by :class:`LkosKitaLastMessageSensor` (0.15.0) so the "Letzte
-    Nachricht" sensor resets daily: an older message (e.g. from
-    yesterday) must never keep showing as the newest one once a new
-    day has started. ``today`` defaults to ``local_today()`` (HA time zone) and is
-    overridable for deterministic tests, matching the convention used
-    by ``_pick_todays_meal()``.
-
-    A message with no parseable timestamp is dropped - there is no way
-    to confirm it is from today, so (unlike ``_pick_newest_message()``'s
-    own undated-fallback-to-first-entry behavior, which this function
-    runs BEFORE) it must not be guessed to be current.
-    """
-    reference = today or local_today()
-    return [message for message in messages if _message_date(message) == reference]
-
-
-def _pick_newest_message(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """Return the chronologically newest entry of an extracted message list.
-
-    The API's own ordering of GET /users/{childId}/dailymessages is NOT
-    verified (the existing counter sensor applies no sorting at all and
-    just exposes the list as returned), so this never relies on list
-    position when a timestamp is available: it picks the entry with the
-    greatest parseable ``timestamp``. Ties keep the LAST of the tied
-    entries, matching "later in the returned list = later message" for
-    same-timestamp items.
-
-    If NO entry has a parseable timestamp, it falls back to the first
-    list entry - an explicit, documented choice for an unverifiable
-    order, so the sensor still shows a message instead of going unknown.
-    Returns None only for an empty list.
-    """
-    if not messages:
-        return None
-    best: dict[str, Any] | None = None
-    best_ts: datetime | None = None
-    for message in messages:
-        parsed = _parse_timestamp(message.get("timestamp"))
-        if parsed is None:
-            continue
-        if best_ts is None or parsed >= best_ts:
-            best_ts = parsed
-            best = message
-    if best is not None:
-        return best
-    return messages[0]
 
 
 # --- Tagesjournal: newest-event selection + short text summary ---------

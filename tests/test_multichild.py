@@ -343,6 +343,8 @@ class TestSensorSetupEntry:
         for e in per_child:
             if e.entity_description.key == "daily_journal":  # Gruppe Tagesbericht (0.45.0)
                 assert e._attr_device_info["identifiers"] == {("lkos_kita", "99_tagesbericht")}
+            elif e.entity_description.key == "daily_messages":  # Gruppe Tagesmitteilung (0.47.0)
+                assert e._attr_device_info["identifiers"] == {("lkos_kita", "99_checkin_nachricht")}
             else:
                 assert e._attr_device_info["identifiers"] == {("lkos_kita", "entryA")}
 
@@ -360,7 +362,7 @@ class TestSensorSetupEntry:
         await sensor_mod.async_setup_entry(None, entry, collected.extend)
         for e in collected:
             if isinstance(e, sensor_mod.LkosKitaSensor):
-                assert e._attr_device_info["name"] in ("Max", "Max Tagesbericht")
+                assert e._attr_device_info["name"] in ("Max", "Max Tagesbericht", "Max Tagesmitteilung")
 
     @pytest.mark.asyncio
     async def test_legacy_device_name_falls_back_to_username_if_no_child_name(self):
@@ -378,6 +380,7 @@ class TestSensorSetupEntry:
                 assert e._attr_device_info["name"] in (
                     "parent@example.com",
                     "parent@example.com Tagesbericht",
+                    "parent@example.com Tagesmitteilung",
                 )
 
     @pytest.mark.asyncio
@@ -410,11 +413,10 @@ class TestSensorSetupEntry:
         }
         for e in per_child:
             if e._child is not None:
-                expected = (
-                    {("lkos_kita", "100_tagesbericht")}
-                    if e.entity_description.key == "daily_journal"
-                    else {("lkos_kita", "entryA_100")}
-                )
+                expected = {
+                    "daily_journal": {("lkos_kita", "100_tagesbericht")},
+                    "daily_messages": {("lkos_kita", "100_checkin_nachricht")},
+                }.get(e.entity_description.key, {("lkos_kita", "entryA_100")})
                 assert e._attr_device_info["identifiers"] == expected
 
     @pytest.mark.asyncio
@@ -433,9 +435,9 @@ class TestSensorSetupEntry:
             if not isinstance(e, sensor_mod.LkosKitaSensor):
                 continue
             if e._child is not None:
-                assert e._attr_device_info["name"] in ("Mia", "Mia Tagesbericht")
+                assert e._attr_device_info["name"] in ("Mia", "Mia Tagesbericht", "Mia Tagesmitteilung")
             else:
-                assert e._attr_device_info["name"] in ("Max", "Max Tagesbericht")
+                assert e._attr_device_info["name"] in ("Max", "Max Tagesbericht", "Max Tagesmitteilung")
 
     @pytest.mark.asyncio
     async def test_one_active_one_archived_only_legacy_entities(self):
@@ -481,7 +483,7 @@ class TestSensorSetupEntry:
         entity = sensor_mod.LkosKitaSensor(
             coordinator, description, "user@example.com", "entryA", child=_child(100, "Mia")
         )
-        assert entity.native_value == 2
+        assert entity.extra_state_attributes["count"] == 2  # 0.47.0: Anzahl im Attribut
 
         attendance_desc = sensor_mod.SensorEntityDescription(key="attendance_status", name="x")
         attendance_entity = sensor_mod.LkosKitaSensor(
@@ -493,7 +495,7 @@ class TestSensorSetupEntry:
         legacy_entity = sensor_mod.LkosKitaSensor(
             coordinator, description, "user@example.com", "entryA"
         )
-        assert legacy_entity.native_value == 1
+        assert legacy_entity.extra_state_attributes["count"] == 1
 
     def test_mealplan_diary_identical_across_children(self):
         """mealplan/diary are account-wide - same value for every child."""

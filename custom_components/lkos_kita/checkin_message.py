@@ -41,6 +41,58 @@ def todays_checkin_message(raw: Any, today: date | None = None) -> dict[str, Any
     return {"text": best[1], "date": best[0].date()}
 
 
+HISTORY_LIMIT = 5
+_HISTORY_SEPARATOR = " · "
+_STATE_MAX = 255
+
+
+def daily_message_history(raw: Any, limit: int = HISTORY_LIMIT) -> list[dict[str, Any]]:
+    """Newest ``limit`` daily messages as ``{"date": "YYYY-MM-DD" | None, "text"}``.
+
+    Sorted newest first by the local day (HA time zone); entries without a
+    parseable date follow in list order, entries without text are skipped.
+    Only date and text are kept (no sender/institution ids). Never raises.
+    """
+    if not isinstance(raw, list):
+        return []
+    dated: list[tuple[datetime, str]] = []
+    undated: list[str] = []
+    for entry in raw:
+        message = text(get_ci(entry, "Message"))
+        if message is None:
+            continue
+        parsed = parse_dt(get_ci(entry, "Date"))
+        if parsed is None:
+            undated.append(message)
+        else:
+            dated.append((parsed.astimezone(dt_util.DEFAULT_TIME_ZONE), message))
+    dated.sort(key=lambda item: item[0], reverse=True)
+    items = [{"date": when.date().isoformat(), "text": msg} for when, msg in dated]
+    items += [{"date": None, "text": msg} for msg in undated]
+    return items[:limit]
+
+
+def format_message_history(items: list[dict[str, Any]], max_length: int = _STATE_MAX) -> str:
+    """``"TT.MM. Text · TT.MM. Text"``; line breaks -> spaces; ``keine`` if empty.
+
+    Longer than ``max_length`` -> cut to ``max_length - 1`` plus ``…``.
+    """
+    parts = []
+    for item in items:
+        flat = " ".join(str(item.get("text") or "").split())
+        day = item.get("date")
+        if day:
+            _year, month, dom = str(day).split("-")
+            flat = f"{dom}.{month}. {flat}"
+        parts.append(flat)
+    out = _HISTORY_SEPARATOR.join(p for p in parts if p)
+    if not out:
+        return "keine"
+    if len(out) > max_length:
+        out = out[: max_length - 1] + "…"
+    return out
+
+
 def build_checkin_message_payload(message: str, child_id: int, day: date) -> dict[str, Any]:
     """POST body ``{Message, UserId, Date}`` (DailyMessageData, from the APK).
 

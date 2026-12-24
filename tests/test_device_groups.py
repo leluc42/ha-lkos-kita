@@ -67,7 +67,7 @@ async def _collect(children):
 # Alte unique_ids (vor 0.45.0), je Kind (legacy = ohne Kind-Id im Praefix).
 OLD_PER_CHILD_KEYS = {
     "mealplan_today", "diary_today", "daily_journal", "daily_messages", "attendance_status",
-    "last_message", "last_journal_event", "essensplan_text", "tagesbericht_text", "bulletin",
+    "last_journal_event", "essensplan_text", "tagesbericht_text", "bulletin",
     "holidays", "opening_hours", "pickup_persons", "pickup_person_names", "messenger_unread",
     "messenger_last_message", "checkin_message_today", "open_now", "calendar",
     "krankmeldung_typ", "krankmeldung_grund", "krankmeldung_von", "krankmeldung_bis",
@@ -79,6 +79,7 @@ OLD_PER_CHILD_KEYS = {
     "abholung_dry_run_senden", "checkin_message_text",
     "checkin_message_datum", "checkin_message_dry_run_senden",
 }
+# 0.47.0: last_message entfaellt (Registry-Bereinigung beim Setup).
 OLD_LEGACY_ONLY = {"unread_mail"}
 OLD_AGGREGATE = {
     "entryA_aggregate_active_children_count",
@@ -108,22 +109,22 @@ GROUP_KEYS = {
         "krankmeldung_kommentar", "krankmeldung_dry_run_senden",
     },
     "checkin_nachricht": {
-        "checkin_message_today", "checkin_message_text", "checkin_message_datum",
+        "checkin_message_today", "daily_messages", "checkin_message_text", "checkin_message_datum",
         "checkin_message_dry_run_senden",
     },
     "nachrichten": {
-        "messenger_last_message", "messenger_unread", "last_message", "bulletin",
+        "messenger_last_message", "messenger_unread", "bulletin",
     },
     "tagesbericht": {
         "daily_journal", "last_journal_event", "tagesbericht_text", "essensplan_text",
     },
     "kita": {"open_now", "opening_hours", "holidays"},
 }
-UNGROUPED = {"mealplan_today", "diary_today", "daily_messages", "attendance_status", "calendar", "unread_mail"}
+UNGROUPED = {"mealplan_today", "diary_today", "attendance_status", "calendar", "unread_mail"}
 GROUP_NAMES = {
     "abholung": "Abholung",
     "abwesenheit": "Abwesenheit",
-    "checkin_nachricht": "Check-in Nachricht",
+    "checkin_nachricht": "Tagesmitteilung",  # 0.47.0, Identifier unveraendert
     "nachrichten": "Nachrichten",
     "tagesbericht": "Tagesbericht",
     "kita": "Kita",

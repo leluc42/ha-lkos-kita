@@ -131,6 +131,8 @@ CHECKIN_MESSAGE_MAX_LENGTH = 500
 # ``(DOMAIN, f"{kind_id}_{gruppe}")``.
 GROUP_ABHOLUNG = "abholung"
 GROUP_ABWESENHEIT = "abwesenheit"
+# Identifier bleibt "checkin_nachricht" (0.47.0: Anzeigename "Tagesmitteilung"),
+# damit HA das vorhandene Untergeraet umbenennt statt ein neues anzulegen.
 GROUP_CHECKIN_NACHRICHT = "checkin_nachricht"
 GROUP_NACHRICHTEN = "nachrichten"
 GROUP_TAGESBERICHT = "tagesbericht"
@@ -139,7 +141,7 @@ GROUP_KITA = "kita"
 DEVICE_GROUP_NAMES: dict[str, str] = {
     GROUP_ABHOLUNG: "Abholung",
     GROUP_ABWESENHEIT: "Abwesenheit",
-    GROUP_CHECKIN_NACHRICHT: "Check-in Nachricht",
+    GROUP_CHECKIN_NACHRICHT: "Tagesmitteilung",
     GROUP_NACHRICHTEN: "Nachrichten",
     GROUP_TAGESBERICHT: "Tagesbericht",
     GROUP_KITA: "Kita",
@@ -147,7 +149,7 @@ DEVICE_GROUP_NAMES: dict[str, str] = {
 
 # Entity-Description-Key -> Gruppe. Keys, die hier fehlen (Kalender,
 # Konto-Sensoren, Anwesenheitsstatus, Essensplan/Tagesbericht heute,
-# Tagesmitteilungen, ungelesene Nachrichten), bleiben am Kind-Geraet.
+# ungelesene Nachrichten), bleiben am Kind-Geraet.
 ENTITY_GROUPS: dict[str, str] = {
     # Abholung
     "abholung_datum": GROUP_ABHOLUNG,
@@ -167,15 +169,15 @@ ENTITY_GROUPS: dict[str, str] = {
     "krankmeldung_bis": GROUP_ABWESENHEIT,
     "krankmeldung_kommentar": GROUP_ABWESENHEIT,
     "krankmeldung_dry_run_senden": GROUP_ABWESENHEIT,
-    # Check-in Nachricht
+    # Tagesmitteilung (bis 0.46.x "Check-in Nachricht")
     "checkin_message_today": GROUP_CHECKIN_NACHRICHT,
+    "daily_messages": GROUP_CHECKIN_NACHRICHT,  # 0.47.0: "Verlauf"
     "checkin_message_text": GROUP_CHECKIN_NACHRICHT,
     "checkin_message_datum": GROUP_CHECKIN_NACHRICHT,
     "checkin_message_dry_run_senden": GROUP_CHECKIN_NACHRICHT,
     # Nachrichten
     "messenger_last_message": GROUP_NACHRICHTEN,
     "messenger_unread": GROUP_NACHRICHTEN,
-    "last_message": GROUP_NACHRICHTEN,
     "bulletin": GROUP_NACHRICHTEN,
     "mailbox": GROUP_NACHRICHTEN,
     # Tagesbericht

@@ -166,6 +166,9 @@
       "messenger_last_message": {
         "name": "Messenger latest message"
       },
+      "daily_messages": {
+        "name": "History"
+      },
       "checkin_message_today": {
         "name": "Today"
       },

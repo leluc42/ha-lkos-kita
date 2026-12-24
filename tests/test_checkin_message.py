@@ -198,7 +198,7 @@ class TestHelpers:
         hass, _c, coord = _setup()
         a = date_mod.LkosKitaAbholungDatumDate(hass, "entryA", "user", legacy_child_name="Max")
         assert a._attr_unique_id == "entryA_abholung_datum"
-        assert sensor_mod.LAST_MESSAGE_DESCRIPTION.key == "last_message"
+        assert sensor_mod.CHECKIN_MESSAGE_DESCRIPTION.key == "checkin_message_today"
 
     def test_registered_under_own_kinds_only(self):
         hass, _c, _co = _setup()

@@ -225,10 +225,9 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor | `mealplan_today` | Essensplan heute | – | `LkosKitaSensor` |
 | sensor | `diary_today` | Tagesbericht heute | – | `LkosKitaSensor` |
 | sensor | `daily_journal` | Tagesjournal | – | `LkosKitaSensor` |
-| sensor | `daily_messages` | Tagesmitteilungen | – | `LkosKitaSensor` |
+| sensor | `daily_messages` | Verlauf (Untergerät Tagesmitteilung) | `daily_messages` | `LkosKitaSensor` |
 | sensor | `unread_mail` | Ungelesene Nachrichten | – | `LkosKitaSensor` |
 | sensor | `attendance_status` | Anwesenheitsstatus | `attendance_status` | `LkosKitaSensor` |
-| sensor | `last_message` | Tagesmitteilung zuletzt | – | `LkosKitaLastMessageSensor` |
 | sensor | `last_journal_event` | Letztes Tagesjournal-Ereignis | – | `LkosKitaLastJournalEventSensor` |
 | sensor | `essensplan_text` | Essensplan Text | – | `LkosKitaMealplanTextSensor` |
 | sensor | `tagesbericht_text` | Text | – | `LkosKitaDiaryTextSensor` |
@@ -286,10 +285,9 @@ Kindern gleich.
 | `mealplan_today` | `_summarize(mealplan)`: `None` bei `None`; String → erste 255 Zeichen; Dict → erstes gefülltes Feld aus `Text`, `Description`, `Message`, `text`, `description` (255 Zeichen), sonst `"verfügbar"` bei nicht leerem Dict; Liste → `"N Einträge"` | Ergebnis von `_extract_structured` (`title`, `text`, `date`, `category`, `meals`, `image_url`, `attachments`, `recipients`, soweit gefunden) plus `raw` (das Dict) | kontoweit. Der Platzhalter-Zustand ist beabsichtigt (Rückgängig-Machen einer Änderung in 0.13.0, siehe CHANGELOG); den Text liefert `essensplan_text`. |
 | `diary_today` | wie `mealplan_today`, aus `diary` | wie oben | kontoweit |
 | `daily_journal` | Anzahl der Journal-Events (`len(journal)`) oder `None` | `events`: Liste der normalisierten Events (immer vorhanden, ggf. leer) | Einheit `Ereignisse` |
-| `daily_messages` | Anzahl der Nachrichten oder `None` | `messages`: Liste normalisierter Einträge (`text`, `timestamp`, `sender`, `source`, `read`, nur gefundene Schlüssel); `raw` nur, wenn die Antwort ein Dict ist | |
+| `daily_messages` | Verlauf (0.47.0): letzte 5 als `TT.MM. Text · …`, ≤ 255 Zeichen, sonst `keine` (`checkin_message.format_message_history`) | `items` (letzte 5, `date`/`text`), `count` (Länge der Rohliste, `0` ohne Liste); keine `sender`/`source` | bis 0.46.x: Anzahl und `messages` |
 | `unread_mail` | Dict → `Count` bzw. `count` (Hinweis: bei `Count == 0` ohne Schlüssel `count` ergibt der Ausdruck `None`); Zahl → die Zahl; sonst `None` | `raw` bei Dict-Antwort | Nur auf dem Legacy-Gerät, wird für weitere Kinder nicht angelegt. Einheit `""`. |
 | `attendance_status` | roher `Child.State`-String (z. B. `CheckedIn`) | `raw`: Dict `attendance_detail` (nur wenn Dict, sonst `{}`) | Icon dynamisch: `mdi:account-check` für `CheckedIn`, `checkedin`, `Sleeping`, sonst `mdi:account-off` |
-| `last_message` | Text der neuesten Nachricht (beliebiges Datum), auf 255 Zeichen gekürzt; ohne Nachricht `None` | `timestamp`, `sender`, `source`, `read` (soweit vorhanden), `message_date` (nur bei parsebarem Zeitstempel), `is_today` (Vergleich mit `local_today()`), `full_text`, `truncated` | `daily_messages` und `_filter_messages_for_today` unverändert. |
 | `last_journal_event` | Kurztext des neuesten Events, z. B. `Frühstück - gut`, `Wickeln (Stuhlgang)`; 255 Zeichen | alle nicht-`None`-Felder des Events (`item_type`, `id`, `start`, `end`, `status_type`, `quality`, `info`, `comment`, `time`, `sleep_status`, `unknown_wakeup_time`), `summary`, `truncated` | ohne Event `None` und `{}` |
 | `essensplan_text` | Essenstext von heute, 255 Zeichen | `full_text`, `truncated` | Wochentagsfeld `{Montag…}{Lunch\|Breakfast\|Dinner\|Afternoon}`, Reihenfolge Lunch, Breakfast, Dinner, Afternoon; Wochentag aus `local_today()` (HA-Zeitzone). Ohne Text `None` und `{}`. |
 | `tagesbericht_text` | `Title` des Diary-Items, sonst erstes Textfeld (`Content`, `Text`, `Teaser`, `Description`, `Message` bzw. klein geschrieben) | `full_text`, `truncated` | ohne Text `None` und `{}` |
@@ -360,7 +358,7 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | fehlendes `EndDate` oder `EndDate <= StartDate` | Ende = Start + 1 Stunde | `item_to_calendar_event` |
 | „heute“ in Logikmodulen | `common.local_today()` = `dt_util.now().date()` (HA-Zeitzone) | `holidays`, `openinghours` |
 | „heute“ in Helfer-Defaults und Abholungs-Service | `dt_util.now().date()` | `date._default_value`, `services._today` |
-| „heute“ in Coordinator, Essensplan, Nachrichten-Filter, Krankmeldungs-Validierung | `dt_util.now().date()` bzw. `common.local_today()` (HA-Zeitzone, unabhängig von der Container-Zeitzone) | `coordinator._async_update_data`, `sensor._pick_todays_meal`, `sensor._filter_messages_for_today`, `services._async_perform_krankmeldung_dry_run` |
+| „heute“ in Coordinator, Essensplan, Nachrichten-Filter, Krankmeldungs-Validierung | `dt_util.now().date()` bzw. `common.local_today()` (HA-Zeitzone, unabhängig von der Container-Zeitzone) | `coordinator._async_update_data`, `sensor._pick_todays_meal`, `checkin_message.todays_checkin_message`, `services._async_perform_krankmeldung_dry_run` |
 | Nachrichten-/Journal-Zeitstempel | `sensor._parse_timestamp` normalisiert tz-behaftete Werte auf naives UTC und liest naive Werte unverändert; nur für Vergleich und Tagesfilter | `sensor` |
 | `TimeOfStatus` | nur Uhrzeit, nur innerhalb eines Tages vergleichbar | `sensor._parse_time_of_day` |
 | Öffnungszeiten | nur der `HH:MM`-Teil zählt, keine Zeitzone | `openinghours._hhmm` |

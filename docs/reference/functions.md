@@ -352,6 +352,13 @@ Entfernt beim Setup je Kind nur die Registry-Einträge
 idempotent, mit INFO-Log je Eintrag; gibt die entfernten entity_ids zurück.
 Ohne aufgelöste Kinder passiert nichts.
 
+### `async_remove_last_message_sensors(hass, entry) -> list[str]` (seit 0.47.0)
+
+Entfernt beim Setup je Kind nur den Registry-Eintrag
+`("sensor", "lkos_kita", "<geraet>_last_message")` (Sensor „Tagesmitteilung
+zuletzt“, entfallen), idempotent, INFO-Log je Eintrag; gibt die entfernten
+entity_ids zurück. Ohne aufgelöste Kinder passiert nichts.
+
 ### `async_fix_doubled_entity_ids(hass, entry) -> list[tuple[str, str]]` (seit 0.46.4)
 
 Korrigiert beim Setup (nach `async_ensure_devices`, vor den Plattformen)
@@ -522,6 +529,13 @@ case-insensitiv und mit mehreren Kandidaten gelesen.
   Tagesmitteilung mit Datum = heute (HA-Zeit); Schlüssel case-insensitiv
   (`common.get_ci`); `None` bei Nicht-Liste, ohne Text/Datum. Aufrufer:
   `LkosKitaCheckinMessageSensor`.
+- `daily_message_history(raw, limit=5) -> list[{"date", "text"}]` (0.47.0):
+  die neuesten `limit` Tagesmitteilungen, nach lokalem Tag (HA-Zeit) absteigend,
+  ohne parsebares Datum dahinter (`date` = `None`), ohne Text übersprungen; nur
+  Datum und Text (keine Ids). Aufrufer: `LkosKitaSensor` (`daily_messages`).
+- `format_message_history(items, max_length=255) -> str` (0.47.0):
+  `TT.MM. Text · TT.MM. Text`, Leerraum/Zeilenumbrüche → ein Leerzeichen, länger
+  als `max_length` → `max_length - 1` Zeichen plus `…`; leer → `keine`.
 - `build_checkin_message_payload(message, child_id, day) -> dict`: Body
   `{Message, UserId, Date}` mit `Date` = `yyyy-MM-ddT00:00:00` (lokaler Tag, ohne Zone; aus dem App-Code, nicht live bestätigt). Aufrufer:
   `services._async_perform_checkin_message_dry_run`.
@@ -572,7 +586,7 @@ Schlüsselgesteuert über `entity_description.key`.
   `_PRESENT_STATES`, sonst `mdi:account-off`), sonst das Icon der Beschreibung.
 - `native_value` (Property): Zustand je Key (Tabelle in variables.md).
 - `extra_state_attributes` (Property): Attribute je Key (`raw`, `events`,
-  `messages`, strukturierte Felder).
+  `items`/`count` für `daily_messages`, strukturierte Felder).
 
 ### Weitere Per-Kind-Klassen
 
@@ -581,7 +595,6 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 
 | Klasse | Private Methoden | Datenquelle |
 |---|---|---|
-| `LkosKitaLastMessageSensor` | `_newest_message()` | `daily_messages`, gefiltert auf heute (`_filter_messages_for_today`), neueste (`_pick_newest_message`) |
 | `LkosKitaLastJournalEventSensor` | `_newest_event()` | `journal`, `_pick_newest_journal_event`, Text via `_summarize_journal_event` |
 | `LkosKitaMealplanTextSensor` | – | `_pick_todays_meal(data["mealplan"])` |
 | `LkosKitaDiaryTextSensor` | – | Zustand `_pick_diary_text(data["diary"])` (Titel), `full_text` aus `_pick_diary_full_text` |
@@ -625,12 +638,7 @@ Kontoweite Sensoren auf dem Gerät `{entry_id}_aggregate`
 | `_first_str(payload, fields) -> str \| None` | erster wahrer Wert unter den Kandidatenschlüsseln als `str` |
 | `_extract_media_entry(entry) -> dict` | normalisiert einen Media-/Attachment-Eintrag zu `title`, `image_url`, `file_name` |
 | `_extract_structured(payload) -> dict` | `title`, `text`, `date`, `category`, `meals`, `image_url`, `attachments`, `recipients`; nie Ausnahmen, `{}` bei Unerwartetem |
-| `_extract_message_entry(entry) -> dict \| None` | eine Tagesmitteilung zu `text`, `timestamp`, `sender`, `source`, `read`; `None` ohne verwertbares Feld. Ein `False`-Lesestatus bleibt erhalten |
-| `_extract_messages(raw) -> list[dict]` | Liste normalisierter Mitteilungen; Nicht-Liste → `[]` |
 | `_parse_timestamp(value) -> datetime \| None` | ISO-Parsing mit Fallbacks (`%Y-%m-%dT%H:%M:%S`, `%Y-%m-%d %H:%M:%S`, `%Y-%m-%d`, `%d.%m.%Y %H:%M`, `%d.%m.%Y`); tz-behaftete Werte werden zu naivem UTC |
-| `_message_date(message) -> date \| None` | Datum des Zeitstempels |
-| `_filter_messages_for_today(messages, today=None)` | nur Nachrichten, deren Datum `today` (Standard `common.local_today()`, HA-Zeitzone) ist |
-| `_pick_newest_message(messages)` | größter Zeitstempel (bei Gleichstand der spätere Eintrag), ohne Zeitstempel der erste Eintrag, leer → `None` |
 | `_parse_time_of_day(value) -> (h, m, s) \| None` | `HH:MM[:SS]` |
 | `_pick_newest_journal_event(events)` | nach `start`, sonst `time`, sonst letzter Eintrag |
 | `_summarize_journal_event(event) -> str \| None` | Kurztext, z. B. `Frühstück - gut`, `Wickeln (Stuhlgang)`; unbekannte Werte werden unverändert angezeigt |
