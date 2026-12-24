@@ -2,6 +2,10 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.46.5] - 2026-12-24
+### Geändert
+- Echte Namen aus Dokumentation und Fixtures entfernt.
+
 ## [0.46.4] - 2026-12-24
 ### Fixed
 - **Kindname nicht mehr doppelt:** Die sechs Untergeräte (Child Devices)
@@ -1185,7 +1189,7 @@ Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **Absence/DayOff-Kalendertermine**: `ItemType: "Absence"` wird jetzt
   als echter Kalendertermin behandelt (`calendar.py::EVENT_ITEM_TYPES`),
-  z.B. ein gemeldeter Abwesenheitstag ("Moritz hat frei"). Vorher wurden
+  z.B. ein gemeldeter Abwesenheitstag ("Max hat frei"). Vorher wurden
   Absence-Eintraege bewusst nicht angezeigt - das Feld `AbsenceType`
   (z.B. `"DayOff"`) war in realen Live-Daten bereits bekannt
   (`tests/fixtures/real_calendar_sample_2026-12-09.json`), wurde aber
@@ -1582,9 +1586,9 @@ Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 ## [0.5.2] - 2026-12-09
 ### Changed
 - **Device-Name zeigt nur noch den Kind-Namen, keinen Benutzernamen mehr.**
-  Bisher: `"LKOS Kita (leluc)"` (Legacy-Kind) bzw.
-  `"LKOS Kita (leluc - Moritz Winter)"` (Zusatz-Kind). Jetzt: einfach
-  `"Moritz Winter"` fürs Zusatz-Kind; das Legacy-Device zeigt den
+  Bisher: `"LKOS Kita (nutzer)"` (Legacy-Kind) bzw.
+  `"LKOS Kita (nutzer - Max Muster)"` (Zusatz-Kind). Jetzt: einfach
+  `"Max Muster"` fürs Zusatz-Kind; das Legacy-Device zeigt den
   Benutzernamen als Name (es gibt dafür keinen Kind-Namen - der Account
   selbst identifiziert das Device), aber ohne das `"LKOS Kita (...)"`-
   Wrapper. Betrifft nur den **Anzeigenamen** in `sensor.py`/`calendar.py`s
@@ -1600,11 +1604,11 @@ Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
   prüfte `Institution.Name`/`Institution.name`, die echte API liefert den
   Archiv-Status aber (zusätzlich zum ggf. gar nicht gesetzten `IsArchived`) im Feld
   `Institution.InstitutionName`. Live beobachtet: ein Account mit 2 `Children[]`-
-  Einträgen für **dasselbe Kind** ("Moritz Winter") - ein aktiver
+  Einträgen für **dasselbe Kind** ("Max Muster") - ein aktiver
   (`InstitutionName: "Kath. Kita St. Dionysius"`, `State: "CheckedIn"`) und ein
   alter mit `IsArchived: false` aber `Institution.InstitutionName: "Archive"`. Der
   alte Eintrag galt dadurch fälschlich als aktiv und erzeugte ein verwirrendes
-  zweites Entity-/Device-Set ("LKOS Kita (leluc - Moritz Winter)") für dasselbe
+  zweites Entity-/Device-Set ("LKOS Kita (nutzer - Max Muster)") für dasselbe
   Kind. `is_child_archived()` prüft jetzt `InstitutionName` (case-insensitive,
   `Name`/`name` bleiben als Fallback erhalten) UND weiterhin unabhängig
   `IsArchived` - beides allein ist bereits ein Ausschlussgrund.

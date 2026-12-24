@@ -163,7 +163,7 @@ class TestItemToCalendarEventRecognizedTypes:
             "AbsenceType": "DayOff",
             "StartDate": "2026-12-14T00:00:00",
             "EndDate": "2026-12-14T23:59:59",
-            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+            "Recipients": [{"Id": 982956, "Name": "Max Muster"}],
         }
         event = calendar_mod.item_to_calendar_event(item)
         assert event is not None
@@ -189,7 +189,7 @@ class TestItemToCalendarEventRecognizedTypes:
             "Comment": "Starkes Fieber, bitte Rückruf",
             "StartDate": "2026-12-16T00:00:00",
             "EndDate": "2026-12-17T00:00:00",
-            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+            "Recipients": [{"Id": 982956, "Name": "Max Muster"}],
         }
         event = calendar_mod.item_to_calendar_event(item)
         assert event is not None
@@ -224,7 +224,7 @@ class TestItemToCalendarEventRecognizedTypes:
             "AdditionalInformation": "Winterferien",
             "StartDate": "2027-01-03T00:00:00",
             "EndDate": None,
-            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+            "Recipients": [{"Id": 982956, "Name": "Max Muster"}],
         }
         event = calendar_mod.item_to_calendar_event(item)
         assert event is not None
@@ -460,7 +460,7 @@ class TestLkosKitaCalendarAsyncGetEvents:
                                 "StartDate": "2026-12-14T00:00:00",
                                 "EndDate": "2026-12-14T23:59:59",
                                 "Recipients": [
-                                    {"Id": 982956, "Name": "Moritz Winter"}
+                                    {"Id": 982956, "Name": "Max Muster"}
                                 ],
                             }
                         ],
@@ -491,7 +491,7 @@ class TestLkosKitaCalendarAsyncGetEvents:
         # Legacy entity with a resolved child name - exercises the
         # Recipients filter path (not just the child_name=None bypass).
         entity = calendar_mod.LkosKitaCalendar(
-            coordinator, "user@example.com", "entry1", legacy_child_name="Moritz Winter"
+            coordinator, "user@example.com", "entry1", legacy_child_name="Max Muster"
         )
         events = await entity.async_get_events(
             coordinator.hass, datetime(2026, 12, 14), datetime(2027, 1, 13)

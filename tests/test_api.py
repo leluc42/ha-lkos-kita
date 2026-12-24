@@ -610,7 +610,7 @@ def test_flatten_calendar_items_week_nested_day_wrapper_shape():
                             "AbsenceType": "DayOff",
                             "StartDate": "2026-12-14T00:00:00",
                             "EndDate": "2026-12-14T23:59:59",
-                            "Recipients": [{"Id": 982956, "Name": "Moritz Winter"}],
+                            "Recipients": [{"Id": 982956, "Name": "Max Muster"}],
                             "ItemType": "Absence",
                         }
                     ],

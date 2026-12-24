@@ -732,7 +732,7 @@ class LkosKitaApiClient:
         """Return True if a /users/me Children[] entry must be excluded.
 
         Live-observed shape (2 Children on one account for the SAME
-        child, e.g. "Moritz Winter"): one active entry with
+        child, e.g. "Max Muster"): one active entry with
         ``State: "CheckedIn"`` and a real ``Institution`` (e.g. "Kath.
         Kita St. Dionysius"), and one stale/legacy entry for the exact
         same child whose ``IsArchived`` is ``False`` but whose

@@ -53,7 +53,7 @@ ONE_ACTIVE_ONE_ARCHIVED_ME = {
 
 ZERO_CHILDREN_ME = {"id": 42, "Children": []}
 
-# Live-observed real-world duplicate: the SAME child ("Moritz Winter")
+# Live-observed real-world duplicate: the SAME child ("Max Muster")
 # appears twice in Children[] - once active (CheckedIn, real Institution),
 # once stale with IsArchived == False but Institution.InstitutionName ==
 # "Archive" (the archive status lives ONLY in the institution name here,
@@ -66,14 +66,14 @@ DUPLICATE_CHILD_SAME_NAME_ME = {
     "Children": [
         {
             "Id": 982957,
-            "Name": "Moritz Winter",
+            "Name": "Max Muster",
             "State": "CheckedOut",
             "IsArchived": False,
             "Institution": {"InstitutionName": "Archive"},
         },
         {
             "Id": 982956,
-            "Name": "Moritz Winter",
+            "Name": "Max Muster",
             "State": "CheckedIn",
             "InstitutionId": 5,
             "Institution": {"InstitutionName": "Kath. Kita St. Dionysius"},
@@ -144,7 +144,7 @@ class TestExtractActiveChildren:
         active = LkosKitaApiClient.extract_active_children(DUPLICATE_CHILD_SAME_NAME_ME)
         assert len(active) == 1
         assert active[0]["Id"] == 982956
-        assert active[0]["Name"] == "Moritz Winter"
+        assert active[0]["Name"] == "Max Muster"
 
 
 # ---------------------------------------------------------------------
