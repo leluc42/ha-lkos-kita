@@ -1,6 +1,7 @@
 """Load custom_components.lkos_kita modules for testing with minimal HA mocks.
 """
 import dataclasses
+import enum
 import importlib.util
 import sys
 import types
@@ -407,27 +408,43 @@ ha_entity_registry = types.ModuleType("homeassistant.helpers.entity_registry")
 class FakeRegistryEntry:
     """Minimal stand-in for entity_registry.RegistryEntry."""
 
-    def __init__(self, entity_id, platform, unique_id, config_entry_id):
+    def __init__(self, entity_id, platform, unique_id, config_entry_id, disabled_by=None):
         self.entity_id = entity_id
         self.domain = entity_id.split(".", 1)[0]
         self.platform = platform
         self.unique_id = unique_id
         self.config_entry_id = config_entry_id
+        self.disabled_by = disabled_by
+
+
+class RegistryEntryDisabler(str, enum.Enum):
+    """Stand-in for entity_registry.RegistryEntryDisabler (0.49.4)."""
+
+    CONFIG_ENTRY = "config_entry"
+    DEVICE = "device"
+    HASS = "hass"
+    INTEGRATION = "integration"
+    USER = "user"
 
 
 class FakeEntityRegistry:
     def __init__(self):
         self._entries: dict[tuple[str, str, str], str] = {}
         self._config_entry: dict[tuple[str, str, str], str | None] = {}
+        self._disabled_by: dict[tuple[str, str, str], Any] = {}
         self.removed: list[str] = []
         self.renamed: list[tuple[str, str]] = []
+        self.disabled_updates: list[tuple[str, Any]] = []
 
-    def add(self, domain, platform, unique_id, entity_id, config_entry_id=None):
+    def add(self, domain, platform, unique_id, entity_id, config_entry_id=None, disabled_by=None):
         self._entries[(domain, platform, unique_id)] = entity_id
         self._config_entry[(domain, platform, unique_id)] = config_entry_id
+        self._disabled_by[(domain, platform, unique_id)] = disabled_by
 
     def _entry(self, key):
-        return FakeRegistryEntry(self._entries[key], key[1], key[2], self._config_entry.get(key))
+        return FakeRegistryEntry(
+            self._entries[key], key[1], key[2], self._config_entry.get(key), self._disabled_by.get(key)
+        )
 
     def async_get(self, entity_id):
         for key, value in self._entries.items():
@@ -437,6 +454,11 @@ class FakeEntityRegistry:
 
     def async_update_entity(self, entity_id, *, new_entity_id=None, **kwargs):
         """Wie HA: ValueError, wenn die neue entity_id schon vergeben ist."""
+        if "disabled_by" in kwargs:
+            value = kwargs.pop("disabled_by")
+            key = next(k for k, v in self._entries.items() if v == entity_id)
+            self._disabled_by[key] = value
+            self.disabled_updates.append((entity_id, value))
         if kwargs:
             raise AssertionError(f"unexpected update fields {sorted(kwargs)}")
         if new_entity_id is not None and new_entity_id != entity_id:
@@ -483,6 +505,7 @@ def _er_entries_for_config_entry(registry, config_entry_id):
 
 ha_entity_registry.FakeEntityRegistry = FakeEntityRegistry
 ha_entity_registry.FakeRegistryEntry = FakeRegistryEntry
+ha_entity_registry.RegistryEntryDisabler = RegistryEntryDisabler
 ha_entity_registry.async_entries_for_config_entry = _er_entries_for_config_entry
 ha_entity_registry.async_get = _er_async_get
 sys.modules["homeassistant.helpers.entity_registry"] = ha_entity_registry
@@ -564,8 +587,15 @@ ha_sensor = types.ModuleType("homeassistant.components.sensor")
 
 class SensorEntityDescription:
     def __init__(
-        self, key, name=None, icon=None, native_unit_of_measurement=None, translation_key=None
+        self,
+        key,
+        name=None,
+        icon=None,
+        native_unit_of_measurement=None,
+        translation_key=None,
+        entity_registry_enabled_default=True,
     ):
+        self.entity_registry_enabled_default = entity_registry_enabled_default
         self.translation_key = translation_key
         self.key = key
         self.name = name

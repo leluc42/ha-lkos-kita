@@ -19,6 +19,7 @@ from .const import (
 from .entity import (
     all_group_identifiers,
     async_clear_entry_data,
+    async_disable_care_schedule_default,
     async_ensure_devices,
     async_fix_doubled_entity_ids,
     async_migrate_daily_messages_entity_ids,
@@ -46,6 +47,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LkosKitaConfigEntry) -> 
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
+
+    # 0.49.4: Betreuungsplan einmalig deaktivieren (Merker in entry.data).
+    # Vor add_update_listener: async_update_entry ruft die Update-Listener,
+    # sonst wuerde der Merker einen Reload ausloesen.
+    async_disable_care_schedule_default(hass, entry)
 
     # Re-create the coordinator (picking up the new update_interval) whenever
     # the user saves the options flow (see config_flow.py) - HA calls any

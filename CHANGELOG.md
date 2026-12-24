@@ -2,6 +2,19 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.49.4] - 2026-12-24
+### Geändert
+- Sensor **Betreuungsplan** (`care_schedule`) ist standardmäßig
+  deaktiviert (live liefert die Einrichtung keinen Wochenplan). Bestehende
+  Installationen: einmalig beim Setup `disabled_by=integration`, aber nur
+  wenn der Sensor nicht schon deaktiviert ist; der Merker
+  `care_schedule_default_disabled_v1` in den Eintragsdaten verhindert, dass
+  ein später wieder aktivierter Sensor erneut deaktiviert wird. Je Kind.
+- `GET /users/ID/schedule` wird nur noch abgerufen, wenn der
+  Betreuungsplan-Sensor des Kindes aktiviert ist; sonst kein Request.
+  Nach dem Aktivieren lädt Home Assistant die Integration neu, danach
+  kommen die Daten.
+
 ## [0.49.3] - 2026-12-24
 ### Geändert
 - Verlauf-Sensor (unique_id `…_daily_messages`) einheitlich benannt: Trägt

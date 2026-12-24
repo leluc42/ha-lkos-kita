@@ -44,6 +44,10 @@ CONF_UPDATE_INTERVAL_MINUTES = "update_interval_minutes"
 # Coordinator den Messenger-Verlauf (GetContactBookByChatId) ab; das kann
 # serverseitig als gelesen markieren.
 CONF_MESSENGER_FETCH_SENDER = "messenger_fetch_sender"
+# 0.49.4: Merker in entry.data, dass der Betreuungsplan bestehender
+# Installationen einmalig deaktiviert wurde (nie erneut deaktivieren).
+CONF_CARE_SCHEDULE_DISABLED_MARKER = "care_schedule_default_disabled_v1"
+CARE_SCHEDULE_KEY = "care_schedule"
 DEFAULT_MESSENGER_FETCH_SENDER = False
 MIN_UPDATE_INTERVAL_MINUTES = 5
 MAX_UPDATE_INTERVAL_MINUTES = 240

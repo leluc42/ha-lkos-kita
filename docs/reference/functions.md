@@ -264,6 +264,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_attendance(child_id, institution_id, today)` | ein `attendanceWeeks`-Abruf -> `(Tag von heute, Rohwochen)`; Rohwochen speisen den Ferien-Fallback |
 | `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
+| `_care_schedule_enabled(child_idx, child_id)` / `_maybe_fetch_care_schedule(child_idx, child_id)` | seit 0.49.4: `/schedule` nur, wenn Merker `care_schedule_default_disabled_v1` in `entry.data` gesetzt ist und der Registry-Eintrag `<geraet>_care_schedule` existiert und `disabled_by` None hat; sonst `None` ohne Request (Neuinstallation, deaktiviert, Fehler) |
 | `_fetch_care_schedule(child_id)` | Betreuungsplan je Kind (seit 0.48.0): Cache 6 h (`CARE_SCHEDULE_TTL_SECONDS`), nach Fehlschlag alter Wert und Negativ-Cache 10 min, verdoppelnd bis 6 h; nur beim ersten Erfolg je Kind eine DEBUG-Zeile `CareSchedule structure: …` (`careschedule.describe_care_schedule_structure`, nur Schlüssel und Anzahlen); Ergebnis unter `children[id]["care_schedule"]` |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
 | `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`), je echtem Abruf genau eine Zeile `Messenger threads structure: …` bzw. `Messenger badges structure: …` (seit 0.42.2 auch bei Fehlern: `fetch failed (…)`, über `_log_structure`); Ergebnis `{"threads", "badges", "child_ids", "senders"}` |
@@ -400,6 +401,17 @@ Ziel frei ist; sonst Warnung. Kinder ohne Namen werden übersprungen.
 Idempotent; andere Entities (Gesamt-Sensor, `calendar.*`) bleiben unberührt.
 Neuinstallationen bekommen die Ziel-ID bereits von HA (Kind + Untergerät
 „Tagesmitteilung“ + Name „Verlauf“), deshalb kein `suggested_object_id`.
+
+### `async_disable_care_schedule_default(hass, entry) -> list[str]` (seit 0.49.4)
+
+Läuft in `async_setup_entry` direkt nach dem ersten Refresh und vor
+`add_update_listener` (`async_update_entry` ruft die Update-Listener, sonst
+Reload). Nur ohne Merker `care_schedule_default_disabled_v1` in `entry.data`:
+je Kind bekommt der Registry-Eintrag (`sensor`, `lkos_kita`,
+`<geraet>_care_schedule`) `disabled_by=INTEGRATION`, aber nur bei
+`disabled_by` None; danach wird der Merker gesetzt. Ohne aufgelöste Kinder
+passiert nichts (Merker bleibt offen). Ein später vom Nutzer aktivierter
+Sensor wird nie erneut deaktiviert. Gibt die deaktivierten entity_ids zurück.
 
 ### `add_helper_listener(hass, entry_id, device_identifier, listener)` / `notify_helper_change(...)` / `HelperChangeNotifier` (seit 0.46.2)
 

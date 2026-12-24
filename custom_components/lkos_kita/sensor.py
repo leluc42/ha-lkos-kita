@@ -156,6 +156,8 @@ CARE_SCHEDULE_DESCRIPTION = SensorEntityDescription(
     name="Betreuungsplan",
     icon="mdi:calendar-clock",
     translation_key="care_schedule",
+    # 0.49.4: standardmaessig deaktiviert (Abruf nur, wenn aktiviert).
+    entity_registry_enabled_default=False,
 )
 
 # Per-child Abholpersonen sensor (LkosKitaPickupPersonsSensor): state =

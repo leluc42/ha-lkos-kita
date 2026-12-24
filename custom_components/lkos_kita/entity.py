@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.helpers.device_registry import DeviceInfo, async_get as async_get_device_registry
 from homeassistant.helpers.entity_registry import (
+    RegistryEntryDisabler,
     async_entries_for_config_entry,
     async_get as async_get_entity_registry,
 )
@@ -47,7 +48,12 @@ try:  # Typ der Child-Device-Eintraege (0.49.2, nur fuer die Erkennung)
 except ImportError:
     ChildDeviceEntry = None  # type: ignore[assignment,misc]
 
-from .const import DEVICE_GROUP_NAMES, DOMAIN
+from .const import (
+    CARE_SCHEDULE_KEY,
+    CONF_CARE_SCHEDULE_DISABLED_MARKER,
+    DEVICE_GROUP_NAMES,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -571,3 +577,39 @@ def async_migrate_daily_messages_entity_ids(hass: "HomeAssistant", entry: Any) -
         renamed.append((entity_id, target))
         _LOGGER.info("Entity-ID %s -> %s (Verlauf einheitlich benannt)", entity_id, target)
     return renamed
+
+
+def async_disable_care_schedule_default(hass: "HomeAssistant", entry: Any) -> list[str]:
+    """Betreuungsplan bestehender Installationen einmalig deaktivieren (0.49.4).
+
+    Nur ohne Merker ``care_schedule_default_disabled_v1`` in ``entry.data``
+    und nur Eintraege mit ``disabled_by`` None (per (``sensor``,
+    ``lkos_kita``, unique_id)) bekommen ``disabled_by=INTEGRATION``; danach
+    wird der Merker gesetzt, ein spaeter vom Nutzer wieder aktivierter
+    Sensor wird nie erneut deaktiviert. Ohne aufgeloeste Kinder passiert
+    nichts (Merker bleibt offen). Gibt die deaktivierten entity_ids zurueck.
+    """
+    if entry.data.get(CONF_CARE_SCHEDULE_DISABLED_MARKER):
+        return []
+    children = entry.runtime_data.children if entry.runtime_data else []
+    if not children:
+        return []
+    registry = async_get_entity_registry(hass)
+    disabled: list[str] = []
+    for idx, child in enumerate(children):
+        device_identifier = entry.entry_id if idx == 0 else f"{entry.entry_id}_{child['id']}"
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{device_identifier}_{CARE_SCHEDULE_KEY}"
+        )
+        if entity_id is None:
+            continue
+        reg_entry = registry.async_get(entity_id)
+        if reg_entry is None or reg_entry.disabled_by is not None:
+            continue
+        registry.async_update_entity(entity_id, disabled_by=RegistryEntryDisabler.INTEGRATION)
+        disabled.append(entity_id)
+        _LOGGER.info("Betreuungsplan %s standardmaessig deaktiviert (0.49.4)", entity_id)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_CARE_SCHEDULE_DISABLED_MARKER: True}
+    )
+    return disabled

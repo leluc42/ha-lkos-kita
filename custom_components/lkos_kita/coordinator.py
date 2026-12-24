@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from homeassistant.util import dt as dt_util
@@ -23,6 +24,8 @@ from .messenger import describe_structure as describe_messenger_structure
 from .messenger import extract_latest_sender, latest_thread_ref
 from .checkin import earliest_checkin_time, latest_checkout_time
 from .const import (
+    CARE_SCHEDULE_KEY,
+    CONF_CARE_SCHEDULE_DISABLED_MARKER,
     CONF_MESSENGER_FETCH_SENDER,
     CONF_SESSION_TOKEN,
     DEFAULT_MESSENGER_FETCH_SENDER,
@@ -240,7 +243,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 state_by_id[int(raw_id)] = self.client.extract_child_state(child)
 
         result: dict[str, dict] = {}
-        for child in self._children:
+        for child_idx, child in enumerate(self._children):
             child_id = child["id"]
             daily_messages = await self._fetch_daily_messages(child_id)
             attendance_state = state_by_id.get(child_id)
@@ -273,7 +276,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 holiday_fallback = []
             opening_hours = await self._fetch_opening_hours(child["institution_id"])
             pickup_persons = await self._fetch_pickup_persons()
-            care_schedule = await self._fetch_care_schedule(child_id)
+            care_schedule = await self._maybe_fetch_care_schedule(child_idx, child_id)
             result[str(child_id)] = {
                 "care_schedule": care_schedule,
                 "bulletin": bulletin,
@@ -364,6 +367,38 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.debug("AbsenceList structure: %s", describe_absence_list_structure(raw))
         state.update(until=now + ABSENCE_LIST_TTL_SECONDS, value=raw, fails=0)
         return raw
+
+    def _care_schedule_enabled(self, child_idx: int, child_id: int) -> bool:
+        """Ist der Betreuungsplan-Sensor dieses Kindes aktiviert? (0.49.4)
+
+        Nur mit Merker (Einmal-Deaktivierung gelaufen), vorhandenem
+        Registry-Eintrag und ``disabled_by`` None. Neuinstallation (noch kein
+        Eintrag), fehlender Merker oder jeder Fehler -> False (kein Abruf).
+        """
+        try:
+            entry = getattr(self, "config_entry", None)
+            hass = getattr(self, "hass", None)
+            if entry is None or hass is None:
+                return False
+            if not entry.data.get(CONF_CARE_SCHEDULE_DISABLED_MARKER):
+                return False
+            device = entry.entry_id if child_idx == 0 else f"{entry.entry_id}_{child_id}"
+            registry = async_get_entity_registry(hass)
+            entity_id = registry.async_get_entity_id(
+                "sensor", DOMAIN, f"{device}_{CARE_SCHEDULE_KEY}"
+            )
+            if entity_id is None:
+                return False
+            reg_entry = registry.async_get(entity_id)
+            return reg_entry is not None and reg_entry.disabled_by is None
+        except Exception:  # noqa: BLE001 - im Zweifel kein Abruf
+            return False
+
+    async def _maybe_fetch_care_schedule(self, child_idx: int, child_id: int) -> Any:
+        """GET /schedule nur, wenn der Betreuungsplan des Kindes aktiviert ist (0.49.4)."""
+        if not self._care_schedule_enabled(child_idx, child_id):
+            return None
+        return await self._fetch_care_schedule(child_id)
 
     async def _fetch_care_schedule(self, child_id: int) -> Any:
         """GET /users/{child}/schedule (Betreuungsplan), read-only, fail-open.

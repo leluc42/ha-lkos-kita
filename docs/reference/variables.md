@@ -132,7 +132,7 @@ zusätzlich flach in `data` (`daily_messages`, `attendance_state`,
 | `holiday_fallback` | `list[dict]` | `fallback_periods(calendar_items von heute, vacation_days_from_attendance(attendanceWeeks))`, kein zusätzlicher Abruf; `[]` bei Fehler | je Poll |
 | `holidays` | `{"holiday": ..., "vacation": ...} \| None` | `_fetch_holidays`; jeder Teil einzeln fail-open (`None` bei Fehler) | 3600 s |
 | `opening_hours` | `dict \| None` | `_fetch_opening_hours(institution_id)`; `None` ohne Einrichtungs-Id | 3600 s |
-| `care_schedule` | `dict \| None` | `_fetch_care_schedule(child_id)` (seit 0.48.0), roher `Schedule`; `None` bis zum ersten Erfolg | 21600 s, Negativ-Cache 600 s bis 21600 s |
+| `care_schedule` | `dict \| None` | `_fetch_care_schedule(child_id)` (seit 0.48.0), roher `Schedule`; `None` bis zum ersten Erfolg und (seit 0.49.4) solange der Sensor deaktiviert ist | 21600 s, Negativ-Cache 600 s bis 21600 s |
 | `pickup_persons` | `list \| None` | `_fetch_pickup_persons()`, kontoweit, identisch bei allen Kindern; `None` ohne bekannte Eltern-Id | 3600 s |
 
 Weitere Zustände des Coordinators (keine Teile von `data`):
@@ -148,6 +148,7 @@ als `{"id": int, "institution_id": int \| None, "name": str \| None}`),
 | Messenger (`messenger_threads`, `messenger_badges`) | Poll-Intervall − 5 s (Fallback `MAIL_TTL_SECONDS`) | Cache über `_cached_slow`; nach Fehler 600 s Pause (Negativ-Cache) |
 | `MAIL_TTL_SECONDS` | `900` | Fallback-Gültigkeit der Postfach-Liste, wenn kein Poll-Intervall bekannt ist (sonst Intervall − 5 s) |
 | `ABSENCE_LIST_TTL_SECONDS` / `ABSENCE_LIST_RETRY_MIN_SECONDS` / `ABSENCE_LIST_RETRY_MAX_SECONDS` | `21600` / `600` / `21600` | Cache nach Erfolg (6 h) bzw. Negativ-Cache der `AbsenceList`-Probe (10 min, verdoppelnd, höchstens 6 h) |
+| `CONF_CARE_SCHEDULE_DISABLED_MARKER` / `CARE_SCHEDULE_KEY` | `"care_schedule_default_disabled_v1"` / `"care_schedule"` | seit 0.49.4 (const.py): Merker in `entry.data` für die einmalige Deaktivierung des Betreuungsplans; Key der unique_id |
 | `CARE_SCHEDULE_TTL_SECONDS` / `CARE_SCHEDULE_RETRY_MIN_SECONDS` / `CARE_SCHEDULE_RETRY_MAX_SECONDS` | `21600` / `600` / `21600` | Betreuungsplan (seit 0.48.0): Cache nach Erfolg bzw. Negativ-Cache je Kind (`_care_schedule_state`) |
 | `SLOW_TTL_SECONDS` | `3600` | Gültigkeit von Ferien/Urlaub, Öffnungszeiten, Abholpersonen (Cache-Schlüssel `holidays:{child_id}`, `opening_hours:{institution_id}`, `pickup_persons`) |
 | `SLOW_RETRY_SECONDS` | `600` | nach einem Fehlschlag erneuter Versuch frühestens nach 10 Minuten; bis dahin wird der letzte gute Wert (oder `None`) geliefert |

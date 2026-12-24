@@ -50,7 +50,7 @@ Device Class.
 | Messenger letzte Nachricht | `messenger_last_message` | Text der neuesten Nachricht (≤ 255 Zeichen) | `message_date`, `sender` (Anzeigename), `sender_is_staff`, `unread`, `full_text` (≤ 2000), `threads` (neueste 10: `message` ≤ 200, `date`, `unread`, `sender`, `sender_is_staff`; keine Ids) | `unknown`, `{}` |
 | Ferien und Urlaubszeiten | `holidays` | Anzahl kommender Perioden (Fallback seit 0.39.0 aus `InstitutionHoliday` und `Attendance_Vacation`, wenn die Perioden-Endpunkte leer sind) | `next_title`, `next_from`, `next_to`, `items` | `unknown`, `{}` |
 | Öffnungszeiten | `opening_hours` | Zeit von heute | `week` | `unknown`, `{}` |
-| Betreuungsplan (Gruppe Kita, seit 0.48.0) | `care_schedule` | heutige Betreuungszeit `HH:MM-HH:MM` (`ab …`/`bis …`, nur Wochentag ohne Zeiten), sonst `keine` | `week` (Liste `wochentag`/`beginn`/`ende`), `rotation_weeks` (nur bei mehreren Wochen) | `unknown`, `{}` |
+| Betreuungsplan (Gruppe Kita, seit 0.48.0; seit 0.49.4 standardmäßig deaktiviert, Abruf nur wenn aktiviert) | `care_schedule` | heutige Betreuungszeit `HH:MM-HH:MM` (`ab …`/`bis …`, nur Wochentag ohne Zeiten), sonst `keine` | `week` (Liste `wochentag`/`beginn`/`ende`), `rotation_weeks` (nur bei mehreren Wochen) | `unknown`, `{}` |
 | Geöffnet (binary_sensor) | `open_now` | an/aus, `unknown` ohne Daten | `next_open`, `next_close` (ISO) | `unknown`, `{}` |
 | Abholpersonen | `pickup_persons` | Anzahl | `persons` (nur Namen), `names_text` (kommagetrennt, ≤ 255 Zeichen) | `unknown`, `{}` |
 | Abholpersonen Namen | `pickup_person_names` | Namen kommagetrennt (≤ 255 Zeichen, `…`), ohne Personen `keine` | `names` (Liste, keine Ids) | `keine`, `names: []` |
