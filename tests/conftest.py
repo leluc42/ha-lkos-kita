@@ -539,6 +539,7 @@ _checkin_message = _load("custom_components.lkos_kita.checkin_message", "checkin
 _bulletin = _load("custom_components.lkos_kita.bulletin", "bulletin.py")
 _holidays = _load("custom_components.lkos_kita.holidays", "holidays.py")
 _openinghours = _load("custom_components.lkos_kita.openinghours", "openinghours.py")
+_careschedule = _load("custom_components.lkos_kita.careschedule", "careschedule.py")
 _pickups = _load("custom_components.lkos_kita.pickups", "pickups.py")
 _mails = _load("custom_components.lkos_kita.mails", "mails.py")
 _messenger = _load("custom_components.lkos_kita.messenger", "messenger.py")

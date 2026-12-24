@@ -175,6 +175,9 @@
       },
       "pickup_preview": {
         "name": "Preview"
+      },
+      "care_schedule": {
+        "name": "Care schedule"
       }
     }
   },

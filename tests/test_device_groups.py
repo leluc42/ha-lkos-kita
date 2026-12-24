@@ -68,7 +68,7 @@ async def _collect(children):
 OLD_PER_CHILD_KEYS = {
     "mealplan_today", "diary_today", "daily_journal", "daily_messages", "attendance_status",
     "last_journal_event", "essensplan_text", "tagesbericht_text", "bulletin",
-    "holidays", "opening_hours", "pickup_persons", "pickup_person_names", "messenger_unread",
+    "holidays", "opening_hours", "care_schedule", "pickup_persons", "pickup_person_names", "messenger_unread",
     "messenger_last_message", "checkin_message_today", "open_now", "calendar",
     "krankmeldung_typ", "krankmeldung_grund", "krankmeldung_von", "krankmeldung_bis",
     "krankmeldung_kommentar", "krankmeldung_dry_run_senden", "abholung_person",
@@ -118,7 +118,7 @@ GROUP_KEYS = {
     "tagesbericht": {
         "daily_journal", "last_journal_event", "tagesbericht_text", "essensplan_text",
     },
-    "kita": {"open_now", "opening_hours", "holidays"},
+    "kita": {"open_now", "opening_hours", "holidays", "care_schedule"},
 }
 UNGROUPED = {"mealplan_today", "diary_today", "attendance_status", "calendar", "unread_mail"}
 GROUP_NAMES = {

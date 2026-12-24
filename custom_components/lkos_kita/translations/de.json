@@ -175,6 +175,9 @@
       },
       "pickup_preview": {
         "name": "Vorschau"
+      },
+      "care_schedule": {
+        "name": "Betreuungsplan"
       }
     }
   },

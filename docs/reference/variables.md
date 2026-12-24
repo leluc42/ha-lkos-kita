@@ -130,6 +130,7 @@ zusätzlich flach in `data` (`daily_messages`, `attendance_state`,
 | `holiday_fallback` | `list[dict]` | `fallback_periods(calendar_items von heute, vacation_days_from_attendance(attendanceWeeks))`, kein zusätzlicher Abruf; `[]` bei Fehler | je Poll |
 | `holidays` | `{"holiday": ..., "vacation": ...} \| None` | `_fetch_holidays`; jeder Teil einzeln fail-open (`None` bei Fehler) | 3600 s |
 | `opening_hours` | `dict \| None` | `_fetch_opening_hours(institution_id)`; `None` ohne Einrichtungs-Id | 3600 s |
+| `care_schedule` | `dict \| None` | `_fetch_care_schedule(child_id)` (seit 0.48.0), roher `Schedule`; `None` bis zum ersten Erfolg | 21600 s, Negativ-Cache 600 s bis 21600 s |
 | `pickup_persons` | `list \| None` | `_fetch_pickup_persons()`, kontoweit, identisch bei allen Kindern; `None` ohne bekannte Eltern-Id | 3600 s |
 
 Weitere Zustände des Coordinators (keine Teile von `data`):
@@ -145,6 +146,7 @@ als `{"id": int, "institution_id": int \| None, "name": str \| None}`),
 | Messenger (`messenger_threads`, `messenger_badges`) | Poll-Intervall − 5 s (Fallback `MAIL_TTL_SECONDS`) | Cache über `_cached_slow`; nach Fehler 600 s Pause (Negativ-Cache) |
 | `MAIL_TTL_SECONDS` | `900` | Fallback-Gültigkeit der Postfach-Liste, wenn kein Poll-Intervall bekannt ist (sonst Intervall − 5 s) |
 | `ABSENCE_LIST_TTL_SECONDS` / `ABSENCE_LIST_RETRY_MIN_SECONDS` / `ABSENCE_LIST_RETRY_MAX_SECONDS` | `21600` / `600` / `21600` | Cache nach Erfolg (6 h) bzw. Negativ-Cache der `AbsenceList`-Probe (10 min, verdoppelnd, höchstens 6 h) |
+| `CARE_SCHEDULE_TTL_SECONDS` / `CARE_SCHEDULE_RETRY_MIN_SECONDS` / `CARE_SCHEDULE_RETRY_MAX_SECONDS` | `21600` / `600` / `21600` | Betreuungsplan (seit 0.48.0): Cache nach Erfolg bzw. Negativ-Cache je Kind (`_care_schedule_state`) |
 | `SLOW_TTL_SECONDS` | `3600` | Gültigkeit von Ferien/Urlaub, Öffnungszeiten, Abholpersonen (Cache-Schlüssel `holidays:{child_id}`, `opening_hours:{institution_id}`, `pickup_persons`) |
 | `SLOW_RETRY_SECONDS` | `600` | nach einem Fehlschlag erneuter Versuch frühestens nach 10 Minuten; bis dahin wird der letzte gute Wert (oder `None`) geliefert |
 | `ABSENCE_HISTORY_TTL_SECONDS` | `900` | Gültigkeit der Abwesenheits-Historie (Schlüssel `absence:{child_id}:{type}`) |
@@ -236,6 +238,7 @@ Gerätename und Entity-Name, sie ist im Code nicht festgelegt.
 | sensor | `bulletin` | Bulletin | `bulletin` | `LkosKitaBulletinSensor` |
 | sensor | `holidays` | Ferien und Urlaubszeiten | `holidays` | `LkosKitaHolidaysSensor` |
 | sensor | `opening_hours` | Öffnungszeiten | `opening_hours` | `LkosKitaOpeningHoursSensor` |
+| sensor | `care_schedule` | Betreuungsplan | `care_schedule` | `LkosKitaCareScheduleSensor` |
 | binary_sensor | `open_now` | Geöffnet | `open_now` | `LkosKitaOpenNowBinarySensor` |
 | sensor | `pickup_persons` | Abholpersonen | `pickup_persons` | `LkosKitaPickupPersonsSensor` |
 | sensor | `pickup_preview` (seit 0.46.2) | Vorschau | `pickup_preview` | `LkosKitaPickupPreviewSensor` |
@@ -295,6 +298,7 @@ Kindern gleich.
 | `tagesbericht_text` | `Title` des Diary-Items, sonst erstes Textfeld (`Content`, `Text`, `Teaser`, `Description`, `Message` bzw. klein geschrieben) | `full_text`, `truncated` | ohne Text `None` und `{}` |
 | `bulletin` | Anzahl ungelesener Einträge (`IsRead` ist JSON-`false`); leere Liste → `0`; Abruf-/Formfehler → `None` | `latest_title`, `latest_type`, `latest_published`, `items` (alle abgerufenen, bis zu 10: `type`, `title`, `teaser` max. 200 Zeichen, `published` ISO mit Zeitzone, `read`) | App-Analyse |
 | `holidays` | Anzahl noch nicht beendeter Perioden | `next_title`, `next_from`, `next_to`, `items` (nächste 5: `title` max. 100 Zeichen, `from`, `to`, `kind` = `holiday`\|`vacation`) | beide Abrufe gescheitert → `None` |
+| `care_schedule` | Betreuungszeit von heute, z. B. `08:00-15:30`, `ab 08:00`, Wochentag oder `keine` | `week`: Liste `wochentag`/`beginn`/`ende`; `rotation_weeks` | nur `DayOfWeek`/`Arrives`/`Departs` gelesen, nie `ProxyId`/`Alternate`/`Comment` |
 | `opening_hours` | Öffnungszeit von heute, z. B. `07:00-16:00` oder `geschlossen` | `week`: Dict `Montag`…`Sonntag` → Text | Tag mit fehlendem oder gleichem Öffnen/Schließen zählt als geschlossen |
 | `pickup_preview` | Klartext der geplanten Abholung (≤ 255 Zeichen) oder `unvollständig` | `payload` (Dry-Run-Body) bzw. `fehlend` (Liste fehlender Felder) | `ProxyId` im Body verdeckt |
 | `pickup_persons` | Anzahl der Abholpersonen | `persons`: Liste `{"name"}` (max. 100 Zeichen) | nur Namen, nie Ids, Bilder, Kontaktdaten |
@@ -317,6 +321,8 @@ Das Kalender-Event-Mapping (`calendar`-Entity) steht in
 | `bulletin` | `MAX_TEASER_LENGTH` | `200` | Teaser-Länge inklusive Auslassungszeichen |
 | `holidays` | `MAX_ITEMS` | `5` | Anzahl der Einträge in `items` |
 | `holidays` | `MAX_TITLE_LENGTH` | `100` | Titel-Länge |
+| `careschedule` | `NONE` | `"keine"` | Zustand ohne Eintrag für heute |
+| `careschedule` | `_DAYS` | (`monday`, `montag`, `Montag`) … | englischer/deutscher `DayOfWeek` → deutscher Wochentag |
 | `openinghours` | `CLOSED` | `"geschlossen"` | Text für Tage ohne gültiges Öffnen/Schließen |
 | `openinghours` | `_DAYS` | Paare (`Monday`, `Montag`) … (`Sunday`, `Sonntag`) | Zuordnung Feldname-Präfix → deutscher Wochentag |
 | `pickups` | `MAX_NAME_LENGTH` | `100` | Länge eines Abholpersonen-Namens |

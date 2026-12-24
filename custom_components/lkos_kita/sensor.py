@@ -33,6 +33,7 @@ from .checkin_message import (
 )
 from .holidays import summarize_holidays
 from .openinghours import summarize_opening_hours
+from .careschedule import summarize_care_schedule
 from .mails import summarize_mailbox, unread_count_from
 from .messenger import summarize_messenger
 from .pickups import summarize_pickup_persons
@@ -146,6 +147,15 @@ OPENING_HOURS_DESCRIPTION = SensorEntityDescription(
     name="Öffnungszeiten",
     icon="mdi:clock-outline",
     translation_key="opening_hours",
+)
+
+# Per-child Betreuungsplan sensor (0.48.0, LkosKitaCareScheduleSensor): state =
+# today's care time "HH:MM-HH:MM" / "keine"; attribute week (list).
+CARE_SCHEDULE_DESCRIPTION = SensorEntityDescription(
+    key="care_schedule",
+    name="Betreuungsplan",
+    icon="mdi:calendar-clock",
+    translation_key="care_schedule",
 )
 
 # Per-child Abholpersonen sensor (LkosKitaPickupPersonsSensor): state =
@@ -822,6 +832,32 @@ class LkosKitaOpeningHoursSensor(LkosKitaChildEntityBase):
         return {"week": summary["week"]}
 
 
+class LkosKitaCareScheduleSensor(LkosKitaChildEntityBase):
+    """Per-child Betreuungsplan (GET /users/{child}/schedule, 0.48.0).
+
+    State = today's care time (``"08:00-15:30"``, ``"keine"``; see
+    careschedule.py), attribute ``week`` = list of ``wochentag``/``beginn``/
+    ``ende``. Never personal fields (ProxyId, Alternate, Comment). Failed
+    fetch -> state ``None`` (unknown). Structure NOT live-confirmed.
+    """
+
+    def _summary(self) -> dict[str, Any] | None:
+        data = self.coordinator.data or {}
+        return summarize_care_schedule(self._child_payload(data, "care_schedule"))
+
+    @property
+    def native_value(self) -> Any:
+        summary = self._summary()
+        return None if summary is None else summary["today"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self._summary()
+        if summary is None:
+            return {}
+        return {k: v for k, v in summary.items() if k != "today"}
+
+
 class LkosKitaPickupPersonsSensor(LkosKitaChildEntityBase):
     """Per-child Abholpersonen sensor: state = number of pickup persons.
 
@@ -967,6 +1003,7 @@ _EXTRA_PER_CHILD_ENTITIES: tuple[tuple[type[LkosKitaChildEntityBase], SensorEnti
     (LkosKitaMessengerLastSensor, MESSENGER_LAST_DESCRIPTION),
     (LkosKitaHolidaysSensor, HOLIDAYS_DESCRIPTION),
     (LkosKitaOpeningHoursSensor, OPENING_HOURS_DESCRIPTION),
+    (LkosKitaCareScheduleSensor, CARE_SCHEDULE_DESCRIPTION),
     (LkosKitaPickupPersonsSensor, PICKUP_PERSONS_DESCRIPTION),
     (LkosKitaPickupPersonNamesSensor, PICKUP_PERSON_NAMES_DESCRIPTION),
     (LkosKitaPickupPreviewSensor, PICKUP_PREVIEW_DESCRIPTION),

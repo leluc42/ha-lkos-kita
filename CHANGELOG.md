@@ -2,6 +2,30 @@
 
 Format orientiert an [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.48.0] - 2026-12-24
+### Hinzugefügt
+- **Sensor „Betreuungsplan“** (`care_schedule`) je Kind im Untergerät „Kita“:
+  Zustand = heutige Betreuungszeit laut Wochenplan (`HH:MM-HH:MM`, mit nur
+  einer Zeit `ab HH:MM`/`bis HH:MM`, Tag ohne Zeiten: der Wochentag),
+  ohne Eintrag `keine`, bei Abruffehler `unknown`. Attribut `week` = Liste
+  mit `wochentag`, `beginn`, `ende` (deutsche Wochentage, Montag zuerst),
+  bei mehreren Wochen zusätzlich `rotation_weeks`.
+- Neuer lesender Abruf `GET /users/{id}/schedule` (`api.get_care_schedule`,
+  fail-open). Der Coordinator holt ihn je Kind höchstens alle 6 h, nach
+  einem Fehler bleibt der letzte Wert und der nächste Versuch kommt nach
+  10 min (verdoppelnd bis 6 h). Beim ersten erfolgreichen Abruf je Kind
+  steht eine DEBUG-Zeile `CareSchedule structure: …` (nur Schlüssel und
+  Anzahlen) im Log.
+- **Nicht live bestätigt:** Endpunkt und Felder stammen aus der App-Analyse
+  (`VolleyFeedHandles.getSchedule`, Modell `Schedule.RecurringAttendance`).
+  Annahmen: `DayOfWeek` ist ein englischer oder deutscher Wochentagsname;
+  mehrere Wochen wechseln wöchentlich ab `FromDate`.
+
+### Sicherheit
+- Das Debug-Log schwärzt jetzt auch `Alternate` (Freitext-Abholperson).
+  Abholpersonen, Freitext und Kommentare des Plans erscheinen nie in
+  Attributen.
+
 ## [0.47.1] - 2026-12-24
 ### Geändert
 - **Abholung vereinfacht:** Der Select „Person“ (`abholung_person`) hat als

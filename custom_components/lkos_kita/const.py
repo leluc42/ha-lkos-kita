@@ -194,4 +194,5 @@ ENTITY_GROUPS: dict[str, str] = {
     "open_now": GROUP_KITA,
     "opening_hours": GROUP_KITA,
     "holidays": GROUP_KITA,
+    "care_schedule": GROUP_KITA,  # 0.48.0 Betreuungsplan
 }

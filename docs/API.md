@@ -57,6 +57,7 @@ nicht abschließend geklärt (siehe Modul-Docstring in `api.py`).
 | GET | `/ContactBook/GetLatestMessagesForProxyChildrenAndGroups` | Messenger: Thread-Liste mit letzter Nachricht (kontoweit, kein Query); Struktur **nicht live bestätigt** | App-Analyse |
 | GET | `/users/bagdecount/{parentId}?childIds={id}&childIds={id}` | Messenger: Ungelesen-Zähler (`MessengerThreads[].UnreadMessagesCount`); Pfad heißt wirklich „bagde“, `childIds` wiederholter Parameter; **nicht live bestätigt** | App-Analyse |
 | GET | `/AbsenceList` | Struktur-Probe (0.44.0) des neuen, serverdefinierten Abwesenheitssystems (`role_has_absence`), gleiche Basis-URL wie die übrige API; nur lesend, fail-open, Cache 6 h, Log nur Struktur (`AbsenceList structure: …`), keine Entity; **nicht live bestätigt**, Basis (BaseUrl vs. `${RestAPI}`) offen | App-Analyse |
+| GET | `/users/{childId}/schedule` | Betreuungsplan (0.48.0): `RecurringAttendance.Weeks[].Days[]` mit `DayOfWeek`, `Arrives`, `Departs`; nur lesend, fail-open, Cache 6 h, Negativ-Cache 10 min bis 6 h, Struktur-Log einmal je Kind (`CareSchedule structure: …`); **nicht live bestätigt** (Quelle `docs/recon/lkos-kita-pickup-recon.md`, `VolleyFeedHandles.getSchedule`) | App-Analyse |
 | GET | `/users/{childId}/holidayperiods` | Ferien der Einrichtung | App-Analyse |
 | GET | `/users/{childId}/vacationperiods` | Urlaubszeiten | App-Analyse |
 | GET | `/institutions/{institutionId}/openinghours` | Öffnungszeiten | App-Analyse |
@@ -106,7 +107,7 @@ Aus der Recon bekannt, aber nicht angebunden:
 |---|---|---|
 | POST | `/users/{childId}/nemtjekind/checkin` und `/checkout` (Query `institutionid`) | Ein- und Auschecken, ohne Körper |
 | GET | `/users/{childId}/status` | Anwesenheitsstatus (`StatusType`) |
-| GET | `/users/{id}/schedule`, `/schedule/overrides`, `/schedule/weeks` | Betreuungsplan |
+| GET | `/users/{id}/schedule/overrides`, `/schedule/weeks` | Betreuungsplan-Teile (`/schedule` selbst seit 0.48.0 angebunden) |
 | POST | `/users/schedule/updateAttendanceForm`, `/cancelAttendance` | Anwesenheit ändern oder stornieren |
 | GET/POST | `/mails`, `/users/{id}/notification` | Mails und Benachrichtigungen |
 | GET | `/users/{id}/gallery` und Media-Endpunkte | Galerie (bewusst ausgeklammert) |

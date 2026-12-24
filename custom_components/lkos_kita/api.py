@@ -74,6 +74,8 @@ _SENSITIVE_FIELDS = {
     "desc",
     "description",
     "metadata",
+    # 0.48.0: ScheduleDays/PickupOverride.Alternate = Freitext-Abholperson.
+    "alternate",
 }
 # Settings lists (roughly 100 entries per child) are only counted in logs.
 _COUNTED_FIELDS = {"appconfigurationsettings"}
@@ -949,6 +951,21 @@ class LkosKitaApiClient:
         ``LastAbsentDay``, ``ReturningDate``, ``UserId``.
         """
         return await self._request("GET", f"/users/{child_id}/absence?type={absence_type}")
+
+    async def get_care_schedule(self, child_id: int) -> Any:
+        """GET /users/{childId}/schedule -> ``Schedule`` (read-only), fail-open.
+
+        Static-only finding (``VolleyFeedHandles.getSchedule``,
+        docs/recon/lkos-kita-pickup-recon.md), NOT live-confirmed. The weekly
+        plan is ``RecurringAttendance.Weeks[].Days[]`` (see careschedule.py).
+        Any problem yields ``None`` plus one DEBUG line with the status.
+        """
+        try:
+            return await self._request("GET", f"/users/{child_id}/schedule")
+        except Exception as err:  # noqa: BLE001 - deliberate fail-open
+            status = getattr(err, "status_code", None) or type(err).__name__
+            _LOGGER.debug("CareSchedule fetch failed (%s)", status)
+            return None
 
     async def get_absence_list(self) -> Any:
         """GET /AbsenceList (read-only structure probe), strictly fail-open.

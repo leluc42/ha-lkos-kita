@@ -124,6 +124,7 @@ einen Re-Logon oder Auth-Fehler auslösen. Genaue Stellen:
 │   ├── bulletin.py                    # Bulletin-Zusammenfassung
 │   ├── holidays.py                    # Ferien/Urlaubszeiten-Zusammenfassung
 │   ├── openinghours.py                # Öffnungszeiten-Zusammenfassung
+│   ├── careschedule.py                # Betreuungsplan-Zusammenfassung (0.48.0)
 │   ├── messenger.py                   # Messenger-Zusammenfassung (Thread-Liste, Zähler)
 │   ├── mails.py                       # Postfach-Zusammenfassung (GET /mails)
 │   ├── checkin_message.py             # Tagesmitteilung: heute, Verlauf, Body

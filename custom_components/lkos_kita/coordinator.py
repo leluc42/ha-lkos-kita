@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import LkosKitaApiClient, LkosKitaApiError, LkosKitaAuthError  # noqa: F401 (LkosKitaApiClient re-export for type hints)
 from .absences import describe_absence_list_structure
+from .careschedule import describe_care_schedule_structure
 from .common import get_ci
 from .holidays import fallback_periods, vacation_days_from_attendance
 from .mails import describe_structure
@@ -43,6 +44,10 @@ MAIL_TTL_SECONDS = 900
 ABSENCE_LIST_TTL_SECONDS = 6 * 3600
 ABSENCE_LIST_RETRY_MIN_SECONDS = 600
 ABSENCE_LIST_RETRY_MAX_SECONDS = 6 * 3600
+# GET /users/{child}/schedule (Betreuungsplan, 0.48.0): same caching as above.
+CARE_SCHEDULE_TTL_SECONDS = 6 * 3600
+CARE_SCHEDULE_RETRY_MIN_SECONDS = 600
+CARE_SCHEDULE_RETRY_MAX_SECONDS = 6 * 3600
 
 type LkosKitaConfigEntry = ConfigEntry["LkosKitaCoordinator"]
 
@@ -265,7 +270,9 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 holiday_fallback = []
             opening_hours = await self._fetch_opening_hours(child["institution_id"])
             pickup_persons = await self._fetch_pickup_persons()
+            care_schedule = await self._fetch_care_schedule(child_id)
             result[str(child_id)] = {
+                "care_schedule": care_schedule,
                 "bulletin": bulletin,
                 "holidays": holidays,
                 "holiday_fallback": holiday_fallback,
@@ -353,6 +360,42 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return state["value"]
         _LOGGER.debug("AbsenceList structure: %s", describe_absence_list_structure(raw))
         state.update(until=now + ABSENCE_LIST_TTL_SECONDS, value=raw, fails=0)
+        return raw
+
+    async def _fetch_care_schedule(self, child_id: int) -> Any:
+        """GET /users/{child}/schedule (Betreuungsplan), read-only, fail-open.
+
+        Per child: cached 6 h after a success; after a failure the previous
+        good value stays and the next try waits 10 min, doubling up to 6 h.
+        Only the first successful fetch per child logs one DEBUG line
+        ``CareSchedule structure: ...`` (key names/counts, never values).
+        Structure NOT live-confirmed.
+        """
+        now = time.monotonic()
+        states = self.__dict__.setdefault("_care_schedule_state", {})
+        state = states.setdefault(
+            child_id, {"until": 0.0, "value": None, "fails": 0, "logged": False}
+        )
+        if now < state["until"]:
+            return state["value"]
+        try:
+            raw = await self.client.get_care_schedule(child_id)
+        except Exception as err:  # noqa: BLE001 - deliberate fail-open
+            _LOGGER.debug("CareSchedule fetch failed (%s)", type(err).__name__)
+            raw = None
+        if raw is None:
+            state["fails"] += 1
+            state["until"] = now + min(
+                CARE_SCHEDULE_RETRY_MIN_SECONDS * 2 ** (state["fails"] - 1),
+                CARE_SCHEDULE_RETRY_MAX_SECONDS,
+            )
+            return state["value"]
+        if not state["logged"]:
+            _LOGGER.debug(
+                "CareSchedule structure: %s", describe_care_schedule_structure(raw)
+            )
+            state["logged"] = True
+        state.update(until=now + CARE_SCHEDULE_TTL_SECONDS, value=raw, fails=0)
         return raw
 
     async def _fetch_mailbox(self) -> Any:
@@ -596,6 +639,7 @@ class LkosKitaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "holiday_fallback": legacy_data.get("holiday_fallback"),
             "opening_hours": legacy_data.get("opening_hours"),
             "pickup_persons": legacy_data.get("pickup_persons"),
+            "care_schedule": legacy_data.get("care_schedule"),
             "fetched_date": today,
             "children": children_data,
         }

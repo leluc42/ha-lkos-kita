@@ -30,7 +30,7 @@ Anzeigename.
 - [`config_flow.py`](#config_flowpy)
 - [`entity.py`](#entitypy)
 - [`common.py`](#commonpy)
-- [Logikmodule: `absences.py`, `bulletin.py`, `checkin_message.py`, `holidays.py`, `mails.py`, `openinghours.py`, `pickups.py`](#logikmodule)
+- [Logikmodule: `absences.py`, `bulletin.py`, `checkin_message.py`, `holidays.py`, `mails.py`, `openinghours.py`, `careschedule.py`, `pickups.py`](#logikmodule)
 - [`sensor.py`](#sensorpy)
 - [`calendar.py`](#calendarpy)
 - [`select.py`](#selectpy)
@@ -201,6 +201,7 @@ Jede ist ein `async`-Einzeiler um `_request("GET", …)`. Pfade und Felder:
 | `get_holiday_periods(child_id: int)` | | `HolidayPeriod[]` | `_fetch_holidays` |
 | `get_vacation_periods(child_id: int)` | | `VacationPeriodWrapper[]` | `_fetch_holidays` |
 | `get_opening_hours(institution_id: int)` | | Dict | `_fetch_opening_hours` |
+| `get_care_schedule(child_id: int)` | | roh oder `None` | `GET /users/{child_id}/schedule`, fail-open (eine DEBUG-Zeile `CareSchedule fetch failed (Status)`); `_fetch_care_schedule` (seit 0.48.0) |
 | `get_pickup_persons(user_id: int)` | Eltern-Id | `PickupPerson[]` | `_fetch_pickup_persons` |
 | `get_absence_history(child_id: int, absence_type: str)` | `Illness` oder `DayOff` | `Illness[]`-Liste | `async_fetch_absence_history` |
 
@@ -262,6 +263,7 @@ Holt alle Daten in einem Poll und verteilt sie an die Entities. Datenstruktur:
 | `_fetch_attendance(child_id, institution_id, today)` | ein `attendanceWeeks`-Abruf -> `(Tag von heute, Rohwochen)`; Rohwochen speisen den Ferien-Fallback |
 | `_fetch_holidays(child_id)` | beide Perioden-Abrufe einzeln fail-open, 1 h Cache |
 | `_fetch_opening_hours(institution_id)` | `None` ohne Id, sonst 1 h Cache |
+| `_fetch_care_schedule(child_id)` | Betreuungsplan je Kind (seit 0.48.0): Cache 6 h (`CARE_SCHEDULE_TTL_SECONDS`), nach Fehlschlag alter Wert und Negativ-Cache 10 min, verdoppelnd bis 6 h; nur beim ersten Erfolg je Kind eine DEBUG-Zeile `CareSchedule structure: …` (`careschedule.describe_care_schedule_structure`, nur Schlüssel und Anzahlen); Ergebnis unter `children[id]["care_schedule"]` |
 | `_fetch_mailbox()` | `GET /mails`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `mails`); loggt auf DEBUG nur die Struktur (`describe_structure`) |
 | `_fetch_messenger()` | `GET /ContactBook/GetLatestMessagesForProxyChildrenAndGroups` und `GET /users/bagdecount/{parentId}?childIds=…`, fail-open, Cache = Poll-Intervall − 5 s (Schlüssel `messenger_threads`, `messenger_badges`), Negativ-Cache 600 s; DEBUG-Log nur Struktur (`messenger.describe_structure`), je echtem Abruf genau eine Zeile `Messenger threads structure: …` bzw. `Messenger badges structure: …` (seit 0.42.2 auch bei Fehlern: `fetch failed (…)`, über `_log_structure`); Ergebnis `{"threads", "badges", "child_ids"}` |
 | `_fetch_absence_list()` | Struktur-Probe `GET /AbsenceList` (nur lesend, keine Entity): Cache 6 h (`ABSENCE_LIST_TTL_SECONDS`), nach Fehlschlag Negativ-Cache 10 min, verdoppelnd bis 6 h; je echtem Erfolg genau eine DEBUG-Zeile `AbsenceList structure: …` (`absences.describe_absence_list_structure`: Typ, Länge, Schlüsselnamen, nie Werte); Aufruf in jedem Update-Lauf, Ergebnis wird nicht in `data` abgelegt |
@@ -494,6 +496,20 @@ Abwesenheits-Historie.
   `VacationPeriodName`), `_entry` (Dict `title`, `from`, `to`, `kind`),
   `_shorten`.
 
+### `careschedule.py`
+
+Seit 0.48.0.
+- `summarize_care_schedule(raw, today=None) -> dict | None`: `None`, wenn `raw`
+  kein Dict ist. Sonst `{"today", "week"}` (+ `rotation_weeks` bei mehreren
+  Wochen). Liest `RecurringAttendance.Weeks[]` (sortiert nach `SortOrder`;
+  bei mehreren Wochen wöchentliche Rotation ab dem Montag von `FromDate`,
+  Annahme) und daraus `Days[]` mit `DayOfWeek` (englischer oder deutscher
+  Name), `Arrives`, `Departs` (nur `HH:MM`-Teil), alle Schlüssel per `get_ci`.
+  `today`: `HH:MM-HH:MM`, `ab HH:MM`, `bis HH:MM`, Wochentag (Eintrag ohne
+  Zeiten) oder `keine`. Aufrufer: `LkosKitaCareScheduleSensor`.
+- `describe_care_schedule_structure(raw) -> dict`: Typ, Schlüssel, Anzahl
+  Wochen/Tage, Schlüssel der ersten Woche bzw. des ersten Tages; nie Werte.
+
 ### `openinghours.py`
 
 - `summarize_opening_hours(raw, today=None) -> dict | None`: `None`, wenn
@@ -602,6 +618,7 @@ Alle erben von `LkosKitaChildEntityBase` und überschreiben `native_value` und
 | `LkosKitaMessengerUnreadSensor` / `LkosKitaMessengerLastSensor` (Basis `_MessengerSensorBase`) | `_summary()` | `summarize_messenger(data["messenger"])`; Legacy-Kind = erste bekannte Kind-Id |
 | `LkosKitaHolidaysSensor` | `_summary()` | `summarize_holidays(payload["holiday"], payload["vacation"], fallback=holiday_fallback)`; ein fehlendes Payload gilt als leer |
 | `LkosKitaOpeningHoursSensor` | `_summary()` | `summarize_opening_hours` |
+| `LkosKitaCareScheduleSensor` | `_summary()` | `summarize_care_schedule`; Attribute ohne `today` |
 | `LkosKitaOpenNowBinarySensor` (`binary_sensor.py`) | `_state()` | `compute_open_now(opening_hours, dt_util.now())`; Fehler -> `None`; `is_on`, Attribute `next_open`/`next_close` |
 | `LkosKitaPickupPersonsSensor` | `_summary()` | `summarize_pickup_persons`; Attribut `names_text` via `_names_text(summary)` |
 | `LkosKitaPickupPersonNamesSensor` (Unterklasse des vorigen) | `_summary()` | `_names_text(summary)`: Namen mit `, ` verbunden, ab 255 Zeichen gekürzt mit `…`, leer -> `keine` |
